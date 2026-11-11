@@ -47,11 +47,13 @@ def people():
 
 
 def place(p):
-    """Direction of a person's star: west to east by first commit, height by a hash of the name."""
+    """Direction of a person's star: above the part of the wall that was being laid down when they first
+    committed (so west to east in time, as the canyon), height by a hash of the name. The whole sky of people
+    stays within what the wide shots see."""
     h = int(hashlib.sha1(p["name"].encode()).hexdigest(), 16)
-    u = (p["first"] - C.DATE[1]) / (C.T_NOW - C.DATE[1])
-    az = math.radians(-62 + 124 * u + ((h % 1000) / 1000 - .5) * 16)
-    el = math.radians(13 + 44 * ((h // 1000 % 1000) / 1000) ** .8)
+    u = (CANYON.x_at_ts(p["first"]) - CANYON.X0) / (CANYON.X1 - CANYON.X0)
+    az = math.radians(-34 + 68 * u + ((h % 1000) / 1000 - .5) * 10)
+    el = math.radians(12 + 40 * ((h // 1000 % 1000) / 1000) ** .8)
     return (CENTRE[0] + FAR * math.sin(az) * math.cos(el), CENTRE[1] + FAR * math.cos(az) * math.cos(el),
             CENTRE[2] + FAR * math.sin(el))
 
@@ -355,7 +357,7 @@ class Sky:
             ob.data.update()
             ob.hide_render = False
 
-    def update(self, f, faces=0.0, front=None, gather=0.0, sweep=0.0):
+    def update(self, f, faces=0.0, front=None, gather=0.0, sweep=0.0, calm=1.0):
         """World frame f; faces 0..1 opens the stars into portraits and names; front is the world
         position of the canyon's glowing front (streaks end there)."""
         from mathutils import Vector
@@ -368,6 +370,12 @@ class Sky:
         recent = []
         for s in self.stars:
             on = min(max((f - s["born"]) / 24, 0.0), 1.0)
+            # arriving: for its first seconds a star shows who it is, then closes to a point of light
+            # (not while the world's clock races: nobody could read it)
+            age = f - s["born"]
+            hello = min(max(age / 10, 0.0), 1.0) * min(max((100 - age) / 28, 0.0), 1.0) * calm if age >= 0 else 0.0
+            every = faces
+            faces = max(every, hello * hello * (3 - 2 * hello))
             i = bisect.bisect_right(s["frames"], f)
             since = f - s["frames"][i - 1] if i else 1e9
             pulse = max(1 - since / 18, 0.0) if since >= 0 else 0.0
@@ -382,7 +390,7 @@ class Sky:
             s["ob"].location = [at[k] + (s["slot"][k] - at[k]) * g for k in range(3)]
             s["tint"].inputs["Factor"].default_value = .6 * g
             s["ob"].rotation_quaternion = rot
-            ang = (.12 + .42 * s["big"]) * (1 + .6 * pulse)          # degrees across, as a star
+            ang = (.2 + .4 * s["big"]) * (1 + .6 * pulse)            # degrees across, as a star
             ang = ang + (2.6 + 2.2 * s["big"] - ang) * faces          # and as a portrait
             size = FAR * math.radians(ang) * (2.6 - 1.6 * faces)      # the quad holds the star's whole glow
             size = size + (s["cell"] / .9 - size) * g                  # in the logo: one cell each
@@ -395,6 +403,7 @@ class Sky:
             s["label"].location = Vector(s["ob"].location) - up * (size * .5 + text * 1.1)
             s["name"].default_value = 2.2 * faces * on * (1 - g)
             s["label"].hide_render = faces * on * (1 - g) < .02
+            faces = every
         recent.sort(key=lambda r: r[0])
         for k, ob in enumerate(self.streaks):
             if front is None or k >= len(recent) or faces > .5:
