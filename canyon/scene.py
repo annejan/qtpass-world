@@ -1267,6 +1267,11 @@ class Canyon:
             bpy.context.scene.collection.objects.unlink(ob)
             link(ob)
 
+    def wall_front(self, f):
+        """World position of the top of the glowing front at a frame."""
+        st = wall_state(f)
+        return (st[4] * SCALE, -1.0 * SCALE, float(st[1][-1, st[3]]) * SCALE)
+
     def update(self, f, releases=True):
         """World frame f; releases=False hides the release beacons (a clock
         racing through 44 releases would only strobe them)."""

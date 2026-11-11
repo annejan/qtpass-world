@@ -1,0 +1,44 @@
+{
+ "Ettore": {
+  "source": "gravatar",
+  "file": "avatars-other/ettore.png",
+  "commits": 1,
+  "size": 460
+ },
+ "Joost Ruis": {
+  "source": "gravatar",
+  "file": "avatars-other/joost-ruis.png",
+  "commits": 1,
+  "size": 460
+ },
+ "Jérôme Deuchnord": {
+  "source": "gravatar",
+  "file": "avatars-other/jerome-deuchnord.png",
+  "commits": 1,
+  "size": 460
+ },
+ "josé m": {
+  "source": "gravatar",
+  "file": "avatars-other/jose-m.png",
+  "commits": 4,
+  "size": 460
+ },
+ "josé m.": {
+  "source": "gravatar",
+  "file": "avatars-other/jose-m.png",
+  "commits": 2,
+  "size": 460
+ },
+ "Тарас": {
+  "source": "gravatar",
+  "file": "avatars-other/1648d2be0e.png",
+  "commits": 4,
+  "size": 460
+ },
+ "தமிழ்நேரம்": {
+  "source": "gravatar",
+  "file": "avatars-other/fa6145847c.png",
+  "commits": 3,
+  "size": 460
+ }
+}

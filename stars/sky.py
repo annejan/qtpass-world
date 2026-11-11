@@ -1,0 +1,412 @@
+"""The contributors as the stars of the world's sky (concept for a second version).
+
+Every contributor is one star: it lights at their first commit, as bright as
+their share of the work, and stands where the sky's own timeline puts it
+(2014 in the west, 2026 in the east, like the canyon below). When a commit
+lands, a streak runs from its author's star down to the glowing front. At
+the end the stars open into faces and names: the credits.
+"""
+import colorsys
+import hashlib
+import json
+import math
+import os
+
+import bpy
+
+import clock as C
+from canyon import timeline as CANYON
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+LATO = os.path.join(os.path.dirname(HERE), "assets", "fonts", "Lato-Regular.ttf")
+FAR = 2400.0                 # metres to the sky's dome, beyond the planets
+CENTRE = (115.0, 0.0, 0.0)   # the dome's centre, at the foot of the wall
+BOTS = ("weblate", "dependabot", "libretranslate", "coderabbit", "transifex", "fossabot", "bot]", "john doe",
+        "your name", "anonymous", "publiccode", "translation memory")
+
+
+def people():
+    """One entry per person: names merged by account, commits and first commit from the canyon's log."""
+    faces = json.load(open(os.path.join(HERE, "faces.json")))
+    who = {}
+    for line in open(os.path.join(os.path.dirname(HERE), "canyon", "data", "commits.tsv"), encoding="utf-8"):
+        t, name = line.rstrip("\n").split("\t")
+        if any(b in name.lower() for b in BOTS):
+            continue
+        key = faces.get(name, {}).get("id") or "name:" + name
+        p = who.setdefault(key, {"name": name, "names": {}, "commits": 0, "first": float(t), "face": None, "times": []})
+        p["names"][name] = p["names"].get(name, 0) + 1
+        p["commits"] += 1
+        p["first"] = min(p["first"], float(t))
+        p["times"].append(float(t))
+        if name in faces and faces[name]["face"]:
+            p["face"] = faces[name]["file"]
+    for p in who.values():
+        p["name"] = max(p["names"], key=p["names"].get)  # the name they used most
+    return sorted(who.values(), key=lambda p: p["first"])
+
+
+def place(p):
+    """Direction of a person's star: west to east by first commit, height by a hash of the name."""
+    h = int(hashlib.sha1(p["name"].encode()).hexdigest(), 16)
+    u = (p["first"] - C.DATE[1]) / (C.T_NOW - C.DATE[1])
+    az = math.radians(-62 + 124 * u + ((h % 1000) / 1000 - .5) * 16)
+    el = math.radians(13 + 44 * ((h // 1000 % 1000) / 1000) ** .8)
+    return (CENTRE[0] + FAR * math.sin(az) * math.cos(el), CENTRE[1] + FAR * math.cos(az) * math.cos(el),
+            CENTRE[2] + FAR * math.sin(el))
+
+
+def spread(points, gap, rounds=80):
+    """Push points on the dome apart until none is closer than gap (metres) to another."""
+    pts = [list(p) for p in points]
+    for _ in range(rounds):
+        moved = False
+        for i in range(len(pts)):
+            for j in range(i + 1, len(pts)):
+                d = [pts[i][k] - pts[j][k] for k in range(3)]
+                dist = math.sqrt(sum(x * x for x in d)) or 1e-6
+                if dist < gap:
+                    push = (gap - dist) / 2 / dist
+                    for k in range(3):
+                        pts[i][k] += d[k] * push
+                        pts[j][k] -= d[k] * push
+                    moved = True
+        for p in pts:  # back onto the dome, and above the mountains
+            v = [p[k] - CENTRE[k] for k in range(3)]
+            r = math.sqrt(sum(x * x for x in v))
+            v = [x / r for x in v]
+            v[2] = max(v[2], math.sin(math.radians(11)))
+            r2 = math.sqrt(sum(x * x for x in v))
+            for k in range(3):
+                p[k] = CENTRE[k] + FAR * v[k] / r2
+        if not moved:
+            break
+    return [tuple(p) for p in pts]
+
+
+LOGO_EL = 34.0   # where in the sky the faces gather into the logo
+
+
+def logo_slots(n):
+    """n places that together draw the QtPass logo in the sky: (position, colour, size), the middle first."""
+    from PIL import Image
+    im = Image.open(os.path.join(os.path.dirname(HERE), "assets", "qtpass-logo.png")).convert("RGBA")
+    w, h = im.size
+    step = 0.5
+    while True:   # the coarsest grid that still has n cells inside the logo
+        cells = []
+        m = int(1 / step)
+        for iy in range(-m, m + 1):
+            for ix in range(-m, m + 1):
+                x, y = ix * step + (step / 2 if iy % 2 else 0), iy * step * .87
+                if abs(x) < 1 and abs(y) < 1:
+                    r, g, b, a = im.getpixel((int((x + 1) / 2 * (w - 1)), int((1 - (y + 1) / 2) * (h - 1))))
+                    if a > 128:
+                        cells.append((x, y, (r / 255, g / 255, b / 255)))
+        if len(cells) >= n:
+            break
+        step *= .96
+    cells.sort(key=lambda c: c[0] ** 2 + c[1] ** 2)
+    el = math.radians(LOGO_EL)
+    half = FAR * math.tan(math.radians(21))
+    cx, cy, cz = CENTRE[0], CENTRE[1] + FAR * math.cos(el), CENTRE[2] + FAR * math.sin(el)
+    return [((cx + x * half, cy - y * half * math.sin(el), cz + y * half * math.cos(el)), rgb, step * half * .98)
+            for x, y, rgb in cells[:n]]
+
+
+def node(nt, kind, loc, **props):
+    n = nt.nodes.new(kind)
+    n.location = loc
+    for k, v in props.items():
+        setattr(n, k, v)
+    return n
+
+
+def star_material(name, rgb, image):
+    """A soft point of light that can open into a round portrait (mix by the 'face' value)."""
+    m = bpy.data.materials.new(name)
+    m.surface_render_method = "BLENDED"
+    nt = m.node_tree
+    nt.nodes.clear()
+    out = node(nt, "ShaderNodeOutputMaterial", (900, 0))
+    tc = node(nt, "ShaderNodeTexCoord", (-900, 0))
+    off = node(nt, "ShaderNodeVectorMath", (-700, 0), operation="SUBTRACT")
+    off.inputs[1].default_value = (.5, .5, 0)
+    nt.links.new(tc.outputs["UV"], off.inputs[0])
+    r = node(nt, "ShaderNodeVectorMath", (-500, 0), operation="LENGTH")
+    nt.links.new(off.outputs[0], r.inputs[0])
+    glow = node(nt, "ShaderNodeMapRange", (-300, 150))       # the star: bright core, soft falloff
+    glow.inputs["From Min"].default_value, glow.inputs["From Max"].default_value = .5, .0
+    nt.links.new(r.outputs["Value"], glow.inputs["Value"])
+    core = node(nt, "ShaderNodeMath", (-120, 150), operation="POWER")
+    core.inputs[1].default_value = 5.0
+    nt.links.new(glow.outputs[0], core.inputs[0])
+    disc = node(nt, "ShaderNodeMapRange", (-300, -150))      # the portrait: a disc with a soft edge
+    disc.inputs["From Min"].default_value, disc.inputs["From Max"].default_value = .47, .44
+    nt.links.new(r.outputs["Value"], disc.inputs["Value"])
+    face = node(nt, "ShaderNodeValue", (-300, -400))
+    level = node(nt, "ShaderNodeValue", (-300, -520))
+    alpha = node(nt, "ShaderNodeMix", (100, 0), data_type="FLOAT")
+    nt.links.new(face.outputs[0], alpha.inputs["Factor"])
+    nt.links.new(core.outputs[0], alpha.inputs["A"])
+    nt.links.new(disc.outputs[0], alpha.inputs["B"])
+    col = node(nt, "ShaderNodeMix", (100, -250), data_type="RGBA")
+    col.inputs["A"].default_value = (*rgb, 1)
+    nt.links.new(face.outputs[0], col.inputs["Factor"])
+    if image:
+        tex = node(nt, "ShaderNodeTexImage", (-300, -700))
+        tex.image = bpy.data.images.load(os.path.join(HERE, image), check_existing=True)
+        nt.links.new(tex.outputs["Color"], col.inputs["B"])
+    else:
+        col.inputs["B"].default_value = (*[c * .35 for c in rgb], 1)
+    tint = node(nt, "ShaderNodeMix", (250, -250), data_type="RGBA")        # gathered: the logo's own colour over the face
+    tint.inputs["Factor"].default_value = 0.0
+    nt.links.new(col.outputs["Result"], tint.inputs["A"])
+    strength = node(nt, "ShaderNodeMix", (100, -520), data_type="FLOAT")   # stars burn, portraits only show
+    nt.links.new(face.outputs[0], strength.inputs["Factor"])
+    nt.links.new(level.outputs[0], strength.inputs["A"])
+    strength.inputs["B"].default_value = 1.6
+    em = node(nt, "ShaderNodeEmission", (350, -250))
+    nt.links.new(tint.outputs["Result"], em.inputs["Color"])
+    nt.links.new(strength.outputs["Result"], em.inputs["Strength"])
+    tr = node(nt, "ShaderNodeBsdfTransparent", (350, 100))
+    mix = node(nt, "ShaderNodeMixShader", (650, 0))
+    nt.links.new(alpha.outputs["Result"], mix.inputs["Fac"])
+    nt.links.new(tr.outputs[0], mix.inputs[1])
+    nt.links.new(em.outputs[0], mix.inputs[2])
+    nt.links.new(mix.outputs[0], out.inputs[0])
+    return m, face.outputs[0], level.outputs[0], tint
+
+
+def quad(name, mat):
+    me = bpy.data.meshes.new(name)
+    me.from_pydata([(-.5, -.5, 0), (.5, -.5, 0), (.5, .5, 0), (-.5, .5, 0)], [], [(0, 1, 2, 3)])
+    uv = me.uv_layers.new(name="UVMap")
+    for i, co in enumerate(((0, 0), (1, 0), (1, 1), (0, 1))):
+        uv.data[i].uv = co
+    me.materials.append(mat)
+    ob = bpy.data.objects.new(name, me)
+    ob.visible_shadow = False
+    ob.rotation_mode = "QUATERNION"
+    bpy.context.scene.collection.objects.link(ob)
+    return ob
+
+
+class Sky:
+    def __init__(self, cam):
+        self.cam = cam
+        self.people = people()
+        top = max(p["commits"] for p in self.people)
+        self.stars = []
+        for i, p in enumerate(self.people):
+            rgb = colorsys.hsv_to_rgb((i * .381966) % 1.0, .45, 1.0)
+            mat, face, level, tint = star_material("Star " + p["name"], rgb, p["face"])
+            ob = quad("Star " + p["name"], mat)
+            ob.location = place(p)
+            big = math.log1p(p["commits"]) / math.log1p(top)
+            lm = bpy.data.materials.new("Name " + p["name"])
+            lm.node_tree.nodes.clear()
+            o = node(lm.node_tree, "ShaderNodeOutputMaterial", (300, 0))
+            e = node(lm.node_tree, "ShaderNodeEmission", (0, 0))
+            e.inputs["Color"].default_value = (.92, .95, 1, 1)
+            lm.node_tree.links.new(e.outputs[0], o.inputs[0])
+            cu = bpy.data.curves.new("Name " + p["name"], "FONT")
+            cu.body, cu.align_x = p["name"], "CENTER"
+            cu.font = bpy.data.fonts.load(LATO, check_existing=True)
+            cu.materials.append(lm)
+            label = bpy.data.objects.new("Name " + p["name"], cu)
+            label.rotation_mode = "QUATERNION"
+            label.visible_shadow = False
+            bpy.context.scene.collection.objects.link(label)
+            self.stars.append({"p": p, "ob": ob, "face": face, "level": level, "big": big, "label": label, "tint": tint,
+                               "name": e.inputs["Strength"], "born": C.frame_of_date(p["first"]),
+                               "frames": sorted(C.frame_of_date(t) for t in p["times"])})
+        # where each star stands: as a star, as a portrait (spread apart), and in the logo
+        homes = [tuple(s["ob"].location) for s in self.stars]
+        apart = spread(homes, FAR * math.radians(5.2))
+        order = sorted(range(len(self.stars)), key=lambda i: -self.stars[i]["p"]["commits"])
+        slots = logo_slots(len(self.stars))
+        for i, s in enumerate(self.stars):
+            s["home"], s["apart"] = homes[i], apart[i]
+        for rank, i in enumerate(order):   # the busiest hands in the heart of it
+            self.stars[i]["slot"], rgb, self.stars[i]["cell"] = slots[rank]
+            self.stars[i]["tint"].inputs["B"].default_value = (*rgb, 1)
+        # streaks: a few thin lines from a star to the front, for whoever just committed
+        sm = bpy.data.materials.new("Streak")
+        sm.surface_render_method = "BLENDED"
+        nt = sm.node_tree
+        nt.nodes.clear()
+        o = node(nt, "ShaderNodeOutputMaterial", (500, 0))
+        e = node(nt, "ShaderNodeEmission", (0, -100))
+        e.inputs["Color"].default_value = (1, .86, .6, 1)
+        e.inputs["Strength"].default_value = 3.0
+        tr = node(nt, "ShaderNodeBsdfTransparent", (0, 100))
+        mx = node(nt, "ShaderNodeMixShader", (250, 0))
+        mx.inputs["Fac"].default_value = .35
+        nt.links.new(tr.outputs[0], mx.inputs[1])
+        nt.links.new(e.outputs[0], mx.inputs[2])
+        nt.links.new(mx.outputs[0], o.inputs[0])
+        cold = sm.copy()
+        cold.node_tree.nodes["Emission"].inputs["Color"].default_value = (.55, .9, 1, 1)
+
+        def pool(name, mat, n):
+            out = []
+            for i in range(n):
+                me = bpy.data.meshes.new(f"{name} {i}")
+                me.from_pydata([(0, 0, 0)] * 4, [], [(0, 1, 2, 3)])
+                me.materials.append(mat)
+                ob = bpy.data.objects.new(f"{name} {i}", me)
+                ob.visible_shadow = False
+                bpy.context.scene.collection.objects.link(ob)
+                out.append(ob)
+            return out
+
+        self.streaks = pool("Streak", sm, 6)
+        self.cold_streaks = pool("Cold streak", cold, 10)
+        self.machines = self.build_machines()
+
+    def build_machines(self):
+        """The bots and the AI models: not stars but satellites, square and cold, crossing the sky in
+        straight lines. One each; it appears with its first commit."""
+        data = json.load(open(os.path.join(HERE, "machines.json")))
+        top = max(len(v["times"]) for v in data.values())
+        out = []
+        for i, (name, v) in enumerate(sorted(data.items(), key=lambda kv: kv[1]["times"][0])):
+            m = bpy.data.materials.new("Machine " + name)
+            nt = m.node_tree
+            nt.nodes.clear()
+            o = node(nt, "ShaderNodeOutputMaterial", (300, 0))
+            e = node(nt, "ShaderNodeEmission", (0, 0))
+            e.inputs["Color"].default_value = (.55, .9, 1, 1) if v["kind"] == "ai" else (.75, .8, 1, 1)
+            nt.links.new(e.outputs[0], o.inputs[0])
+            ob = quad("Machine " + name, m)
+            lm = bpy.data.materials.new("Machine name " + name)
+            lm.node_tree.nodes.clear()
+            lo = node(lm.node_tree, "ShaderNodeOutputMaterial", (300, 0))
+            le = node(lm.node_tree, "ShaderNodeEmission", (0, 0))
+            le.inputs["Color"].default_value = (.6, .9, 1, 1)
+            lm.node_tree.links.new(le.outputs[0], lo.inputs[0])
+            cu = bpy.data.curves.new("Machine name " + name, "FONT")
+            cu.body, cu.align_x = name.upper(), "CENTER"
+            cu.font = bpy.data.fonts.load(LATO.replace("Regular", "Bold"), check_existing=True)
+            cu.space_character = 1.25
+            cu.materials.append(lm)
+            label = bpy.data.objects.new("Machine name " + name, cu)
+            label.rotation_mode = "QUATERNION"
+            label.visible_shadow = False
+            bpy.context.scene.collection.objects.link(label)
+            h = int(hashlib.sha1(name.encode()).hexdigest(), 16)
+            out.append({"name": name, "ob": ob, "em": e.inputs["Strength"], "label": label, "lname": le.inputs["Strength"],
+                        "big": math.log1p(len(v["times"])) / math.log1p(top), "born": C.frame_of_date(v["times"][0]),
+                        "frames": sorted(C.frame_of_date(t) for t in v["times"]),
+                        "el": 16 + 40 * (i * .381966 % 1.0), "az0": (h % 1000) / 1000 * 150 - 75,
+                        "speed": (2.2 + (h // 1000 % 100) / 100 * 2.4) * (1 if h // 7 % 2 else -1), "i": i})
+        return out
+
+    def update_machines(self, f, sweep, faces, gather, front, rot, up, eye):
+        import bisect
+        from mathutils import Vector
+        el0 = math.radians(LOGO_EL)
+        centre = Vector((CENTRE[0], CENTRE[1] + FAR * math.cos(el0), CENTRE[2] + FAR * math.sin(el0)))
+        ring = FAR * math.tan(math.radians(21)) * 1.45
+        recent = []
+        for m in self.machines:
+            on = min(max((f - m["born"]) / 12, 0.0), 1.0)
+            for ob in (m["ob"], m["label"]):
+                ob.hide_render = on <= 0
+            if on <= 0:
+                continue
+            i = bisect.bisect_right(m["frames"], f)
+            since = f - m["frames"][i - 1] if i else 1e9
+            pulse = max(1 - since / 10, 0.0)
+            if pulse > 0:
+                recent.append((since, m))
+            az = math.radians((m["az0"] + m["speed"] * sweep + 80) % 160 - 80)   # straight across, and round again
+            el = math.radians(m["el"])
+            sky = Vector((CENTRE[0] + FAR * math.sin(az) * math.cos(el), CENTRE[1] + FAR * math.cos(az) * math.cos(el),
+                          CENTRE[2] + FAR * math.sin(el)))
+            a = m["i"] / len(self.machines) * math.tau + sweep * .12           # gathered: circling the logo, outside it
+            orbit = centre + Vector((math.cos(a), -math.sin(a) * math.sin(el0), math.sin(a) * math.cos(el0))) * ring
+            g = gather * gather * (3 - 2 * gather)
+            m["ob"].location = sky.lerp(orbit, g)
+            m["ob"].rotation_quaternion = rot
+            size = FAR * math.radians(.1 + .16 * m["big"]) * (1 + faces * 1.2)
+            m["ob"].scale = (size, size, size)
+            blink = .75 + .25 * math.sin(sweep * 7 + m["i"] * 2.1)             # they blink; people do not
+            m["em"].default_value = on * (14 + 30 * m["big"]) * blink * (1 + 2.5 * pulse)
+            text = FAR * math.radians(.42)
+            m["label"].rotation_quaternion = rot
+            m["label"].scale = (text, text, text)
+            m["label"].location = m["ob"].location - up * (size * .5 + text * 1.2)
+            m["lname"].default_value = 2.0 * faces * on
+            m["label"].hide_render = faces * on < .02
+        recent.sort(key=lambda r: r[0])
+        for k, ob in enumerate(self.cold_streaks):
+            if front is None or k >= len(recent) or faces > .5:
+                ob.hide_render = True
+                continue
+            since, m = recent[k]
+            a, b = Vector(m["ob"].location), Vector(front)
+            head, tail = a + (b - a) * min(since / 6 + .2, 1.0), a + (b - a) * max(since / 6 - .4, 0.0)
+            side = (b - a).cross(eye - a).normalized()
+            w0, w1 = (tail - eye).length * .0009, (head - eye).length * .0004
+            ob.data.vertices[0].co, ob.data.vertices[1].co = tail - side * w0, tail + side * w0
+            ob.data.vertices[2].co, ob.data.vertices[3].co = head + side * w1, head - side * w1
+            ob.data.update()
+            ob.hide_render = False
+
+    def update(self, f, faces=0.0, front=None, gather=0.0, sweep=0.0):
+        """World frame f; faces 0..1 opens the stars into portraits and names; front is the world
+        position of the canyon's glowing front (streaks end there)."""
+        from mathutils import Vector
+        import bisect
+        dg = bpy.context.evaluated_depsgraph_get()
+        mw = self.cam.evaluated_get(dg).matrix_world
+        rot, eye = mw.to_quaternion(), mw.translation
+        up, right = rot @ Vector((0, 1, 0)), rot @ Vector((1, 0, 0))
+        self.update_machines(f, sweep, faces, gather, front, rot, up, eye)
+        recent = []
+        for s in self.stars:
+            on = min(max((f - s["born"]) / 24, 0.0), 1.0)
+            i = bisect.bisect_right(s["frames"], f)
+            since = f - s["frames"][i - 1] if i else 1e9
+            pulse = max(1 - since / 18, 0.0) if since >= 0 else 0.0
+            if pulse > 0 and on > 0:
+                recent.append((since, s))
+            for ob in (s["ob"], s["label"]):
+                ob.hide_render = on <= 0
+            # a little later for every next one, so they leave like a flock
+            g = min(max(gather * 1.6 - .6 * (self.stars.index(s) / len(self.stars)), 0.0), 1.0)
+            g = g * g * (3 - 2 * g)
+            at = [s["home"][k] + (s["apart"][k] - s["home"][k]) * faces for k in range(3)]
+            s["ob"].location = [at[k] + (s["slot"][k] - at[k]) * g for k in range(3)]
+            s["tint"].inputs["Factor"].default_value = .6 * g
+            s["ob"].rotation_quaternion = rot
+            ang = (.12 + .42 * s["big"]) * (1 + .6 * pulse)          # degrees across, as a star
+            ang = ang + (2.6 + 2.2 * s["big"] - ang) * faces          # and as a portrait
+            size = FAR * math.radians(ang) * (2.6 - 1.6 * faces)      # the quad holds the star's whole glow
+            size = size + (s["cell"] / .9 - size) * g                  # in the logo: one cell each
+            s["ob"].scale = (size, size, size)
+            s["face"].default_value = faces
+            s["level"].default_value = on * (5 + 22 * s["big"]) * (1 + 3 * pulse)
+            text = FAR * math.radians(.55 + .25 * s["big"])
+            s["label"].rotation_quaternion = rot
+            s["label"].scale = (text, text, text)
+            s["label"].location = Vector(s["ob"].location) - up * (size * .5 + text * 1.1)
+            s["name"].default_value = 2.2 * faces * on * (1 - g)
+            s["label"].hide_render = faces * on * (1 - g) < .02
+        recent.sort(key=lambda r: r[0])
+        for k, ob in enumerate(self.streaks):
+            if front is None or k >= len(recent) or faces > .5:
+                ob.hide_render = True
+                continue
+            since, s = recent[k]
+            a, b = Vector(s["ob"].location), Vector(front)
+            head = a + (b - a) * min(since / 10 + .15, 1.0)      # runs down in half a second
+            tail = a + (b - a) * max(since / 10 - .5, 0.0)
+            side = (b - a).cross(eye - a).normalized()
+            w0, w1 = (tail - eye).length * .0012, (head - eye).length * .0004   # thin on screen at any distance
+            ob.data.vertices[0].co, ob.data.vertices[1].co = tail - side * w0, tail + side * w0
+            ob.data.vertices[2].co, ob.data.vertices[3].co = head + side * w1, head - side * w1
+            ob.data.update()
+            ob.hide_render = False

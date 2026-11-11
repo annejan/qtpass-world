@@ -210,6 +210,12 @@ SHOTS = [
         (170.0, (150, -240, 100), (125, 110, 108), 25, 0),
         (180.0, (140, -290, 125), (115, 160, 104), 24, 0)],
      {"exposure": 0.7}),
+    # the credits: up into the sky, where the stars are the people who made it
+    timed(18.0, [(0.0, 179.9), (18.0, 179.98)], "world", [
+        (0.0, (140, -290, 125), (115, 160, 104), 24, 0),
+        (4.0, (130, -300, 60), (115, 1500, 900), 19, 0),
+        (18.0, (118, -300, 30), (115, 1966, 1340), 17, 0)],
+     {"exposure": 0.7, "credits": True}),
 ]
 
 STARTS = []
@@ -395,6 +401,7 @@ def camera(frame):
         "releases": opts.get("releases", True),
         "shot": i,
         "world": wf,
+        "credits": dt if opts.get("credits") else -1.0,
         "calm": calm(frame),
         "card": card_at(t),
         "sweep": _SWEEP[min(max(int(frame), 1), FILM_FRAMES + 1)],

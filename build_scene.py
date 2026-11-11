@@ -21,6 +21,7 @@ import shots  # noqa: E402
 from canyon import scene as canyon  # noqa: E402
 from city import scene as city  # noqa: E402
 from planets import scene as planets  # noqa: E402
+from stars import sky as stars  # noqa: E402
 
 FPS, FRAMES = C.FPS, C.FRAMES
 
@@ -122,7 +123,7 @@ def setup_world():
         sky.keyframe_insert("sun_rotation", frame=f)
         sky_level.outputs[0].default_value = 3.0 * max(d, dw)
         sky_level.outputs[0].keyframe_insert("default_value", frame=f)
-        star_level.outputs[0].default_value = 1.0 - 0.75 * max(d, dw)
+        star_level.outputs[0].default_value = 0.25 * (1.0 - 0.75 * max(d, dw))  # faint: the people are the stars
         star_level.outputs[0].keyframe_insert("default_value", frame=f)
 
 
@@ -184,7 +185,7 @@ class Camera:
         cd = bpy.data.cameras.new("Cam")
         cd.sensor_width = 36
         cd.clip_start = 0.02
-        cd.clip_end = 3000
+        cd.clip_end = 6000
         self.ob = bpy.data.objects.new("Cam", cd)
         s.collection.objects.link(self.ob)
         s.camera = self.ob
@@ -258,6 +259,7 @@ class World:
         self.city = city.City(CITY_AT, CITY_SCALE)
         self.planets = planets.Planets(self.camera.ob, PLANETS_AT,
                                        (math.radians(PLANETS_TILT), 0, 0), PLANETS_SCALE)
+        self.sky = stars.Sky(self.camera.ob)
         # the moon and the canyon's lamps light the ground, not the sky
         keep_off = bpy.data.collections.new("Not the planets")
         keep_off.children.link(self.planets.bodies)
@@ -277,6 +279,12 @@ class World:
         self.canyon.update(w, v.get("releases", True))
         self.city.update(w, v["calm"], v["sweep"])
         self.planets.update(w, v["cam"], v.get("labels", 1.0), v["calm"], v["card"])
+        st = self.canyon.wall_front(w)
+        tc = v["credits"]   # seconds into the credits, or -1
+        ease = lambda x: x * x * (3 - 2 * x)
+        faces = ease(min(max((tc - 2.5) / 2.5, 0.0), 1.0)) if tc >= 0 else float(os.environ.get("FACES", 0))
+        gather = min(max((tc - 10.0) / 5.0, 0.0), 1.0) if tc >= 0 else float(os.environ.get("GATHER", 0))
+        self.sky.update(w, faces, st, gather, v["sweep"])
 
 
 def main():
