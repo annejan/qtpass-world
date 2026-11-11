@@ -191,7 +191,7 @@ class Finale:
         swing = smooth(ease(SWING, SWING + .8, tc)) * (1 - smooth(ease(CLOSE, CLOSE + .6, tc)))
         opened = ease(SWING + .5, SWING + .8, tc) * (1 - ease(CLOSE, CLOSE + .3, tc))
         click = math.sin((tc - LOCK - .25) * 60) * .012 * 3230 if LOCK + .25 < tc < LOCK + .45 else 0.0
-        self.shackle.location = (-630, lift + click, -30)
+        self.shackle.location = (-630, lift + click, -260)   # the whole bar behind the heart: its legs go into it
         self.shackle.rotation_euler = (0, swing * math.pi, 0)
         pulse = beat(tc, SWING + .8, .8) * opened
         self.heart.scale = (3230 * (1 + .06 * pulse), 3230 * (1 + .06 * pulse), 1)
