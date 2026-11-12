@@ -391,11 +391,12 @@ def stats():
     folk = people()
     joined = lambda y0, y1: sum(1 for p in folk if y0 <= year(p["first"]) <= y1)
     machines = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "stars", "machines.json")))
-    marked = {u for m in machines.values() for u in m["times"] if year(u) == 2026}
+    marked = {u for m in machines.values() for u in m["commits"] if year(u) == 2026}
     st = dict(CANYON.STATS)
     st.update({
         "people": len(folk), "joined_16_18": joined(2016, 2018), "joined_19_25": joined(2019, 2025),
         "machines": len(machines), "machines_2026": sum(1 for m in machines.values() if year(m["times"][0]) == 2026),
+        "machines_before": sum(1 for m in machines.values() if year(m["times"][0]) < 2026),
         "machine_commits_2026": len(marked), "tests_may": tests_at("2026-05-31"),
         "tests": sum(last.values()), "suites": len(last),
         "classes": len(S.SIZES[-1]), "class_lines": sum(S.SIZES[-1].values()),
@@ -418,7 +419,7 @@ def cards():
         ("2014 – 2015", f"v1.0.0 · {s['commits_2015']:,} commits in 2015"),
         ("2016 – 2018", f"{s['joined_16_18']} people join"),
         ("2019 – 2025", f"seven quiet years · {s['joined_19_25']} more people"),
-        ("2026", f"the machines arrive: {s['machines_2026']} of them"),
+        ("2026", f"{s['machines_2026']} new machines, and now they write"),
         ("April – May", f"from 3 tests in February to {s['tests_may']:,}"),
         ("September", f"{s['september']:,} tests in nine days"),
         ("22 September", f"{s['burst']} tests in {s['burst_minutes']} minutes"),
