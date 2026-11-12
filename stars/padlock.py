@@ -12,15 +12,16 @@ import os
 import bpy
 from mathutils import Vector
 
-from .sky import CENTRE, FAR, HERE, node, quad
+from .sky import CENTRE, FAR, HERE, LOCK_EL, LOCK_HALF, node, quad
 
-EL = 36.0                      # where it hangs in the sky, degrees up
-NEAR = FAR * .86               # a little this side of the stars, so it stands in front of the faces
-SIZE = 2 * NEAR * math.tan(math.radians(13))  # metres across the logo's square
+EL = LOCK_EL                   # where it hangs in the sky, degrees up; the portraits leave a clearing for it
+NEAR = FAR * .86               # a little this side of the stars
+SIZE = 2 * NEAR * math.tan(math.radians(LOCK_HALF))  # metres across the logo's square
 K = SIZE / 3230.0              # metres per unit of the logo
 KEYHOLE = (0.0, 290.0)         # the keyhole's round, in logo units (x, y up from the shackle's foot)
 # seconds into the credits
-APPEAR, MACHINES, SHAKE, PEOPLE, LIFT, SWING, CLOSE, LOCK = 1.0, 5.2, 6.3, 8.2, 11.8, 12.2, 15.0, 15.6
+APPEAR, MACHINES, SHAKE, PEOPLE, LIFT, SWING, CLOSE, LOCK = 1.0, 5.2, 5.6, 8.7, 11.9, 12.3, 15.0, 15.6
+VOLLEY = .12                   # seconds between one machine's try and the next
 
 
 def ease(a, b, t):
@@ -125,6 +126,11 @@ class Finale:
         self.glow.rotation_mode = "XYZ"
         self.glow.parent = self.root
         self.glow.location = (KEYHOLE[0], KEYHOLE[1], 40)
+        dm, self.denied_glow = emission("Denied", (.5, .85, 1.0), 0.0, blended=True)   # a cold flash: no
+        self.denied = quad("Denied", dm)
+        self.denied.rotation_mode = "XYZ"
+        self.denied.parent = self.root
+        self.denied.location = (KEYHOLE[0], KEYHOLE[1], 50)
         hm2, self.halo_glow = emission("Halo", (1.0, .45, .55), 0.0, blended=True)
         self.halo = quad("Halo", hm2)
         self.halo.rotation_mode = "XYZ"
@@ -143,7 +149,7 @@ class Finale:
         self.people = self.lines("Person", warm, len(sky.stars))
         self.machines = self.lines("Machine", cold, len(sky.machines))
         order = sorted(range(len(sky.stars)), key=lambda i: sky.stars[i]["p"]["first"])
-        self.when = {i: PEOPLE + 3.0 * (r / max(len(order) - 1, 1)) ** .75 for r, i in enumerate(order)}
+        self.when = {i: PEOPLE + 2.7 * (r / max(len(order) - 1, 1)) ** .75 for r, i in enumerate(order)}
 
     @staticmethod
     def lines(name, mat, n):
@@ -177,14 +183,16 @@ class Finale:
     def update(self, tc, eye):
         """tc: seconds into the credits (negative: not yet). Returns the pulse of light (0..1) for the world."""
         show = tc >= APPEAR
-        for ob in [self.heart, self.shackle, self.glow, self.halo] + ([] if show else self.people + self.machines):
+        for ob in [self.heart, self.shackle, self.glow, self.halo, self.denied] + ([] if show else self.people + self.machines):
             ob.hide_render = not show
         if not show:
             return 0.0
         eye = Vector(eye)
         come = smooth(ease(APPEAR, APPEAR + 1.5, tc))
         # wrong password: it shakes its head at the machines
-        shake = math.sin((tc - SHAKE) * math.tau * 2.4) * math.exp(-(tc - SHAKE) * 1.7) * .32 if tc > SHAKE else 0.0
+        volley = MACHINES + VOLLEY * len(self.machines)   # it shakes for as long as they try, then settles
+        shake = (math.sin((tc - SHAKE) * math.tau * 2.4) * .3 * ease(SHAKE, SHAKE + .3, tc)
+                 * math.exp(-max(tc - volley - .3, 0.0) * 2.2)) if tc > SHAKE else 0.0
         self.root.rotation_euler = (self.tilt, shake, 0)
         self.root.scale = [K * (.6 + .4 * come)] * 3
         lift = (smooth(ease(LIFT, LIFT + .4, tc)) - smooth(ease(LOCK, LOCK + .25, tc))) * .16 * 3230
@@ -198,13 +206,25 @@ class Finale:
         self.heart_glow.default_value = come * (1.0 + 2.5 * pulse + 1.2 * opened)
         key = self.root.matrix_world @ Vector((KEYHOLE[0], KEYHOLE[1], 60))
         # the machines: a cold streak each, in quick succession; it hits and is gone
+        denied = 0.0
         for i, (ob, m) in enumerate(zip(self.machines, self.sky.machines)):
-            t = tc - (MACHINES + i * .07)
-            if m["ob"].hide_render or not 0 <= t < .9:
+            t = tc - (MACHINES + i * VOLLEY)
+            if m["ob"].hide_render or not -.25 <= t < 1.1:
                 ob.hide_render = True
                 continue
-            self.draw(ob, Vector(m["ob"].location), key, eye, min(t / .4, 1.0), max(t / .4 - .45, 0.0) if t < .55 else 1.0,
-                      .0010, .0005)
+            flare = math.exp(-abs(t) * 6)                 # the machine lights up as it fires
+            m["em"].default_value *= 1 + 5 * flare
+            m["ob"].scale = [x * (1 + 1.2 * flare) for x in m["ob"].scale]
+            if t < 0:
+                ob.hide_render = True
+                continue
+            if t >= .4:
+                denied = max(denied, math.exp(-(t - .4) * 7))   # it hits, and the lock says no
+            self.draw(ob, Vector(m["ob"].location), key, eye, min(t / .4, 1.0), max(t / .4 - .6, 0.0) if t < .7 else 1.0,
+                      .0026, .0012)
+        self.denied_glow.default_value = 9 * denied
+        d = 3230 * (.22 + .3 * denied)
+        self.denied.scale = (d, d, 1)
         # the people: a warm streak each, the oldest first, and a thread that stays until it opens
         hit = 0
         for i, (ob, s) in enumerate(zip(self.people, self.sky.stars)):

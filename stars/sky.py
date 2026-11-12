@@ -58,32 +58,57 @@ def place(p):
             CENTRE[2] + FAR * math.sin(el))
 
 
-def spread(points, gap, rounds=80):
-    """Push points on the dome apart until none is closer than gap (metres) to another."""
+LOCK_EL = 31.0     # where the padlock of the ending hangs, degrees up (its shackle's foot)
+LOCK_HALF = 10.0   # half the logo's square, degrees
+HOLE = (LOCK_EL + 3.5, 12.5)   # the clearing the portraits leave for it: centre (degrees up) and radius
+SPAN = (44.0, 12.0, 47.0)      # the portraits stay within this: degrees to either side, lowest, highest
+
+
+def spread(points, radii, rounds=160):
+    """Push points on the dome apart until no two are closer than their radii (metres) together; keep them
+    out of the padlock's clearing and inside what the ending's camera sees. Unequal radii pack unevenly,
+    so the portraits stand like a crowd, not in rows."""
     pts = [list(p) for p in points]
+    hole = (CENTRE[0], CENTRE[1] + FAR * math.cos(math.radians(HOLE[0])), CENTRE[2] + FAR * math.sin(math.radians(HOLE[0])))
     for _ in range(rounds):
         moved = False
         for i in range(len(pts)):
             for j in range(i + 1, len(pts)):
                 d = [pts[i][k] - pts[j][k] for k in range(3)]
                 dist = math.sqrt(sum(x * x for x in d)) or 1e-6
+                gap = radii[i] + radii[j]
                 if dist < gap:
                     push = (gap - dist) / 2 / dist
                     for k in range(3):
                         pts[i][k] += d[k] * push
                         pts[j][k] -= d[k] * push
                     moved = True
-        for p in pts:  # back onto the dome, and above the mountains
-            v = [p[k] - CENTRE[k] for k in range(3)]
-            r = math.sqrt(sum(x * x for x in v))
-            v = [x / r for x in v]
-            v[2] = max(v[2], math.sin(math.radians(11)))
-            r2 = math.sqrt(sum(x * x for x in v))
-            for k in range(3):
-                p[k] = CENTRE[k] + FAR * v[k] / r2
+        for n, p in enumerate(pts):
+            d = [p[k] - hole[k] for k in range(3)]   # out of the clearing
+            dist = math.sqrt(sum(x * x for x in d)) or 1e-6
+            need = FAR * math.radians(HOLE[1]) + radii[n] * .6
+            if dist < need:
+                for k in range(3):
+                    p[k] += d[k] * (need / dist - 1)
+                moved = True
+            v = [p[k] - CENTRE[k] for k in range(3)]   # back onto the dome, inside the frame
+            az = math.degrees(math.atan2(v[0], v[1]))
+            el = math.degrees(math.atan2(v[2], math.hypot(v[0], v[1])))
+            az, el = math.radians(min(max(az, -SPAN[0]), SPAN[0])), math.radians(min(max(el, SPAN[1]), SPAN[2]))
+            p[0] = CENTRE[0] + FAR * math.sin(az) * math.cos(el)
+            p[1] = CENTRE[1] + FAR * math.cos(az) * math.cos(el)
+            p[2] = CENTRE[2] + FAR * math.sin(el)
         if not moved:
             break
     return [tuple(p) for p in pts]
+
+
+def two_lines(name):
+    """A long name on two lines, split at the space nearest its middle."""
+    if len(name) <= 11 or " " not in name:
+        return name
+    cut = min((i for i, c in enumerate(name) if c == " "), key=lambda i: abs(i - len(name) / 2))
+    return name[:cut] + "\n" + name[cut + 1:]
 
 
 LOGO_EL = 34.0   # where in the sky the faces gather into the logo
@@ -194,10 +219,32 @@ def quad(name, mat):
     return ob
 
 
+def name_image(png):
+    """A name Lato cannot draw, as a picture (stars/name_images.py): the quad and its aspect."""
+    img = bpy.data.images.load(os.path.join(HERE, "names", png), check_existing=True)
+    m = bpy.data.materials.new("Name " + png)
+    m.surface_render_method = "BLENDED"
+    nt = m.node_tree
+    nt.nodes.clear()
+    out = node(nt, "ShaderNodeOutputMaterial", (600, 0))
+    tex = node(nt, "ShaderNodeTexImage", (-200, 0))
+    tex.image = img
+    em = node(nt, "ShaderNodeEmission", (200, -100))
+    em.inputs["Color"].default_value = (.92, .95, 1, 1)
+    tr = node(nt, "ShaderNodeBsdfTransparent", (200, 100))
+    mix = node(nt, "ShaderNodeMixShader", (400, 0))
+    nt.links.new(tex.outputs["Alpha"], mix.inputs["Fac"])
+    nt.links.new(tr.outputs[0], mix.inputs[1])
+    nt.links.new(em.outputs[0], mix.inputs[2])
+    nt.links.new(mix.outputs[0], out.inputs[0])
+    return quad("Name " + png, m), em.inputs["Strength"], img.size[0] / img.size[1]
+
+
 class Sky:
     def __init__(self, cam):
         self.cam = cam
         self.people = people()
+        pictures = json.load(open(os.path.join(HERE, "names", "index.json"), encoding="utf-8"))
         top = max(p["commits"] for p in self.people)
         self.stars = []
         for i, p in enumerate(self.people):
@@ -213,19 +260,33 @@ class Sky:
             e.inputs["Color"].default_value = (.92, .95, 1, 1)
             lm.node_tree.links.new(e.outputs[0], o.inputs[0])
             cu = bpy.data.curves.new("Name " + p["name"], "FONT")
-            cu.body, cu.align_x = p["name"], "CENTER"
+            cu.body, cu.align_x, cu.align_y = two_lines(p["name"]), "CENTER", "TOP"
+            cu.space_line = .92
             cu.font = bpy.data.fonts.load(LATO, check_existing=True)
             cu.materials.append(lm)
-            label = bpy.data.objects.new("Name " + p["name"], cu)
-            label.rotation_mode = "QUATERNION"
-            label.visible_shadow = False
-            bpy.context.scene.collection.objects.link(label)
+            lines = cu.body.split("\n")
+            h = int(hashlib.sha1(p["name"].encode()).hexdigest(), 16)
+            port = (2.3 + 2.1 * big) * (.86 + .3 * (h // 10 ** 6 % 1000) / 1000)   # degrees across, as a portrait
+            shape, strength = (1.0, 1.0, 0.0), e.inputs["Strength"]                  # label: width, height, drop
+            if p["name"] in pictures:
+                label, strength, aspect = name_image(pictures[p["name"]])
+                lines, wide = [p["name"]], aspect * .9
+                shape = (wide, .9, .45)
+            else:
+                wide = max(len(x) for x in lines) * .5
+                label = bpy.data.objects.new("Name " + p["name"], cu)
+                label.rotation_mode = "QUATERNION"
+                label.visible_shadow = False
+                bpy.context.scene.collection.objects.link(label)
+            text = min(.74, (port + 1.5) / wide)                                     # as wide as its place allows
+            room = port / 2 + (text * 1.05 * len(lines) + .35) / 2                   # half of portrait plus name
             self.stars.append({"p": p, "ob": ob, "face": face, "level": level, "big": big, "label": label, "tint": tint,
-                               "name": e.inputs["Strength"], "born": C.frame_of_date(p["first"]),
+                               "name": strength, "born": C.frame_of_date(p["first"]), "port": port, "text": text, "shape": shape,
+                               "room": FAR * math.radians(room),
                                "frames": sorted(C.frame_of_date(t) for t in p["times"])})
         # where each star stands: as a star, as a portrait (spread apart), and in the logo
         homes = [tuple(s["ob"].location) for s in self.stars]
-        apart = spread(homes, FAR * math.radians(5.2))
+        apart = spread(homes, [s["room"] for s in self.stars])
         order = sorted(range(len(self.stars)), key=lambda i: -self.stars[i]["p"]["commits"])
         slots = logo_slots(len(self.stars))
         for i, s in enumerate(self.stars):
@@ -391,16 +452,17 @@ class Sky:
             s["tint"].inputs["Factor"].default_value = .6 * g
             s["ob"].rotation_quaternion = rot
             ang = (.2 + .4 * s["big"]) * (1 + .6 * pulse)            # degrees across, as a star
-            ang = ang + (2.6 + 2.2 * s["big"] - ang) * faces          # and as a portrait
+            ang = ang + (s["port"] - ang) * faces                     # and as a portrait
             size = FAR * math.radians(ang) * (2.6 - 1.6 * faces)      # the quad holds the star's whole glow
             size = size + (s["cell"] / .9 - size) * g                  # in the logo: one cell each
             s["ob"].scale = (size, size, size)
             s["face"].default_value = faces
             s["level"].default_value = on * (5 + 22 * s["big"]) * (1 + 3 * pulse)
-            text = FAR * math.radians(.55 + .25 * s["big"])
+            # alone in the sky a name can be large; among all the others it takes the room it has
+            text = FAR * math.radians(s["text"] * (1 + 1.3 * max(faces - every, 0.0)))
             s["label"].rotation_quaternion = rot
-            s["label"].scale = (text, text, text)
-            s["label"].location = Vector(s["ob"].location) - up * (size * .5 + text * 1.1)
+            s["label"].scale = (text * s["shape"][0], text * s["shape"][1], text)
+            s["label"].location = Vector(s["ob"].location) - up * (size * .5 + text * (.25 + s["shape"][2]))
             s["name"].default_value = 2.2 * faces * on * (1 - g)
             s["label"].hide_render = faces * on * (1 - g) < .02
             faces = every
