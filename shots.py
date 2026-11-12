@@ -394,7 +394,7 @@ def stats():
     marked = {u for m in machines.values() for u in m["commits"] if year(u) == 2026}
     st = dict(CANYON.STATS)
     st.update({
-        "people": len(folk), "joined_16_18": joined(2016, 2018), "joined_19_25": joined(2019, 2025),
+        "people": len(folk), "joined_14_15": joined(2014, 2015), "joined_16_18": joined(2016, 2018), "joined_19_25": joined(2019, 2025),
         "machines": len(machines), "machines_2026": sum(1 for m in machines.values() if year(m["times"][0]) == 2026),
         "machines_before": sum(1 for m in machines.values() if year(m["times"][0]) < 2026),
         "machine_commits_2026": len(marked), "tests_may": tests_at("2026-05-31"),
@@ -416,8 +416,8 @@ def cards():
     s = stats()
     lines = [
         ("30 July 2014", "the first commit"),
-        ("2014 – 2015", f"v1.0.0 · {s['commits_2015']:,} commits in 2015"),
-        ("2016 – 2018", f"{s['joined_16_18']} people join"),
+        ("2014 – 2015", f"v1.0.0 · {s['joined_14_15']} people in the first two years"),
+        ("2016 – 2018", f"{s['joined_16_18']} more people join"),
         ("2019 – 2025", f"seven quiet years · {s['joined_19_25']} more people"),
         ("2026", f"{s['machines_2026']} new machines, and now they write"),
         ("April – May", f"from 3 tests in February to {s['tests_may']:,}"),

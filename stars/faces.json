@@ -5,129 +5,79 @@
   "face": true
  },
  "Reimar Döffinger": {
-  "file": "avatars/annejan.jpg",
-  "id": "annejan",
-  "face": true
+  "file": "avatars/rdoeffinger.jpg",
+  "id": "rdoeffinger",
+  "face": false
  },
  "Erik Lander": {
-  "file": "avatars/annejan.jpg",
-  "id": "annejan",
-  "face": true
- },
- "Xose M": {
-  "file": "avatars/annejan.jpg",
-  "id": "annejan",
-  "face": true
- },
- "Lars-Magnus Skog": {
-  "file": "avatars/annejan.jpg",
-  "id": "annejan",
-  "face": true
- },
- "Reto Kromer": {
-  "file": "avatars/annejan.jpg",
-  "id": "annejan",
-  "face": true
+  "file": "avatars/treat1.jpg",
+  "id": "treat1",
+  "face": false
  },
  "realitygaps": {
-  "file": "avatars/annejan.jpg",
-  "id": "annejan",
+  "file": "avatars/realitygaps.jpg",
+  "id": "realitygaps",
   "face": true
  },
  "Bram Vandoren": {
-  "file": "avatars/annejan.jpg",
-  "id": "annejan",
-  "face": true
+  "file": "avatars/bram-ivs.jpg",
+  "id": "bram-ivs",
+  "face": false
  },
  "Jonathan Hanks": {
-  "file": "avatars/annejan.jpg",
-  "id": "annejan",
-  "face": true
- },
- "dvarum12": {
-  "file": "avatars/annejan.jpg",
-  "id": "annejan",
-  "face": true
+  "file": "avatars/jonhanks.jpg",
+  "id": "jonhanks",
+  "face": false
  },
  "Juan Orti Alcaine": {
-  "file": "avatars/annejan.jpg",
-  "id": "annejan",
-  "face": true
+  "file": "avatars/jorti.jpg",
+  "id": "jorti",
+  "face": false
  },
  "mrpnkt": {
-  "file": "avatars/annejan.jpg",
-  "id": "annejan",
-  "face": true
- },
- "Karl Grzeszczak": {
-  "file": "avatars/annejan.jpg",
-  "id": "annejan",
+  "file": "avatars/mrpnkt.jpg",
+  "id": "mrpnkt",
   "face": true
  },
  "Dennis de Greef": {
-  "file": "avatars/annejan.jpg",
-  "id": "annejan",
+  "file": "avatars/dennisdegreef.jpg",
+  "id": "dennisdegreef",
   "face": true
  },
  "MelindaK": {
-  "file": "avatars/annejan.jpg",
-  "id": "annejan",
+  "file": "avatars/damnlie.jpg",
+  "id": "damnlie",
   "face": true
  },
  "Friedy": {
-  "file": "avatars/annejan.jpg",
-  "id": "annejan",
-  "face": true
- },
- "Your Name": {
-  "file": "avatars/annejan.jpg",
-  "id": "annejan",
+  "file": "avatars/Friedy.jpg",
+  "id": "Friedy",
   "face": true
  },
  "Lorrin Nelson": {
-  "file": "avatars/annejan.jpg",
-  "id": "annejan",
-  "face": true
- },
- "linuxqc": {
-  "file": "avatars/annejan.jpg",
-  "id": "annejan",
+  "file": "avatars/lorrin.jpg",
+  "id": "lorrin",
   "face": true
  },
  "beefcurtains": {
-  "file": "avatars/annejan.jpg",
-  "id": "annejan",
+  "file": "avatars/beefcurtains.jpg",
+  "id": "beefcurtains",
   "face": true
  },
  "Mexus": {
-  "file": "avatars/annejan.jpg",
-  "id": "annejan",
-  "face": true
- },
- "jason": {
-  "file": "avatars/annejan.jpg",
-  "id": "annejan",
-  "face": true
- },
- "shitbangs": {
-  "file": "avatars/annejan.jpg",
-  "id": "annejan",
+  "file": "avatars/mexus.jpg",
+  "id": "mexus",
   "face": true
  },
  "Mikael Sörlin": {
-  "file": "avatars/annejan.jpg",
-  "id": "annejan",
-  "face": true
- },
- "Kasper Souren": {
-  "file": "avatars/annejan.jpg",
-  "id": "annejan",
+  "file": "avatars/iamtew.jpg",
+  "id": "iamtew",
   "face": true
  },
  "Christian Pfaab": {
-  "file": "avatars/annejan.jpg",
-  "id": "annejan",
-  "face": true
+  "file": "avatars/mwfc.jpg",
+  "id": "mwfc",
+  "face": false
  },
  "Anne Jan": {
   "file": "avatars/annejan.jpg",
@@ -135,8 +85,8 @@
   "face": true
  },
  "M Blumenfrucht": {
-  "file": "avatars/annejan.jpg",
-  "id": "annejan",
+  "file": "avatars/mblumenfrucht.jpg",
+  "id": "mblumenfrucht",
   "face": true
  },
  "hosted-weblate[bot]": {

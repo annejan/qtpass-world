@@ -8,7 +8,9 @@ count_machines.py [QTPASS_REPO] [REV]  ->  machines.json:
 name says so, under every name its account used), and a bot or an AI can be named in a Co-Authored-By
 trailer. A commit can count for several machines. "times" is everything it did: its commits, and its
 comments and reviews on issues and pull requests (bot_comments.tsv, from fetch_bot_comments.sh), which
-is where the machines of the early years are: they tested and measured, they did not commit.
+is where the machines of the early years are: they tested and measured, they did not commit. The
+services that built every commit (Travis CI, AppVeyor, GitHub Actions) left only their configuration in
+the tree: they count as at work on every commit made while it was there.
 """
 import json
 import os
@@ -56,6 +58,23 @@ for line in log.splitlines():
             names.add(tidy(who))
     for n in names:   # once per commit, however often it is named
         note(n, t, True)
+# the services that built and tested every commit: at work for as long as their configuration was in the tree
+SERVICES = [("Travis CI", [".travis.yml"]), ("AppVeyor", ["appveyor.yml", ".appveyor.yml"]),
+            ("GitHub Actions", [".github/workflows"])]
+every = sorted(int(line.split("\t")[0]) for line in log.splitlines())
+for name, paths in SERVICES:
+    seen = subprocess.check_output(["git", "-C", REPO, "log", "--format=%ct", "--diff-filter=AD", "--name-status", REV, "--"] + paths, text=True)
+    t, added, gone = None, [], []
+    for line in seen.splitlines():
+        if line.strip().isdigit():
+            t = int(line)
+        elif line[:1] in ("A", "D") and t:
+            (added if line[0] == "A" else gone).append(t)
+    if not added:
+        continue
+    still = subprocess.run(["git", "-C", REPO, "ls-tree", "-r", "--name-only", REV, "--"] + paths, capture_output=True, text=True).stdout.strip()
+    until = every[-1] if still else max(gone)
+    out[name] = {"kind": "bot", "times": [u for u in every if min(added) <= u <= until], "commits": []}
 comments = os.path.join(HERE, "bot_comments.tsv")
 if os.path.exists(comments):
     for line in open(comments, encoding="utf-8"):
