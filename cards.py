@@ -37,7 +37,7 @@ def width_of(draw, text, font, tracking):
 
 
 def card(w, h, layout, big, small):
-    """One card. Layouts: "lower" (a chapter, top left), "centre" (logo and
+    """One card. Layouts: "lower" (a chapter, top left), "foot" (the same, bottom left), "centre" (logo and
     name mid-frame) and "low" (the name alone, in the lower third: the lock in
     the sky above it is the logo). A newline in the small line starts another."""
     img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
@@ -53,7 +53,7 @@ def card(w, h, layout, big, small):
     lines = small.split("\n")
     if centre:
         if low:   # the lock in the sky is the logo: only the name, under it
-            by = int(h * 0.68)
+            by = int(h * 0.715)
         else:
             lh = int(h * 0.2)
             top = int(h * 0.15)
@@ -63,7 +63,7 @@ def card(w, h, layout, big, small):
         bx = (w - width_of(d, big, bf, btrack)) / 2
         sy = by + int(bsize * 1.35)
     else:
-        bx, by = int(w * 0.06), int(h * 0.1)
+        bx, by = int(w * 0.06), int(h * (0.74 if layout == "foot" else 0.1))
         sy = by + int(bsize * 1.25)
     tracked(d, (bx, by), big, bf, btrack)
     for i, line in enumerate(lines):

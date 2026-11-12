@@ -40,7 +40,8 @@ def place(p):
 LOCK_EL = 31.0     # where the padlock of the ending hangs, degrees up (its shackle's foot)
 LOCK_HALF = 10.0   # half the logo's square, degrees
 HOLE = (LOCK_EL + 3.5, 12.5)   # the clearing the portraits leave for it: centre (degrees up) and radius
-SPAN = (48.0, 17.0, 42.5)      # the portraits stay within this: degrees to either side, lowest, highest
+SPAN = (48.0, 17.0, 42.5)
+TITLE = (19.0, 24.5)           # and this clear for the end title: degrees to either side of the middle, up to      # the portraits stay within this: degrees to either side, lowest, highest
 
 
 def spread(points, radii, rounds=160):
@@ -73,6 +74,12 @@ def spread(points, radii, rounds=160):
             v = [p[k] - CENTRE[k] for k in range(3)]   # back onto the dome, inside the frame
             az = math.degrees(math.atan2(v[0], v[1]))
             el = math.degrees(math.atan2(v[2], math.hypot(v[0], v[1])))
+            if abs(az) < TITLE[0] and el < TITLE[1]:   # out of the end title's place: up, or aside if nearer
+                if TITLE[1] - el <= (TITLE[0] - abs(az)) * .6:
+                    el = TITLE[1]
+                else:
+                    az = math.copysign(TITLE[0], az or 1.0)
+                moved = True
             az, el = math.radians(min(max(az, -SPAN[0]), SPAN[0])), math.radians(min(max(el, SPAN[1]), SPAN[2]))
             p[0] = CENTRE[0] + FAR * math.sin(az) * math.cos(el)
             p[1] = CENTRE[1] + FAR * math.cos(az) * math.cos(el)
@@ -443,14 +450,14 @@ class Sky:
             s["tint"].inputs["Factor"].default_value = .6 * g
             s["ob"].rotation_quaternion = rot
             ang = (.2 + .4 * s["big"]) * (1 + .6 * pulse)            # degrees across, as a star
-            ang = ang + (s["port"] * (1 + .35 * max(faces - every, 0.0)) - ang) * faces   # and as a portrait
+            ang = ang + (s["port"] * (1 + .15 * max(faces - every, 0.0)) - ang) * faces   # and as a portrait
             size = FAR * math.radians(ang) * (2.6 - 1.6 * faces)      # the quad holds the star's whole glow
             size = size + (s["cell"] / .9 - size) * g                  # in the logo: one cell each
             s["ob"].scale = (size, size, size)
             s["face"].default_value = faces
             s["level"].default_value = on * (5 + 22 * s["big"]) * (1 + 3 * pulse)
             # alone in the sky a name can be large; among all the others it takes the room it has
-            text = FAR * math.radians(s["text"] * (1 + .8 * max(faces - every, 0.0)))
+            text = FAR * math.radians(s["text"] * (1 + .3 * max(faces - every, 0.0)))
             s["label"].rotation_quaternion = rot
             s["label"].scale = (text * s["shape"][0], text * s["shape"][1], text)
             s["label"].location = Vector(s["ob"].location) - up * (size * .5 + text * (.25 + s["shape"][2]))

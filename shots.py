@@ -433,7 +433,7 @@ def stats():
 
 def cards():
     """(start, end, layout, big line, small line), in film seconds: one chapter per shot. Layouts:
-    "lower" (a chapter, top left), "centre" and "low" (the logo and the name, mid-frame or in the
+    "lower" (a chapter, top left), "foot" (the same, bottom left), "centre" and "low" (the logo and the name, mid-frame or in the
     lower half); a newline in the small line starts a second one."""
     s = stats()
     lines = [
@@ -447,7 +447,9 @@ def cards():
         ("22 September", f"{s['burst']} tests in {s['burst_minutes']} minutes"),
         ("2026", f"{s['commits_2026']:,} commits · {s['machine_commits_2026']:,} with a machine's name on them"),
     ]
-    out = [(round(STARTS[i] + 0.5, 2), round(STARTS[i] + SHOTS[i]["dur"] - 0.5, 2), "lower", big, small)
+    # over a sky full of names the chapter stands at the foot of the frame, on the dark plain
+    out = [(round(STARTS[i] + 0.5, 2), round(STARTS[i] + SHOTS[i]["dur"] - 0.5, 2),
+            "foot" if SHOTS[i]["opts"].get("sky") else "lower", big, small)
            for i, (big, small) in enumerate(lines)]
     app = STARTS[len(lines)] + 0.6   # what it all made: one line per capture on the screen
     out += [(round(app + a + 0.3, 2), round(app + b - 0.3, 2), "lower", "QtPass 2.0", small) for a, b, small in (
