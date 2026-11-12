@@ -15,35 +15,14 @@ import os
 import bpy
 
 import clock as C
+import shots
 from canyon import timeline as CANYON
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LATO = os.path.join(os.path.dirname(HERE), "assets", "fonts", "Lato-Regular.ttf")
 FAR = 2400.0                 # metres to the sky's dome, beyond the planets
 CENTRE = (115.0, 0.0, 0.0)   # the dome's centre, at the foot of the wall
-BOTS = ("weblate", "dependabot", "libretranslate", "coderabbit", "transifex", "fossabot", "bot]", "john doe",
-        "your name", "anonymous", "publiccode", "translation memory")
-
-
-def people():
-    """One entry per person: names merged by account, commits and first commit from the canyon's log."""
-    faces = json.load(open(os.path.join(HERE, "faces.json")))
-    who = {}
-    for line in open(os.path.join(os.path.dirname(HERE), "canyon", "data", "commits.tsv"), encoding="utf-8"):
-        t, name = line.rstrip("\n").split("\t")
-        if any(b in name.lower() for b in BOTS):
-            continue
-        key = faces.get(name, {}).get("id") or "name:" + name
-        p = who.setdefault(key, {"name": name, "names": {}, "commits": 0, "first": float(t), "face": None, "times": []})
-        p["names"][name] = p["names"].get(name, 0) + 1
-        p["commits"] += 1
-        p["first"] = min(p["first"], float(t))
-        p["times"].append(float(t))
-        if name in faces and faces[name]["face"]:
-            p["face"] = faces[name]["file"]
-    for p in who.values():
-        p["name"] = max(p["names"], key=p["names"].get)  # the name they used most
-    return sorted(who.values(), key=lambda p: p["first"])
+from .people import people  # noqa: E402,F401
 
 
 def place(p):
@@ -281,7 +260,8 @@ class Sky:
             text = min(.74, (port + 1.5) / wide)                                     # as wide as its place allows
             room = port / 2 + (text * 1.05 * len(lines) + .35) / 2                   # half of portrait plus name
             self.stars.append({"p": p, "ob": ob, "face": face, "level": level, "big": big, "label": label, "tint": tint,
-                               "name": strength, "born": C.frame_of_date(p["first"]), "port": port, "text": text, "shape": shape,
+                               "name": strength, "born": C.frame_of_date(p["first"]),
+                               "seen": shots.film(C.t_of(C.frame_of_date(p["first"]))) * C.FPS + 1, "port": port, "text": text, "shape": shape,
                                "room": FAR * math.radians(room),
                                "frames": sorted(C.frame_of_date(t) for t in p["times"])})
         # where each star stands: as a star, as a portrait (spread apart), and in the logo
@@ -361,12 +341,13 @@ class Sky:
             h = int(hashlib.sha1(name.encode()).hexdigest(), 16)
             out.append({"name": name, "ob": ob, "em": e.inputs["Strength"], "label": label, "lname": le.inputs["Strength"],
                         "big": math.log1p(len(v["times"])) / math.log1p(top), "born": C.frame_of_date(v["times"][0]),
+                        "seen": shots.film(C.t_of(C.frame_of_date(v["times"][0]))) * C.FPS + 1,
                         "frames": sorted(C.frame_of_date(t) for t in v["times"]),
                         "el": 16 + 40 * (i * .381966 % 1.0), "az0": (h % 1000) / 1000 * 150 - 75,
                         "speed": (2.2 + (h // 1000 % 100) / 100 * 2.4) * (1 if h // 7 % 2 else -1), "i": i})
         return out
 
-    def update_machines(self, f, sweep, faces, gather, front, rot, up, eye):
+    def update_machines(self, f, sweep, faces, gather, front, rot, up, eye, film=None):
         import bisect
         from mathutils import Vector
         el0 = math.radians(LOGO_EL)
@@ -393,16 +374,20 @@ class Sky:
             g = gather * gather * (3 - 2 * gather)
             m["ob"].location = sky.lerp(orbit, g)
             m["ob"].rotation_quaternion = rot
-            size = FAR * math.radians(.1 + .16 * m["big"]) * (1 + faces * 1.2)
+            # arriving: it flares and says what it is, for four seconds of film
+            age = (film - m["seen"]) if film is not None else -1
+            hello = min(max(age / 6, 0.0), 1.0) * min(max((96 - age) / 24, 0.0), 1.0) if age >= 0 else 0.0
+            shown = max(faces, hello)
+            size = FAR * math.radians(.1 + .16 * m["big"]) * (1 + shown * 1.2)
             m["ob"].scale = (size, size, size)
             blink = .75 + .25 * math.sin(sweep * 7 + m["i"] * 2.1)             # they blink; people do not
-            m["em"].default_value = on * (14 + 30 * m["big"]) * blink * (1 + 2.5 * pulse)
-            text = FAR * math.radians(.42)
+            m["em"].default_value = on * (14 + 30 * m["big"]) * blink * (1 + 2.5 * pulse) * (1 + 3 * hello)
+            text = FAR * math.radians(.42 * (1 + .9 * hello))
             m["label"].rotation_quaternion = rot
             m["label"].scale = (text, text, text)
             m["label"].location = m["ob"].location - up * (size * .5 + text * 1.2)
-            m["lname"].default_value = 2.0 * faces * on
-            m["label"].hide_render = faces * on < .02
+            m["lname"].default_value = 2.0 * shown * on
+            m["label"].hide_render = shown * on < .02
         recent.sort(key=lambda r: r[0])
         for k, ob in enumerate(self.cold_streaks):
             if front is None or k >= len(recent) or faces > .5:
@@ -418,23 +403,23 @@ class Sky:
             ob.data.update()
             ob.hide_render = False
 
-    def update(self, f, faces=0.0, front=None, gather=0.0, sweep=0.0, calm=1.0):
-        """World frame f; faces 0..1 opens the stars into portraits and names; front is the world
-        position of the canyon's glowing front (streaks end there)."""
+    def update(self, f, faces=0.0, front=None, gather=0.0, sweep=0.0, calm=1.0, film=None):
+        """World frame f, film frame film; faces 0..1 opens the stars into portraits and names; front is
+        the world position of the canyon's glowing front (streaks end there)."""
         from mathutils import Vector
         import bisect
         dg = bpy.context.evaluated_depsgraph_get()
         mw = self.cam.evaluated_get(dg).matrix_world
         rot, eye = mw.to_quaternion(), mw.translation
         up, right = rot @ Vector((0, 1, 0)), rot @ Vector((1, 0, 0))
-        self.update_machines(f, sweep, faces, gather, front, rot, up, eye)
+        self.update_machines(f, sweep, faces, gather, front, rot, up, eye, film)
         recent = []
         for s in self.stars:
             on = min(max((f - s["born"]) / 24, 0.0), 1.0)
-            # arriving: for its first seconds a star shows who it is, then closes to a point of light
-            # (not while the world's clock races: nobody could read it)
-            age = f - s["born"]
-            hello = min(max(age / 10, 0.0), 1.0) * min(max((100 - age) / 28, 0.0), 1.0) * calm if age >= 0 else 0.0
+            # arriving: for its first three seconds of film a star shows who it is, then closes to a
+            # point of light; counted on the film's clock, so it reads however fast the years go by
+            age = (film - s["seen"]) if film is not None else -1
+            hello = min(max(age / 8, 0.0), 1.0) * min(max((72 - age) / 20, 0.0), 1.0) if age >= 0 and on > 0 else 0.0
             every = faces
             faces = max(every, hello * hello * (3 - 2 * hello))
             i = bisect.bisect_right(s["frames"], f)
@@ -459,7 +444,7 @@ class Sky:
             s["face"].default_value = faces
             s["level"].default_value = on * (5 + 22 * s["big"]) * (1 + 3 * pulse)
             # alone in the sky a name can be large; among all the others it takes the room it has
-            text = FAR * math.radians(s["text"] * (1 + 1.3 * max(faces - every, 0.0)))
+            text = FAR * math.radians(s["text"] * (1 + .7 * max(faces - every, 0.0)))
             s["label"].rotation_quaternion = rot
             s["label"].scale = (text * s["shape"][0], text * s["shape"][1], text)
             s["label"].location = Vector(s["ob"].location) - up * (size * .5 + text * (.25 + s["shape"][2]))

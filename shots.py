@@ -84,132 +84,70 @@ def timed(dur, world, space, keys, opts=None):
 
 PEAK = C.CLIMAX  # the world's second of the peak: 22 September 2026, about 02:54
 
+
+def aim(cam, az, el):
+    """A target a kilometre from cam, az degrees east of north and el degrees up: for shots of the sky."""
+    a, e = math.radians(az), math.radians(el)
+    return (cam[0] + 1000 * math.sin(a) * math.cos(e), cam[1] + 1000 * math.cos(a) * math.cos(e),
+            cam[2] + 1000 * math.sin(e))
+
+
+# The 2.0 film: who made it. The first part runs on the people's clock: the years go by as fast as
+# people arrive, so every newcomer has a moment and the quiet years are a full, still sky. Then 2026
+# and its machines, what all of it made, and the lock that only the people open.
 SHOTS = [
-    # today, the finished world at night; then twelve years run backwards
-    # to the first commit, at dusk, on an empty plain
-    timed(16.0, [(0.0, 138.0), (6.4, 144.4), (7.0, 143.6), (9.6, 1.2), (10.3, 0.0),
-                 (16.0, 6.0)], "world", [
-        (0.0, (128, -285, 9), (168, 0, 62), 26, 0),
-        (16.0, (131, -268, 8), (166, 0, 58), 26, 0)],
-     {"exposure": 0.8, "releases": False}),
-    # the first commit: a flare at the foot of the bare wall (8.0 s)
-    linear(6.0, 14.0, "canyon", [
-        (6.0, ("c-0.75", -0.85, 0.09), ("c+0.1", -0.15, 0.05), 40, 1.4),
-        (10.0, ("c-0.95", -1.0, 0.12), ("c+0.05", -0.1, 0.07), 38, 1.4),
-        (14.0, ("c-1.6", -1.3, 0.25), ("c-0.25", 0, 0.22), 30, 1.6)],
+    # 30 July 2014: the first commit, a flare at the foot of the bare wall (world 8.0 s)
+    timed(4.5, [(0.0, 6.8), (4.5, 10.0)], "canyon", [
+        (0.0, ("c-0.75", -0.85, 0.09), ("c+0.1", -0.15, 0.05), 40, 1.4),
+        (4.5, ("c-1.1", -1.05, 0.14), ("c+0.0", -0.1, 0.08), 38, 1.4)],
      {"exposure": -0.4, "hand": 0.004}),
-    # MainWindow and its dialogs form round the sun; the first releases
-    linear(14.0, 21.5, "planets", [
-        (14.0, (1.5, -8, 3.5), (0, 0, 0.8), 32, 0),
-        (21.5, (3, -11, 5), (0, 0, 0.3), 30, 0)],
-     {"roll": 1, "labels": 1}),
-    # 2015: v1.0.0, the first layers
-    linear(21.5, 31.5, "canyon", [
-        (21.5, ("c-2.2", -1.5, 0.35), ("c-0.4", 0, 0.25), 28, 1.0),
-        (25.0, ("c-4.5", -2.6, 0.9), ("c-0.5", 0, 0.8), 26, 1.4),
-        (31.5, ("c-6", -3.6, 1.5), ("c-0.8", 0, 1.3), 26, 1.9)],
-     {"exposure": -0.4, "hand": 0.01}),
-    # November 2016: QtPassSettings, then Pass, ImitatePass and RealPass bud
-    # off MainWindow (34.6 - 35.1 s); from under it, the sky behind
-    linear(31.5, 37.5, "under:mainwindow", [
-        (31.5, (33, -45, -39), (0, 0, 3.0), 30, 0),
-        (37.5, (27, -39, -33), (0, 0, 3.0), 30, 0)],
-     {"labels": 1}),
-    # 13 December 2016: the first test, one window in an empty town (39.1 s)
-    linear(37.5, 44.0, "city", [
-        (37.5, (-5.0, -12.0, 1.4), (0.0, 2.0, 2.0), 30, 0),
-        (40.5, (-2.6, -6.5, 1.1), (0.0, 0.0, 0.7), 34, 0),
-        (44.0, (-4.0, -14.0, 1.6), (6.0, -5.0, 1.0), 28, 0)],
-     {"hand": 0.02}),
-    # 22 December 2017: the flaw is reported, a red fault in the rock (45.4 s),
-    # until v1.2.1 seals it on 4 January (49.4 s)
-    linear(44.0, 53.0, "canyon", [
-        (44.0, ("c-5", -4.2, 1.4), ("c-0.5", 0, 1.0), 28, 1.9),
-        (53.0, ("c-4", -3.2, 1.2), ("c-0.2", 0, 0.9), 30, 1.9)],
-     {"exposure": -0.4, "hand": 0.01}),
-    # 2018: datahelpers in two and FileContent (54.9 s), then QtPass splits
-    # off MainWindow (60.7 s)
-    linear(53.0, 62.5, "planets", [
-        (53.0, (2, -16, 7), (0, 0, 0), 28, 0),
-        (62.5, (4, -18, 8), (0, 0, 0), 28, 0)],
-     {"roll": 1, "labels": 1}),
-    # seven quiet years: the front runs along the wall at night, and 2026
-    # catches fire under it
-    linear(62.5, 75.0, "canyon", [
-        (62.5, ("c-10", -22.0, 1.6), ("c+1", 0, 2.4), 40, 0),
-        (70.0, ("c-9", -24.0, 2.0), ("c+2", 0, 3.0), 40, 0),
-        (75.0, ("c-8", -22.0, 2.6), ("c+0", 0, 6.0), 32, 0)],
-     {"exposure": 0.5}),
-    # March: 140 tests in five days, the city goes up
-    linear(75.0, 85.0, "city", [
-        (75.0, (-8.0, -24.0, 3.2), (6.0, -4.0, 1.6), 28, 0),
-        (85.0, (-14.0, -18.0, 5.6), (2.0, 2.0, 2.6), 26, 0)],
+    # 2014 - 2015: the first stars over the west end of the wall, the first layers under them
+    timed(6.0, [(0.0, 10.0), (6.0, 26.0)], "world", [
+        (0.0, (36, -110, 4), aim((36, -110, 4), -16, 17), 20, 0),
+        (6.0, (48, -128, 7), aim((48, -128, 7), -13, 18), 20, 0)],
+     {"exposure": 0.4}),
+    # 2016 - 2018: people join, a star each; the wall and the first planets under their sky
+    timed(12.0, [(0.0, 26.0), (12.0, 62.0)], "world", [
+        (0.0, (62, -165, 7), aim((62, -165, 7), -12, 16), 19, 0),
+        (12.0, (104, -195, 14), aim((104, -195, 14), -6, 17), 19, 0)],
+     {"exposure": 0.7}),
+    # 2019 - 2025: seven quiet years in the rock, and more people than ever in the sky
+    timed(15.0, [(0.0, 62.0), (15.0, 70.0)], "world", [
+        (0.0, (130, -300, 30), (-10, 560, 500), 28, 0),
+        (15.0, (130, -300, 30), (330, 545, 500), 28, 0)],
+     {"exposure": 0.7}),
+    # 2026: the machines arrive, square and cold, and the rock catches fire
+    timed(8.0, [(0.0, 70.0), (8.0, 84.0)], "world", [
+        (0.0, (150, -250, 12), aim((150, -250, 12), 4, 24), 22, 0),
+        (8.0, (162, -235, 16), aim((162, -235, 16), 8, 26), 22, 0)],
+     {"exposure": 0.6}),
+    # April and May: the city of tests goes up
+    timed(7.0, [(0.0, 84.0), (7.0, 97.0)], "city", [
+        (0.0, (-8.0, -24.0, 3.2), (6.0, -4.0, 1.6), 28, 0),
+        (7.0, (-14.0, -18.0, 5.6), (2.0, 2.0, 2.6), 26, 0)],
      {"hand": 0.03}),
-    # March to May: 10,683 lines of classes become 18,490
-    linear(85.0, 96.0, "planets", [
-        (85.0, (-8, -22, 5.2), (3, 1, 0), 26, 0),
-        (96.0, (-10, -21, 4.6), (3, 1, 0), 26, 0)],
-     {"roll": 1, "labels": 1}),
-    # May: from the east, the town in front of the glowing face of the
-    # rock, the planets above it
-    linear(96.0, 101.5, "world", [
-        (96.0, (278, -152, 2.5), (170, -10, 42), 24, 0),
-        (101.5, (270, -146, 3.0), (170, -10, 46), 24, 0)],
+    # September: from the east, the town in front of the glowing rock, warm and cold streaks above
+    timed(10.0, [(0.0, 101.0), (10.0, PEAK - 0.75)], "world", [
+        (0.0, (278, -152, 2.5), (170, -10, 52), 21, 0),
+        (10.0, (262, -170, 6), (168, -10, 60), 21, 0)],
      {"exposure": 0.6, "hand": 0.04}),
-    # September: down into the streets; v1.8.0 and v1.8.1 go up
-    linear(101.5, 107.5, "city", [
-        (101.5, (-34.0, -5.2, 2.0), (-10.0, -2.0, 4.0), 20, 0),
-        (107.5, (-16.0, -5.2, 1.8), (6.0, 4.0, 6.0), 18, 0)],
-     {"hand": 0.03}),
-    # 16 - 17 September: eight classes split off in two days (108.4 - 110.1 s),
-    # budding off their donors all over the system
-    linear(107.5, 112.5, "planets", [
-        (107.5, (11, -15, 6.0), (1, 0, 0), 26, 0),
-        (112.5, (12.5, -16.5, 7.0), (1, 0, 0), 26, 0)],
-     {"roll": 1, "labels": 1}),
-    # 22 September, three times over: up the street to util ...
-    timed(4.375, [(0.0, PEAK - 4.8), (4.375, PEAK - 0.4)], "city", [
-        (0.0, (4.0, -6.0, 1.6), (8.0, 14.0, 7.0), 17, 0),
-        (4.375, (6.0, 1.5, 1.5), (6.0, 22.0, 9.0), 16, 0)],
-     {"hand": 0.03}),
-    # ... along the wall, the old strata leading to the eruption ...
-    timed(2.75, [(0.0, PEAK - 3.2), (2.75, PEAK - 0.35)], "canyon", [
-        (0.0, ("c-28", -4.7, 1.2), ("c+0", -1.3, 6.7), 22, 0),
-        (2.75, ("c-27", -4.5, 1.3), ("c+0", -1.3, 6.9), 22, 0)],
-     {"exposure": -0.2, "hand": 0.01}),
-    # ... round the sun ...
-    timed(2.375, [(0.0, PEAK - 2.7), (2.375, PEAK - 0.3)], "planets", [
-        (0.0, (-6, -16, 6), (0, 0, 0), 28, 0),
-        (2.375, (-6.5, -17, 6.5), (0, 0, 0), 28, 0)],
-     {"roll": 1, "labels": 1}),
-    # ... and on the peak's boom the whole world at once, time all but
-    # stopped while the camera moves in through the fireworks
+    # 22 September: on the peak's boom the whole world at once, time all but stopped
     timed(9.0, [(0.0, PEAK - 0.75), (0.75, PEAK), (1.7, PEAK + 0.7), (6.0, PEAK + 0.95),
                 (7.3, PEAK + 1.8), (9.0, 121.5)], "world", [
         (0.0, (140, -250, 10), (186, -20, 46), 24, 0),
         (6.0, (172, -150, 24), (194, -48, 22), 24, 0),
         (9.0, (186, -126, 31), (198, -40, 23), 24, 0)],
      {"exposure": 0.5}),
-    # the past, rewritten: looking back west from beyond the front, the
-    # high-water line hanging over the worn ridge
-    linear(121.5, 131.0, "canyon", [
-        (121.5, ("c+16", -20.0, 9.0), ("c-33", 0, 2.0), 28, 0),
-        (131.0, ("c+19", -17.0, 11.0), ("c-33", 0, 2.0), 28, 0)],
-     {"exposure": -0.2}),
-    # today: the opening ran time back; now all twelve years build up once
-    # more in one take, the camera arcing round the world, and land on today
-    timed(12.0, [(0.0, 0.0), (1.0, 1.5), (8.0, 128.0), (9.2, 131.6), (12.0, 134.0)], "world", [
+    # today: the finished world, quiet
+    timed(6.0, [(0.0, 131.0), (6.0, 134.0)], "world", [
         (0.0, (40, -330, 22), (165, -20, 40), 28, 0),
-        (6.0, (175, -385, 34), (168, -20, 46), 28, 0),
-        (12.0, (318, -290, 30), (165, -20, 50), 28, 0)],
+        (6.0, (90, -360, 28), (166, -20, 44), 28, 0)],
      {"exposure": 0.8, "releases": False, "quiet": True}),
-    # and up: out of the streets, past the rim, the system above the title
-    linear(150.0, 180.0, "world", [
-        (150.0, (186, -118, 2.5), (200, -40, 14), 22, 0),
-        (160.0, (172, -165, 35), (175, 0, 55), 26, 0),
-        (170.0, (150, -240, 100), (125, 110, 108), 25, 0),
-        (180.0, (140, -290, 125), (115, 160, 104), 24, 0)],
-     {"exposure": 0.7}),
+    # what it made: QtPass 2.0 itself, on a screen over the plain
+    timed(20.0, [(0.0, 134.0), (20.0, 136.0)], "world", [
+        (0.0, (118, -335, 26), (115, -150, 43), 30, 0),
+        (20.0, (112, -305, 30), (115, -150, 44), 30, 0)],
+     {"exposure": 0.6, "releases": False, "quiet": True, "screen": True}),
     # the credits: up into the sky, where the stars are the people who made it
     timed(18.0, [(0.0, 179.9), (18.0, 179.98)], "world", [
         (0.0, (140, -290, 125), (115, 160, 104), 24, 0),
@@ -223,7 +161,7 @@ for _sh in SHOTS:
     STARTS.append(STARTS[-1] + SHOTS[len(STARTS) - 1]["dur"] if STARTS else 0.0)
 FILM_SECONDS = STARTS[-1] + SHOTS[-1]["dur"]
 FILM_FRAMES = int(round(FILM_SECONDS * FPS))
-OPEN_END = 10.4  # the opening has run time back to the first commit by then
+OPEN_END = 0.0   # this cut does not run time back first
 
 
 def _hermite(ts, vs, t):
@@ -402,6 +340,7 @@ def camera(frame):
         "shot": i,
         "world": wf,
         "credits": dt if opts.get("credits") else -1.0,
+        "screen": dt if opts.get("screen") else -1.0,
         "calm": calm(frame),
         "card": card_at(t),
         "sweep": _SWEEP[min(max(int(frame), 1), FILM_FRAMES + 1)],
@@ -443,8 +382,21 @@ def stats():
     split = [k for k in S.DONOR if datetime.fromtimestamp(S.TIMES[S.BORN[k]]).date()
              .isoformat() in ("2026-09-16", "2026-09-17")]
     q_classes, q_lines = system_at("2025-12-31")
+    import json
+    import os
+
+    from stars.people import people
+
+    year = lambda u: datetime.fromtimestamp(u).year
+    folk = people()
+    joined = lambda y0, y1: sum(1 for p in folk if y0 <= year(p["first"]) <= y1)
+    machines = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "stars", "machines.json")))
+    marked = {u for m in machines.values() for u in m["times"] if year(u) == 2026}
     st = dict(CANYON.STATS)
     st.update({
+        "people": len(folk), "joined_16_18": joined(2016, 2018), "joined_19_25": joined(2019, 2025),
+        "machines": len(machines), "machines_2026": sum(1 for m in machines.values() if year(m["times"][0]) == 2026),
+        "machine_commits_2026": len(marked), "tests_may": tests_at("2026-05-31"),
         "tests": sum(last.values()), "suites": len(last),
         "classes": len(S.SIZES[-1]), "class_lines": sum(S.SIZES[-1].values()),
         "quiet_classes": q_classes, "quiet_lines": q_lines,
@@ -457,52 +409,30 @@ def stats():
 
 
 def cards():
-    """(start, end, layout, big line, small line), in film seconds. Most are
-    written in the world's seconds and land where the story reaches them.
-    Layouts: "lower" (a chapter, top left), "centre" and "low" (the logo and
-    the name, mid-frame or in the lower half); a newline in the small line
-    starts a second one."""
+    """(start, end, layout, big line, small line), in film seconds: one chapter per shot. Layouts:
+    "lower" (a chapter, top left), "centre" and "low" (the logo and the name, mid-frame or in the
+    lower half); a newline in the small line starts a second one."""
     s = stats()
-    world = [
-        (6.6, 12.8, "30 July 2014", "the first commit"),
-        (14.6, 20.6, "2014 – 2015", "MainWindow and its dialogs"),
-        (22.0, 30.6, "2015", f"v1.0.0 · {s['commits_2015']:,} commits that year"),
-        (31.8, 37.2, "November 2016", "Pass, ImitatePass and RealPass split off MainWindow"),
-        (37.8, 43.8, "13 December 2016",
-         "the first test, committed as “LOL wut, also how do I link ..”"),
-        (44.5, 51.6, "22 December 2017",
-         "predictable passwords reported; v1.2.1 fixes it on 4 January 2018"),
-        (53.2, 57.0, "March 2018", "datahelpers splits in two; FileContent is born"),
-        (57.3, 62.3, "September 2018",
-         "QtPass splits off MainWindow: “It compiles, ship it . .”"),
-        (62.8, 69.0, "2019 – 2025",
-         f"seven quiet years: 3 tests · {s['quiet_classes']} classes"),
-        (69.6, 74.8, "2026",
-         f"{s['commits_2026']:,} commits · {s['share_2026']}% of all history"),
-        (75.6, 84.6, "March", "140 tests in five days"),
-        (85.6, 95.0, "March – May",
-         f"the classes grow from {s['spring_from']:,} to {s['spring_to']:,} lines"),
-        (96.2, 101.3, "May", "another 140 tests in four days"),
-        (101.8, 107.2, "September", f"{s['september']:,} tests in nine days"),
-        (107.7, 112.3, "16 – 17 September", f"{s['split']} classes split off in two days"),
-        (121.8, 130.6, "the past, rewritten",
-         f"{s['replaced_pct']}% of the code from before 2026, replaced this year"),
+    lines = [
+        ("30 July 2014", "the first commit"),
+        ("2014 – 2015", f"v1.0.0 · {s['commits_2015']:,} commits in 2015"),
+        ("2016 – 2018", f"{s['joined_16_18']} people join"),
+        ("2019 – 2025", f"seven quiet years · {s['joined_19_25']} more people"),
+        ("2026", f"the machines arrive: {s['machines_2026']} of them"),
+        ("April – May", f"from 3 tests in February to {s['tests_may']:,}"),
+        ("September", f"{s['september']:,} tests in nine days"),
+        ("22 September", f"{s['burst']} tests in {s['burst_minutes']} minutes"),
+        ("2026", f"{s['commits_2026']:,} commits · {s['machine_commits_2026']:,} with a machine's name on them"),
     ]
-    out = [(0.4, 6.9, "centre", "QtPass",
-            "twelve years of a password manager: history as rock, tests as a city, "
-            "classes as planets")]
-    out += [(round(film(w0), 2), round(film(w1), 2), "lower", big, small)
-            for w0, w1, big, small in world]
-    # the peak, over its three replays, gone as the boom lands
-    replay = next(i for i, sh in enumerate(SHOTS) if sh["world"][0][1] == PEAK - 4.8)
-    out.append((round(STARTS[replay] + 0.3, 2), round(film(PEAK) - 0.3, 2), "lower",
-                "22 September", f"{s['burst']} tests in {s['burst_minutes']} minutes"))
-    land = film_times(131.0)[-1]  # the last fast-forward reaches today
-    out.append((round(land - 0.3, 2), round(land + 6.0, 2), "lower", "today",
-                f"{s['classes']} classes · {s['class_lines']:,} lines · {s['tests']:,} tests"))
-    out.append((round(film(166.0), 2), round(FILM_SECONDS - 0.6, 2), "low", "QtPass",
-                f"twelve years · {s['commits']:,} commits · over 150 contributors · "
-                f"{s['locales']} locales\n"
+    out = [(round(STARTS[i] + 0.5, 2), round(STARTS[i] + SHOTS[i]["dur"] - 0.5, 2), "lower", big, small)
+           for i, (big, small) in enumerate(lines)]
+    app = STARTS[len(lines)] + 0.6   # what it all made: one line per capture on the screen
+    out += [(round(app + a + 0.3, 2), round(app + b - 0.3, 2), "lower", "QtPass 2.0", small) for a, b, small in (
+        (0.0, 5.0, "the first-run wizard"), (5.0, 10.0, "the new password dialog"),
+        (10.0, 14.0, "a menu bar"), (14.0, 19.0, "profiles"))]
+    end = STARTS[-1]   # the credits: the name once the lock has closed again
+    out.append((round(end + 15.9, 2), round(FILM_SECONDS - 0.5, 2), "low", "QtPass 2.0",
+                f"{s['people']} people · {s['commits']:,} commits · {s['locales']} locales\n"
                 "a GUI for pass, the standard Unix password manager · qtpass.org"))
     return sorted(out)
 

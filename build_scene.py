@@ -22,6 +22,7 @@ from canyon import scene as canyon  # noqa: E402
 from city import scene as city  # noqa: E402
 from planets import scene as planets  # noqa: E402
 from stars import padlock  # noqa: E402
+from stars import screen  # noqa: E402
 from stars import sky as stars  # noqa: E402
 
 FPS, FRAMES = C.FPS, C.FRAMES
@@ -262,6 +263,7 @@ class World:
                                        (math.radians(PLANETS_TILT), 0, 0), PLANETS_SCALE)
         self.sky = stars.Sky(self.camera.ob)
         self.finale = padlock.Finale(self.sky)
+        self.screen = screen.Screen()
         # the moon and the canyon's lamps light the ground, not the sky
         keep_off = bpy.data.collections.new("Not the planets")
         keep_off.children.link(self.planets.bodies)
@@ -285,8 +287,9 @@ class World:
         tc = v["credits"]   # seconds into the credits, or -1
         ease = lambda x: x * x * (3 - 2 * x)
         faces = ease(min(max((tc - 2.5) / 2.5, 0.0), 1.0)) if tc >= 0 else float(os.environ.get("FACES", 0))
-        self.sky.update(w, faces, st, float(os.environ.get("GATHER", 0)), v["sweep"], v["calm"])
+        self.sky.update(w, faces, st, float(os.environ.get("GATHER", 0)), v["sweep"], v["calm"], f)
         bpy.context.view_layer.update()
+        self.screen.update(v["screen"])
         pulse = self.finale.update(tc, v["cam"])   # each heartbeat lights the world
         bpy.context.scene.view_settings.exposure = v.get("exposure", 0.0) + .7 * pulse
 

@@ -13,9 +13,9 @@ import sys
 
 REPO = sys.argv[1] if len(sys.argv) > 1 else os.path.expanduser("~/Projects/QtPass")
 REV = sys.argv[2] if len(sys.argv) > 2 else "acce8abde"
-BOT = re.compile(r"bot\b|weblate|libretranslate|coderabbit|transifex|dependabot|fossa|publiccode|translation memory", re.I)
+BOT = re.compile(r"bot\b|^henk$|^nogeenhenk$|weblate|libretranslate|coderabbit|transifex|dependabot|fossa|publiccode|translation memory", re.I)
 AI = re.compile(r"claude|copilot|opencode|codex|gpt|gemini|cursor|aider", re.I)
-NAMES = [(r"weblate|translation memory", "Weblate"), (r"dependabot", "dependabot"), (r"coderabbit", "CodeRabbit"),
+NAMES = [(r"^henk$|^nogeenhenk$", "Henk de Bot"), (r"weblate|translation memory", "Weblate"), (r"dependabot", "dependabot"), (r"coderabbit", "CodeRabbit"),
          (r"transifex", "Transifex"), (r"copilot", "Copilot Autofix")]
 
 
