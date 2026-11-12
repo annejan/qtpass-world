@@ -32,7 +32,7 @@ def place(p):
     h = int(hashlib.sha1(p["name"].encode()).hexdigest(), 16)
     u = (CANYON.x_at_ts(p["first"]) - CANYON.X0) / (CANYON.X1 - CANYON.X0)
     az = math.radians(-34 + 68 * u + ((h % 1000) / 1000 - .5) * 10)
-    el = math.radians(12 + 40 * ((h // 1000 % 1000) / 1000) ** .8)
+    el = math.radians(16 + 30 * ((h // 1000 % 1000) / 1000) ** .8)   # clear of the far mesas, which reach 13
     return (CENTRE[0] + FAR * math.sin(az) * math.cos(el), CENTRE[1] + FAR * math.cos(az) * math.cos(el),
             CENTRE[2] + FAR * math.sin(el))
 
@@ -40,7 +40,7 @@ def place(p):
 LOCK_EL = 31.0     # where the padlock of the ending hangs, degrees up (its shackle's foot)
 LOCK_HALF = 10.0   # half the logo's square, degrees
 HOLE = (LOCK_EL + 3.5, 12.5)   # the clearing the portraits leave for it: centre (degrees up) and radius
-SPAN = (44.0, 12.0, 47.0)      # the portraits stay within this: degrees to either side, lowest, highest
+SPAN = (46.0, 17.0, 46.0)      # the portraits stay within this: degrees to either side, lowest, highest
 
 
 def spread(points, radii, rounds=160):
@@ -261,7 +261,7 @@ class Sky:
             room = port / 2 + (text * 1.05 * len(lines) + .35) / 2                   # half of portrait plus name
             self.stars.append({"p": p, "ob": ob, "face": face, "level": level, "big": big, "label": label, "tint": tint,
                                "name": strength, "born": C.frame_of_date(p["first"]),
-                               "seen": shots.film(C.t_of(C.frame_of_date(p["first"]))) * C.FPS + 1, "port": port, "text": text, "shape": shape,
+                               "seen": shots.greets(C.t_of(C.frame_of_date(p["first"])), p["name"]) * C.FPS + 1, "port": port, "text": text, "shape": shape,
                                "room": FAR * math.radians(room),
                                "frames": sorted(C.frame_of_date(t) for t in p["times"])})
         # where each star stands: as a star, as a portrait (spread apart), and in the logo
@@ -305,6 +305,10 @@ class Sky:
             return out
 
         self.streaks = pool("Streak", sm, 6)
+        first = sm.copy()   # someone's first commit: a brighter line, from their star to where it lands
+        first.node_tree.nodes["Emission"].inputs["Strength"].default_value = 7.0
+        first.node_tree.nodes["Mix Shader"].inputs["Fac"].default_value = .6
+        self.firsts = pool("First commit", first, 16)
         self.cold_streaks = pool("Cold streak", cold, 10)
         self.machines = self.build_machines()
 
@@ -413,7 +417,7 @@ class Sky:
         rot, eye = mw.to_quaternion(), mw.translation
         up, right = rot @ Vector((0, 1, 0)), rot @ Vector((1, 0, 0))
         self.update_machines(f, sweep, faces, gather, front, rot, up, eye, film)
-        recent = []
+        recent, greeting = [], []
         for s in self.stars:
             on = min(max((f - s["born"]) / 24, 0.0), 1.0)
             # arriving: for its first three seconds of film a star shows who it is, then closes to a
@@ -422,6 +426,8 @@ class Sky:
             hello = min(max(age / 8, 0.0), 1.0) * min(max((72 - age) / 20, 0.0), 1.0) if age >= 0 and on > 0 else 0.0
             every = faces
             faces = max(every, hello * hello * (3 - 2 * hello))
+            if hello > 0 and every < .5:
+                greeting.append((age, hello, s))
             i = bisect.bisect_right(s["frames"], f)
             since = f - s["frames"][i - 1] if i else 1e9
             pulse = max(1 - since / 18, 0.0) if since >= 0 else 0.0
@@ -437,20 +443,38 @@ class Sky:
             s["tint"].inputs["Factor"].default_value = .6 * g
             s["ob"].rotation_quaternion = rot
             ang = (.2 + .4 * s["big"]) * (1 + .6 * pulse)            # degrees across, as a star
-            ang = ang + (s["port"] - ang) * faces                     # and as a portrait
+            ang = ang + (s["port"] * (1 + .35 * max(faces - every, 0.0)) - ang) * faces   # and as a portrait
             size = FAR * math.radians(ang) * (2.6 - 1.6 * faces)      # the quad holds the star's whole glow
             size = size + (s["cell"] / .9 - size) * g                  # in the logo: one cell each
             s["ob"].scale = (size, size, size)
             s["face"].default_value = faces
             s["level"].default_value = on * (5 + 22 * s["big"]) * (1 + 3 * pulse)
             # alone in the sky a name can be large; among all the others it takes the room it has
-            text = FAR * math.radians(s["text"] * (1 + .7 * max(faces - every, 0.0)))
+            text = FAR * math.radians(s["text"] * (1 + .8 * max(faces - every, 0.0)))
             s["label"].rotation_quaternion = rot
             s["label"].scale = (text * s["shape"][0], text * s["shape"][1], text)
             s["label"].location = Vector(s["ob"].location) - up * (size * .5 + text * (.25 + s["shape"][2]))
             s["name"].default_value = 2.2 * faces * on * (1 - g)
             s["label"].hide_render = faces * on * (1 - g) < .02
             faces = every
+        # a first commit: a bright line runs from the newcomer's star down to the front, and stays as a
+        # thread for as long as the star says who it is
+        greeting.sort(key=lambda r: r[0])
+        for k, ob in enumerate(self.firsts):
+            if front is None or k >= len(greeting):
+                ob.hide_render = True
+                continue
+            age, hello, s = greeting[k]
+            a, b = Vector(s["ob"].location), Vector(front)
+            a = a + (b - a).normalized() * s["ob"].scale[0] * .55   # from the portrait's edge, not across the face
+            head = a + (b - a) * min(age / 9, 1.0)
+            side = (b - a).cross(eye - a).normalized()
+            thick = (.0013 * math.exp(-max(age - 9, 0) / 14) + .00035) * hello
+            w0, w1 = (a - eye).length * thick, (head - eye).length * thick * .5
+            ob.data.vertices[0].co, ob.data.vertices[1].co = a - side * w0, a + side * w0
+            ob.data.vertices[2].co, ob.data.vertices[3].co = head + side * w1, head - side * w1
+            ob.data.update()
+            ob.hide_render = False
         recent.sort(key=lambda r: r[0])
         for k, ob in enumerate(self.streaks):
             if front is None or k >= len(recent) or faces > .5:

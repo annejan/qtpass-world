@@ -58,4 +58,4 @@ class Screen:
         dip = min([abs(t - .6 - c) / .25 for c in CUTS] + [1.0])                       # a blink at every cut
         self.ob.hide_render = up <= 0
         self.there.default_value = .96 * up
-        self.level.default_value = 2.4 * up * (.35 + .65 * dip)
+        self.level.default_value = 1.15 * up * (.35 + .65 * dip)

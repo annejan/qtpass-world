@@ -368,7 +368,7 @@ def blip(f0, length=0.16):
 # a soft bell for everyone who arrives, a dry blip for every machine
 for n, p in enumerate(FOLK):
     h = int(hashlib.sha1(p["name"].encode()).hexdigest(), 16)
-    t = arrives(p["first"])
+    t = shots.greets(C.t_of(C.frame_of_date(p["first"])), p["name"])   # as its star says who it is
     if t < CREDITS:
         bell("all", t, hz(SCALE[h % len(SCALE)]), 0.035, 0.2 + 0.6 * (h // 97 % 100) / 100, decay=1.6, world=False)
 for n, (name, m) in enumerate(sorted(MACHINES.items(), key=lambda kv: kv[1]["times"][0])):

@@ -103,24 +103,24 @@ SHOTS = [
      {"exposure": -0.4, "hand": 0.004}),
     # 2014 - 2015: the first stars over the west end of the wall, the first layers under them
     timed(6.0, [(0.0, 10.0), (6.0, 26.0)], "world", [
-        (0.0, (36, -110, 4), aim((36, -110, 4), -16, 17), 20, 0),
-        (6.0, (48, -128, 7), aim((48, -128, 7), -13, 18), 20, 0)],
-     {"exposure": 0.4}),
+        (0.0, (40, -120, 4), aim((40, -120, 4), -12, 23), 17, 0),
+        (6.0, (52, -138, 7), aim((52, -138, 7), -10, 23), 17, 0)],
+     {"exposure": 0.4, "sky": True}),
     # 2016 - 2018: people join, a star each; the wall and the first planets under their sky
     timed(12.0, [(0.0, 26.0), (12.0, 62.0)], "world", [
-        (0.0, (62, -165, 7), aim((62, -165, 7), -12, 16), 19, 0),
-        (12.0, (104, -195, 14), aim((104, -195, 14), -6, 17), 19, 0)],
-     {"exposure": 0.7}),
+        (0.0, (62, -165, 7), aim((62, -165, 7), -10, 23), 17, 0),
+        (12.0, (104, -195, 14), aim((104, -195, 14), -5, 23), 17, 0)],
+     {"exposure": 0.7, "sky": True}),
     # 2019 - 2025: seven quiet years in the rock, and more people than ever in the sky
     timed(15.0, [(0.0, 62.0), (15.0, 70.0)], "world", [
-        (0.0, (130, -300, 30), (-10, 560, 500), 28, 0),
-        (15.0, (130, -300, 30), (330, 545, 500), 28, 0)],
-     {"exposure": 0.7}),
+        (0.0, (118, -300, 26), aim((118, -300, 26), -7, 25), 19, 0),
+        (15.0, (132, -300, 30), aim((132, -300, 30), 9, 25), 19, 0)],
+     {"exposure": 0.7, "sky": True}),
     # 2026: the machines arrive, square and cold, and the rock catches fire
     timed(8.0, [(0.0, 70.0), (8.0, 84.0)], "world", [
-        (0.0, (150, -250, 12), aim((150, -250, 12), 4, 24), 22, 0),
-        (8.0, (162, -235, 16), aim((162, -235, 16), 8, 26), 22, 0)],
-     {"exposure": 0.6}),
+        (0.0, (150, -250, 12), aim((150, -250, 12), 4, 26), 18, 0),
+        (8.0, (162, -235, 16), aim((162, -235, 16), 8, 27), 18, 0)],
+     {"exposure": 0.6, "sky": True}),
     # April and May: the city of tests goes up
     timed(7.0, [(0.0, 84.0), (7.0, 97.0)], "city", [
         (0.0, (-8.0, -24.0, 3.2), (6.0, -4.0, 1.6), 28, 0),
@@ -140,9 +140,9 @@ SHOTS = [
      {"exposure": 0.5}),
     # today: the finished world, quiet
     timed(6.0, [(0.0, 131.0), (6.0, 134.0)], "world", [
-        (0.0, (40, -330, 22), (165, -20, 40), 28, 0),
-        (6.0, (90, -360, 28), (166, -20, 44), 28, 0)],
-     {"exposure": 0.8, "releases": False, "quiet": True}),
+        (0.0, (60, -330, 20), aim((60, -330, 20), 12, 25), 18, 0),
+        (6.0, (100, -350, 26), aim((100, -350, 26), 8, 26), 18, 0)],
+     {"exposure": 0.8, "releases": False, "quiet": True, "sky": True}),
     # what it made: QtPass 2.0 itself, on a screen over the plain
     timed(20.0, [(0.0, 134.0), (20.0, 136.0)], "world", [
         (0.0, (118, -335, 26), (115, -150, 43), 30, 0),
@@ -265,6 +265,28 @@ def film(w):
     after the opening has run time back."""
     times = [t for t in film_times(w) if t >= OPEN_END]
     return times[0] if times else FILM_SECONDS
+
+
+_LATER = {}
+
+
+def greets(w, who):
+    """The film second at which someone who arrives at world second w says who they are: when the story
+    reaches it, or, if that shot does not show the sky, early in the next shot that does, one after the
+    other. who is any key for the person: asked again, it gets the same answer."""
+    if who in _LATER:
+        return _LATER[who]
+    t = 0.0 if w <= world_sec(0.0) else film(w)   # there before the story starts: at its start
+    i = shot_index(t + 0.5)
+    if not (SHOTS[i]["opts"].get("sky") and shot_index(t + 2.5) == i):
+        nxt = next((j for j in range(i + 1, len(SHOTS)) if SHOTS[j]["opts"].get("sky")), None)
+        if nxt is not None:
+            n = sum(1 for v in _LATER.values() if STARTS[nxt] <= v < STARTS[nxt] + 0.5 + 60)
+            queue = sum(1 for k, v in _LATER.items() if isinstance(k, tuple) and k[0] == nxt)
+            t = STARTS[nxt] + 0.5 + 0.22 * queue
+            _LATER[(nxt, who)] = t
+    _LATER[who] = t
+    return t
 
 
 def _track(space, keys, idx, t, frame, start):
