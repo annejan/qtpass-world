@@ -32,7 +32,7 @@ def place(p):
     h = int(hashlib.sha1(p["name"].encode()).hexdigest(), 16)
     u = (CANYON.x_at_ts(p["first"]) - CANYON.X0) / (CANYON.X1 - CANYON.X0)
     az = math.radians(-34 + 68 * u + ((h % 1000) / 1000 - .5) * 10)
-    el = math.radians(16 + 30 * ((h // 1000 % 1000) / 1000) ** .8)   # clear of the far mesas, which reach 13
+    el = math.radians(16 + 26 * ((h // 1000 % 1000) / 1000) ** .8)   # clear of the far mesas, which reach 13
     return (CENTRE[0] + FAR * math.sin(az) * math.cos(el), CENTRE[1] + FAR * math.cos(az) * math.cos(el),
             CENTRE[2] + FAR * math.sin(el))
 
@@ -40,7 +40,7 @@ def place(p):
 LOCK_EL = 31.0     # where the padlock of the ending hangs, degrees up (its shackle's foot)
 LOCK_HALF = 10.0   # half the logo's square, degrees
 HOLE = (LOCK_EL + 3.5, 12.5)   # the clearing the portraits leave for it: centre (degrees up) and radius
-SPAN = (46.0, 17.0, 46.0)      # the portraits stay within this: degrees to either side, lowest, highest
+SPAN = (48.0, 17.0, 42.5)      # the portraits stay within this: degrees to either side, lowest, highest
 
 
 def spread(points, radii, rounds=160):
