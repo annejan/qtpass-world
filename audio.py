@@ -121,8 +121,7 @@ night = per_world_second(lambda w: 1 - C.dusk(w))
 erupt = per_world_second(C.eruption)
 size = per_world_second(lambda w: min(CITY.total_at(C.date_at(w * C.FPS + 1)) / 1256, 1))
 BOOM = film_times(C.CLIMAX)[0]  # the peak, once, in the wide
-REWIND = (7.0, 10.3)  # the opening runs twelve years back
-TAIL = keyed([(0, 1), (SECONDS - 14, 1), (SECONDS - 3, 0.25), (SECONDS, 0)])  # the end
+TAIL = keyed([(0, 1), (SECONDS - 5, 1), (SECONDS - 1.5, 0.25), (SECONDS, 0)])  # the end
 
 
 def crowd(times, window):
@@ -140,17 +139,21 @@ for ch in range(2):
     wind = (lowpass(w, 380) * 2.5 + bandpass(w, 500, 1800) * 0.25) * lfo
     bed[:, ch] += wind * (0.10 + 0.08 * night) * (1 - 0.5 * erupt) * (1 - 0.5 * size) * TAIL
 
+ST = shots.STARTS
+CREDITS = ST[-1]                 # the lock's scene; its beats are those of stars/padlock.py
+OPEN = CREDITS + 12.3 + 0.8      # the shackle has swung open
 CHORDS = [  # (from film second, MIDI notes)
-    (0, [38, 45, 52, 54, 57]),   # Dsus2/6: today
-    (REWIND[1], [38, 45, 50, 53]),  # Dm: the first commit
-    (shots.film(14), [34, 41, 46, 50]),  # Bb: MainWindow, the first layers
-    (shots.film(30), [41, 48, 53, 57]),  # F: the first split, the first test
-    (shots.film(62), [38, 45, 52]),      # Dm9, sparse: the quiet years
-    (shots.film(72), [38, 45, 50, 53]),  # Dm: 2026 begins
-    (shots.film(88), [34, 41, 46, 50, 53]),  # Bb
-    (shots.film(101), [36, 43, 48, 52, 55]),  # C: September
-    (BOOM, [38, 45, 50, 54, 57]),        # D major: the peak
-    (shots.film(150), [38, 45, 52, 54, 57]),  # Dsus2/6, open: up into the sky
+    (0, [38, 45, 50, 53]),            # Dm: the first commit
+    (ST[2], [34, 41, 46, 50]),        # Bb: people join
+    (ST[3], [38, 45, 52]),            # Dm9, sparse: the quiet years, a full sky
+    (ST[4], [38, 45, 50, 53]),        # Dm: 2026, the machines
+    (ST[5], [34, 41, 46, 50, 53]),    # Bb: the city
+    (ST[6], [36, 43, 48, 52, 55]),    # C: September
+    (BOOM, [38, 45, 50, 54, 57]),     # D major: the peak
+    (ST[8], [38, 45, 52, 54, 57]),    # Dsus2/6: today
+    (ST[9], [41, 48, 53, 57, 60]),    # F: what it made
+    (CREDITS, [38, 45, 52, 57]),      # D, open fifths: up into the sky
+    (OPEN, [38, 45, 50, 54, 57, 62]),  # D major: it opens
 ]
 # crossfades are centred on the change at equal power, so the level holds;
 # the peak's chord comes in on the boom itself. The two detuned voices of
@@ -159,8 +162,8 @@ drone = np.zeros((N, 2))
 fade = int(2.5 * SR)
 for i, (t0, notes) in enumerate(CHORDS):
     t1 = CHORDS[i + 1][0] if i + 1 < len(CHORDS) else SECONDS
-    lead = int(0.1 * SR) if t0 == BOOM else fade
-    a = max(int(t0 * SR) - (0 if t0 == BOOM else fade // 2), 0)
+    lead = int(0.1 * SR) if t0 in (BOOM, OPEN) else fade
+    a = max(int(t0 * SR) - (0 if t0 in (BOOM, OPEN) else fade // 2), 0)
     b = min(int(t1 * SR) + fade // 2, N)
     tt = T[a:b]
     g = np.ones(b - a)
@@ -176,40 +179,10 @@ for i, (t0, notes) in enumerate(CHORDS):
                 drone[a:b, 0] += v * left
                 drone[a:b, 1] += v * (1 - left)
 drone = lowpass(drone.T, 1400).T / 15
-level = keyed([(0, 0), (3, 0.6), (REWIND[0], 0.6), (REWIND[0] + 1.5, 0.1), (REWIND[1], 0.15),
-               (REWIND[1] + 4, 0.4), (shots.film(62), 0.55), (shots.film(64), 0.35),
-               (shots.film(72), 0.45), (shots.film(101), 0.6), (BOOM, 0.9),
-               (shots.film(131), 0.75), (SECONDS - 7, 0.6), (SECONDS, 0)])
+level = keyed([(0, 0), (2, 0.3), (ST[2], 0.4), (ST[3], 0.45), (ST[3] + 2, 0.3), (ST[4], 0.45), (ST[6], 0.6),
+               (BOOM, 0.9), (ST[8], 0.7), (ST[9], 0.5), (CREDITS, 0.5), (OPEN - 0.1, 0.55), (OPEN, 0.95),
+               (SECONDS - 4, 0.7), (SECONDS, 0)])
 bed += drone * level[:, None]
-
-# the rewind: tape running backwards, a reversed swell and a falling sweep
-a, b = int(REWIND[0] * SR), int(REWIND[1] * SR)
-tr = np.arange(b - a) / SR
-u = tr / tr[-1]
-whoosh = bandpass(rng.standard_normal(b - a), 200, 6000) * np.sin(np.pi * u) ** 1.5
-sweep = np.sin(2 * np.pi * np.cumsum(900 * (1 - u) ** 2 + 60) / SR) * np.sin(np.pi * u) ** 2
-rev = np.zeros(b - a)
-L = min(int(2.5 * SR), b - a)
-tt = np.arange(L) / SR
-cymbal = bandpass(rng.standard_normal(L), 3000, 12000) * np.exp(-tt * 2.0)
-rev[-L:] = cymbal[::-1]
-for ch in range(2):
-    STEMS["all"][a:b, ch] += (whoosh * 0.18 + sweep * 0.05 + rev * 0.12) * (1 if ch else 0.92)
-
-# the fast-forward: the rewind's mirror, a rising sweep that lands on today
-for q0, q1 in QUIET:
-    a, b = int((q0 + 0.6) * SR), int((q0 + 9.4) * SR)
-    tr = np.arange(b - a) / SR
-    u = tr / tr[-1]
-    build = u ** 1.5 * np.clip((1 - u) / 0.1, 0, 1)  # grows into the landing
-    swell = bandpass(rng.standard_normal(b - a), 300, 7000) * build
-    sweep = np.sin(2 * np.pi * np.cumsum(70 + 700 * u ** 2) / SR) * build
-    for ch in range(2):
-        STEMS["all"][a:b, ch] += (swell * 0.10 + sweep * 0.05) * (1 if ch else 0.92)
-    land = shots.film_times(131.0)[-1]
-    bell("all", land, hz(74), 0.12, 0.45, decay=5, world=False)
-    bell("all", land + 0.03, hz(78), 0.07, 0.55, decay=5, world=False)
-    bell("all", land + 0.06, hz(81), 0.06, 0.5, decay=5, world=False)
 
 # ---------------------------------------------------------------- canyon
 # a soft ping for every commit as the front passes it, pitched by author
@@ -265,7 +238,7 @@ for ch in range(2):
 # cuts as the voices do; it draws back before the peak so the boom has
 # somewhere to come from, and settles after it.
 RUMBLE = rum * erupt * 0.24 * TAIL * keyed([
-    (0, 0.5), (REWIND[0], 0.5), (REWIND[1], 1.0), (BOOM - 3.0, 1.0), (BOOM - 0.4, 0.3),
+    (0, 1.0), (BOOM - 3.0, 1.0), (BOOM - 0.4, 0.3),
     (BOOM, 1.0), (BOOM + 8.0, 0.6), (SECONDS, 0.6)])
 
 # ---------------------------------------------------------------- city
@@ -367,6 +340,74 @@ boom("all", BOOM, 0.6, base=48, length=3.0, world=False)
 bell("all", BOOM, hz(74), 0.16, 0.45, decay=5, world=False)
 bell("all", BOOM + 0.02, hz(78), 0.1, 0.55, decay=5, world=False)
 bell("all", BOOM + 0.04, hz(81), 0.08, 0.5, decay=5, world=False)
+
+# ---------------------------------------------------------------- the people, the machines, the lock
+import hashlib  # noqa: E402
+import json  # noqa: E402
+import os  # noqa: E402
+
+from stars.people import people  # noqa: E402
+
+FOLK = people()
+MACHINES = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "stars", "machines.json")))
+SCALE = [62, 64, 66, 69, 71, 74, 76, 78, 81, 83]   # D major pentatonic, two octaves
+
+
+def arrives(t):
+    """The film second at which the story first reaches unix time t."""
+    return shots.film(C.t_of(C.frame_of_date(t)))
+
+
+def blip(f0, length=0.16):
+    """A machine's voice: two square tones, short and dry."""
+    tt = np.arange(int(length * SR)) / SR
+    g = np.sign(np.sin(2 * np.pi * f0 * tt)) * (tt < length / 2) + np.sign(np.sin(2 * np.pi * f0 * 1.5 * tt)) * (tt >= length / 2)
+    return lowpass(g * np.exp(-tt * 14), 5000)
+
+
+# a soft bell for everyone who arrives, a dry blip for every machine
+for n, p in enumerate(FOLK):
+    h = int(hashlib.sha1(p["name"].encode()).hexdigest(), 16)
+    t = arrives(p["first"])
+    if t < CREDITS:
+        bell("all", t, hz(SCALE[h % len(SCALE)]), 0.035, 0.2 + 0.6 * (h // 97 % 100) / 100, decay=1.6, world=False)
+for n, (name, m) in enumerate(sorted(MACHINES.items(), key=lambda kv: kv[1]["times"][0])):
+    t = arrives(m["times"][0])
+    if t < CREDITS:
+        add("all", t, blip(hz(86 + n % 5)), 0.3 + 0.4 * (n % 7) / 6, 0.035, world=False)
+
+# the lock. The machines try it: a click each as it hits, and the lock rattles; no.
+tk = np.arange(int(0.12 * SR)) / SR
+click = bandpass(rng.standard_normal(len(tk)), 2500, 7000) * np.exp(-tk * 60)
+for i in range(len(MACHINES)):
+    t = CREDITS + 5.2 + i * 0.12 + 0.4
+    add("all", t - 0.4, blip(hz(88 + i % 4), 0.1), 0.5, 0.02, world=False)
+    add("all", t, click, 0.5, 0.11, world=False)
+    boom("all", t, 0.035, base=70, length=0.5, world=False)
+# the people: a pluck each, the oldest first, climbing; under it a swell that fills as the keyhole does
+order = sorted(range(len(FOLK)), key=lambda i: FOLK[i]["first"])
+for r, i in enumerate(order):
+    u = r / max(len(order) - 1, 1)
+    t = CREDITS + 8.7 + 2.7 * u ** 0.75 + 0.45
+    bell("all", t, hz(SCALE[int(u * 2 * len(SCALE)) % len(SCALE)] + (12 if u > 0.5 else 0)), 0.022,
+         0.25 + 0.5 * (r % 9) / 8, decay=0.9, world=False)
+fill = keyed([(0, 0), (CREDITS + 8.7, 0), (CREDITS + 11.9, 1), (OPEN, 0.2), (OPEN + 1.5, 0), (SECONDS, 0)])
+voices = sum(np.sin(2 * np.pi * hz(n) * T + k) for k, n in enumerate((62, 66, 69, 74)))
+for ch in range(2):
+    STEMS["all"][:, ch] += voices * fill ** 2 * 0.022
+# it lifts (a clunk), swings open (bells), beats (lub-dub), and locks again (a click)
+boom("all", CREDITS + 11.9, 0.22, base=90, length=0.8, world=False)
+add("all", CREDITS + 11.9, click, 0.5, 0.2, world=False)
+for k, n in enumerate((74, 78, 81, 86)):
+    bell("all", OPEN + 0.03 * k, hz(n), 0.13 - 0.02 * k, 0.4 + 0.07 * k, decay=5, world=False)
+boom("all", OPEN, 0.45, base=48, length=3.0, world=False)
+t = OPEN
+while t < CREDITS + 15.0:
+    boom("all", t, 0.3, base=60, length=0.5, world=False)
+    boom("all", t + 0.18, 0.18, base=52, length=0.5, world=False)
+    t += 0.8
+add("all", CREDITS + 15.85, click, 0.5, 0.3, world=False)
+boom("all", CREDITS + 15.85, 0.15, base=110, length=0.4, world=False)
 
 # ---------------------------------------------------------------- the mix
 # each shot turns up the part it shows; a wide shot hears all three
