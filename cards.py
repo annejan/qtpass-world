@@ -38,8 +38,8 @@ def width_of(draw, text, font, tracking):
 
 def card(w, h, layout, big, small):
     """One card. Layouts: "lower" (a chapter, top left), "centre" (logo and
-    name mid-frame) and "low" (the same, smaller, in the lower half, the
-    picture above it). A newline in the small line starts another."""
+    name mid-frame) and "low" (the name alone, in the lower third: the lock in
+    the sky above it is the logo). A newline in the small line starts another."""
     img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     centre = layout in ("centre", "low")
@@ -52,11 +52,14 @@ def card(w, h, layout, big, small):
     strack = ssize * 0.1
     lines = small.split("\n")
     if centre:
-        lh = int(h * (0.13 if low else 0.2))
-        top = int(h * (0.49 if low else 0.15))
-        logo = Image.open(LOGO).convert("RGBA").resize((lh, lh), Image.LANCZOS)
-        img.alpha_composite(logo, ((w - lh) // 2, top))
-        by = top + lh + int(h * 0.02)
+        if low:   # the lock in the sky is the logo: only the name, under it
+            by = int(h * 0.68)
+        else:
+            lh = int(h * 0.2)
+            top = int(h * 0.15)
+            logo = Image.open(LOGO).convert("RGBA").resize((lh, lh), Image.LANCZOS)
+            img.alpha_composite(logo, ((w - lh) // 2, top))
+            by = top + lh + int(h * 0.02)
         bx = (w - width_of(d, big, bf, btrack)) / 2
         sy = by + int(bsize * 1.35)
     else:
