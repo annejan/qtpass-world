@@ -3,7 +3,9 @@
 
 audio.py [OUT.wav]   (default audio.wav; 48 kHz stereo, the film's length)
 
-144 beats a minute (shots.BPM), in B minor and D, the old racing games' menus in mind: four on the floor and
+144 beats a minute (shots.BPM), in B minor and D, somewhere between Giorgio Moroder and Armin van Buuren, with the
+Party Animals, the Chemical Brothers, Daft Punk, Orbital, Basement Jaxx and Underworld at the party, and the old
+racing games' menus in mind: an I Feel Love sequencer, a vocoder robot, gabber kicks, brass, four on the floor and
 breakbeats, rolling bass and wobs, supersaws that pump with the kick, rave piano, an M1 organ, a hoover, an acid
 line, flangers, lasers, a siren and an air horn, and everything panned about.
 The film is cut on its bars, and the track grows with the people. It starts muffled, as if from the next room,
@@ -555,6 +557,87 @@ def siren(t, d, amp=1.0):
     put("fx", t, bandpass(saw(hz(semis), g), 500, 5000) * u * .5, .5, .1 * amp, wet=.3, echo=.3)
 
 
+def moroder(bar, name, key, amp=1.0, cut=1400):
+    """The sequencer bass of I Feel Love: sixteenths, root, octave, fifth, octave, each echoed a 32nd later."""
+    r = root_note(name, key, 33) + 12
+    for k in range(16):
+        m = r + (0, 12, 7, 12)[k % 4]
+        g = bass_note(m, STEP * .55, cut)
+        put("bass", at(bar, k / 4), g, .5, .42 * amp, wet=0)
+        put("bass", at(bar, k / 4) + STEP / 2, g, .3 if k % 2 else .7, .18 * amp, wet=0)
+
+
+def gabber(t, a=1.0):
+    """A hardcore kick: long, low and distorted till it rings."""
+    g = tt(.42)
+    ph = np.cumsum(52 + 160 * np.exp(-g * 22)) / SR
+    k = np.tanh(np.sin(2 * np.pi * ph) * np.exp(-g * 3.5) * 9) * np.exp(-g * 4)
+    put("drums", t, lowpass(k, 3200) * a * .5, .5, 1.0, wet=0)
+
+
+VOWELS = {"a": (730, 1090, 2440), "i": (270, 2290, 3010), "u": (300, 870, 2240), "o": (570, 840, 2410),
+          "n": (250, 1700, 2600)}
+
+
+def robot(t, syllables, amp=1.0):
+    """A vocoder robot: a saw on each syllable's note through the formants of its vowels (gliding from the first
+    to the last), its consonant a burst of noise. syllables: (consonant, vowels, note, seconds)."""
+    for cons, vowels, note, d in syllables:
+        n = tt(d)
+        src = saw(float(hz(note)), n) + .3 * saw(float(hz(note + 12)), n)
+        u = n / d
+        out = np.zeros_like(n)
+        parts = [VOWELS[v] for v in vowels]
+        for j, (f1, f2, f3) in enumerate(parts):
+            w = np.clip(1 - abs(u * (len(parts) - 1) - j), 0, 1) if len(parts) > 1 else np.ones_like(u)
+            out += w * (bandpass(src, f1 * .85, f1 * 1.15) + .6 * bandpass(src, f2 * .9, f2 * 1.1)
+                        + .3 * bandpass(src, f3 * .92, f3 * 1.08))
+        out *= rise(n, .015) * gate(n, d * .85, .03) * 2.5
+        burst = {"k": (1500, 4500, .03), "t": (3000, 9000, .02), "p": (200, 1500, .02), "": None}[cons[:1]]
+        if burst:
+            b = tt(burst[2])
+            put("keys", t, bandpass(rng.standard_normal(len(b)), burst[0], burst[1]) * np.exp(-b / burst[2] * 3), .5,
+                .25 * amp, wet=.2)
+        put("keys", t + (burst[2] if burst else 0), out, .5, .3 * amp, wet=.25, echo=.25)
+        if cons.endswith("s"):   # and a hiss to end on
+            h = tt(.16)
+            put("keys", t + d * .8, highpass(rng.standard_normal(len(h)), 5000) * np.exp(-h * 14), .5, .12 * amp, wet=.2)
+
+
+def qtpass(t, key=0, amp=1.0):
+    """Q - T - Pass."""
+    robot(t, [("k", "iu", 76 + key, .32), ("t", "i", 74 + key, .3), ("ps", "a", 71 + key, .5)], amp)
+
+
+def twopointoh(t, key=0, amp=1.0):
+    """Two point oh."""
+    robot(t, [("t", "u", 74 + key, .3), ("p", "oin", 76 + key, .3), ("", "ou", 78 + key, .55)], amp)
+
+
+def brass(bar, name, key, amp=1.0):
+    """A horn section's stabs, scooped up into the note, on the and of two and of four."""
+    for b in (1.5, 3.5):
+        g = tt(BEAT * .45 + .1)
+        out = np.zeros_like(g)
+        for m in voicing(name, key, 64, 79):
+            pitch = m - .5 * np.exp(-g / .03)
+            out += sum(saw(hz(pitch + det), g) for det in (-.07, .07))
+        out = sweep(out, 1200 + 5000 * np.exp(-g * 9), .8, 128) * rise(g, .008) * gate(g, BEAT * .45, .04)
+        put("keys", at(bar, b), out, .35 if b < 2 else .65, .07 * amp, wet=.25)
+
+
+def cowbell(t, a=1.0):
+    g = tt(.25)
+    out = bandpass(np.sign(np.sin(2 * np.pi * 540 * g)) + np.sign(np.sin(2 * np.pi * 800 * g)), 500, 3000)
+    put("drums", t, out * np.exp(-g * 22) * a * .25, .7, 1.0, wet=.15)
+
+
+def conga(t, m, a=1.0):
+    g = tt(.3)
+    ph = np.cumsum(float(hz(m)) * (1 + .4 * np.exp(-g * 40))) / SR
+    put("drums", t, np.sin(2 * np.pi * ph) * np.exp(-g * 14) * a * .4, .3 if m < 60 else .4, 1.0, wet=.15)
+
+
 def blast(d):
     """One blast of the air horn: three saws a fifth and an octave apart, sagging as it blows."""
     g = tt(d + .05)
@@ -611,8 +694,9 @@ for k, c in enumerate(P):
     mark(bar, c, 0)
     pads(bar, c, 0, .4, 2500)
     riff(bar, c, 0, .45, voice="piano")
-    if k >= 2:   # the next evening, two more: the arpeggio
+    if k >= 2:   # the next evening, two more: the arpeggio, and the sequencer starts under it
         arp(bar, c, 0, .4, 2000)
+        moroder(bar, c, 0, .5, 700)
 put("fx", at(b + 1), boom(.3, base=60, length=1.5), .5, 1.0)
 
 # 2014 - 2018: the kick and the bass, then the hats, the claps and the piano
@@ -622,7 +706,7 @@ for name, chords in (("early", P), ("builders", P + ["G", "A"])):
         bar = b + k
         mark(bar, c, 0)
         pads(bar, c, 0)
-        offbass(bar, c, 0)
+        moroder(bar, c, 0, 1.0, 900 if name == "early" else 1400)
         riff(bar, c, 0, .8)
         arp(bar, c, 0, .7, 2500)
         if name == "early":
@@ -702,7 +786,10 @@ for name, chords, key in (("1.4", P + ["G", "A"], 0), ("everyone", P + ["G", "A"
         riff(bar, c, key, 1.0)
         stabs(bar, c, key, .8)
         vox_chops(bar, c, key, .8)
+        brass(bar, c, key)
         if name == "everyone":
+            for beat in range(4):
+                gabber(at(bar, beat))
             anthem(bar, lines[k][1], key, .8)
             arp(bar, c, key, .5, 6000, voice="chip")
     hoover_hit(at(b + 4), chords[4], key, .7)
@@ -740,6 +827,8 @@ for k, c in enumerate(["Bm", "Bm", "Bm", "Bm", "G", "A"]):
     if k >= 4:
         pads(bar, c, 0, .7, 5000)
 flange(["bass"], at(b), at(b + 6), 1 / BAR, .35)   # the 303 through a jet
+qtpass(at(b + 2, 1))          # and a robot sings
+twopointoh(at(b + 3, 1))
 siren(at(b + 4), 2 * BAR)
 build(at(b + 4), at(b + 6), .9)
 
@@ -756,6 +845,10 @@ for k in range(12):
             put("drums", at(bar, beat), snare(.25), .45, wet=.25)
         for s in (0, 2):   # a shuffle: the off sixteenth late
             put("drums", at(bar, beat + s / 4 + (.07 if s else 0)), hat(.2), .66, wet=0)
+    for s in (3, 6, 11, 14):   # a cowbell, and congas talking back
+        cowbell(at(bar, s / 4), .8)
+    for s, m in ((2, 57), (7, 62), (10, 57), (13, 60), (15, 62)):
+        conga(at(bar, s / 4), m, .7)
     for s in (0, 3, 6, 10):
         for m in voicing(c, 0, 60, 76):
             put("keys", at(bar, s / 4), epiano(m, STEP * 2.5), .45, .18, wet=.25, echo=.15)
@@ -796,6 +889,10 @@ for r in range(len(FOLK)):
     step = int(u * 15)
     put("bells", t, bell(PENTA_E[step % 5] + 12 * (step // 5) + 12, 1.0), .25 + .5 * (r % 9) / 8, .07, echo=.2)
 build(at(P0 + 5), at(P0) + LOCK.LIFT, 1.0)
+qtpass(at(P0 + 5, .5), E, 1.2)
+twopointoh(at(P0 + 6, .5), E, 1.2)
+for k in range(12):   # a hardcore roll into the drop: eighths, then sixteenths
+    gabber(at(P0 + 6, 1 + (k / 2 if k < 4 else 2 + (k - 4) / 4 * .9)), .4 + .05 * k)
 siren(at(P0 + 5), 2 * BAR - BEAT, .8)
 flange(["drums", "pads", "keys", "arps"], at(P0), at(P0) + LOCK.LIFT, 1 / (3.5 * BAR), .7)
 # the shackle lifts (a clunk), and on the downbeat it swings open: the last drop
@@ -815,12 +912,16 @@ for k, (c, line) in enumerate(ANTHEM):
     anthem(bar, line, E, 1.0)
     riff(bar, c, E, .7)
     stabs(bar, c, E, .8)
+    brass(bar, c, E, 1.2)
+    for beat in range(4):
+        gabber(at(bar, beat))
     vox_chops(bar, c, E, .7)
     for beat in (0, 2):   # the heart beats with the kick: lub on one and three, dub after
         put("drums", at(bar, beat) + .18, kick(.45), .5, 1.0, wet=0)
 for k in (0, 4):
     hoover_hit(at(drop + k), ANTHEM[k][0], E, .9)
 drop_hit(at(drop + 4), .7)
+twopointoh(at(drop + 4, 1), E, 1.0)
 airhorn(at(drop))
 airhorn(at(drop + 4), .8)
 flange(["pads"], at(drop), at(P0) + LOCK.SHUT, 1 / (2 * BAR), .5)

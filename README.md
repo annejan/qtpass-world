@@ -34,8 +34,12 @@ chapters:
     says no; every person sends it a line of light, it opens, and the sky goes
     up in fireworks
 
-The song (`audio.py`) is happy 90s rave at 144 beats a minute, an old racing
-game's menu in mind, and the film is cut on its bars. It grows with the
+The song (`audio.py`) is happy 90s rave at 144 beats a minute, somewhere
+between Giorgio Moroder and Armin van Buuren with the Party Animals, the
+Chemical Brothers, Daft Punk, Orbital, Basement Jaxx and Underworld at the
+party, and the film is cut on its bars: an I Feel Love sequencer under the
+early years, a vocoder robot singing "Q-T-Pass, two point oh", gabber kicks,
+brass, and a cowbell in the pause menu. It grows with the
 people: a muffled pad and a piano riff at the first commit, opening up as they
 come; the kick in 2015; a flanged breakbeat, wobs and M1 organ for the
 strangers of 2019; drops for Weblate, 1.4.0 and everyone, the last a tone
