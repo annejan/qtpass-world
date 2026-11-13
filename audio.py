@@ -301,8 +301,8 @@ def acid(m, d, accent=False, cut=600, slide_from=None):
 def kick(a=1.0):
     t = tt(.38)
     ph = np.cumsum(48 + 110 * np.exp(-t * 28)) / SR
-    g = np.sin(2 * np.pi * ph) * np.exp(-t * 9) + bandpass(rng.standard_normal(len(t)), 1500, 6000) * np.exp(-t * 400) * .5
-    return np.tanh(g * 1.3) * a
+    g = np.sin(2 * np.pi * ph) * np.exp(-t * 10) + bandpass(rng.standard_normal(len(t)), 1500, 6000) * np.exp(-t * 500) * .35
+    return np.tanh(g * 1.1) * a
 
 
 METAL = (205.3, 304.4, 369.6, 522.7, 540.0, 800.0)   # the 808's cymbal, six squares
@@ -311,7 +311,7 @@ METAL = (205.3, 304.4, 369.6, 522.7, 540.0, 800.0)   # the 808's cymbal, six squ
 def hat(a=1.0, opened=False):
     t = tt(.32 if opened else .06)
     g = sum(np.sign(np.sin(2 * np.pi * f * 1.7 * t)) for f in METAL) / 6 + rng.standard_normal(len(t)) * .5
-    return highpass(g, 7500) * np.exp(-t * (11 if opened else 75)) * a * 1.5
+    return lowpass(highpass(g, 7500), 13000) * np.exp(-t * (11 if opened else 75)) * a * 1.1
 
 
 def clap(a=1.0):
@@ -538,7 +538,7 @@ def wob(bar, name, key, amp=1.0, k=0, cut=2600):
         g = saw(f * 2 ** (-.15 / 12), t) + saw(f * 2 ** (.15 / 12), t) + .5 * pulse(f * 2, t, .4)
         lfo = .5 - .5 * np.cos(2 * np.pi * t / BEAT * rate)
         g = np.tanh(sweep(g, 110 * (cut / 110) ** lfo, 4.5, 32) * 2.5)
-        put("wob", at(bar, 2 * h), (g * .55 + sine(f, t) * .9) * rise(t, .004) * gate(t, d - .012, .01), .5, .5 * amp, wet=0)
+        put("wob", at(bar, 2 * h), (g * .55 + sine(f, t) * .55) * rise(t, .004) * gate(t, d - .012, .01), .5, .5 * amp, wet=0)
 
 
 def laser(t, pan=.5, amp=1.0):
@@ -572,7 +572,7 @@ def gabber(t, a=1.0):
     g = tt(.42)
     ph = np.cumsum(52 + 160 * np.exp(-g * 22)) / SR
     k = np.tanh(np.sin(2 * np.pi * ph) * np.exp(-g * 3.5) * 9) * np.exp(-g * 4)
-    put("drums", t, lowpass(k, 3200) * a * .5, .5, 1.0, wet=0)
+    put("drums", t, highpass(lowpass(k, 3200), 45) * a * .4, .5, 1.0, wet=0)
 
 
 VOWELS = {"a": (730, 1090, 2440), "i": (270, 2290, 3010), "u": (300, 870, 2240), "o": (570, 840, 2410),
@@ -699,27 +699,28 @@ for k, c in enumerate(P):
         moroder(bar, c, 0, .5, 700)
 put("fx", at(b + 1), boom(.3, base=60, length=1.5), .5, 1.0)
 
-# 2014 - 2018: the kick and the bass, then the hats, the claps and the piano
+# 2014 - 2018: the kick and the sequencer, then the hats, the claps and the piano. One thing at a time.
 for name, chords in (("early", P), ("builders", P + ["G", "A"])):
     b = bar_of(name)
     for k, c in enumerate(chords):
         bar = b + k
         mark(bar, c, 0)
-        pads(bar, c, 0)
+        pads(bar, c, 0, .7)
         moroder(bar, c, 0, 1.0, 900 if name == "early" else 1400)
-        riff(bar, c, 0, .8)
-        arp(bar, c, 0, .7, 2500)
         if name == "early":
+            riff(bar, c, 0, .8)
             for beat in range(4):
                 kick_at(at(bar, beat), .8)
         else:
             four(bar, .9, hats=True, clap_on=k >= 2)
+            if k < 4:
+                riff(bar, c, 0, .8)
             if k >= 2:
-                stabs(bar, c, 0, .8)
+                stabs(bar, c, 0, .7)
     if name == "builders":
         build(at(b + 4), at(b + 6), .8)
 
-# 2019: strangers, a breakbeat, organ stabs, a hoover to say hello
+# 2019: strangers, a breakbeat, the wob and organ stabs, a hoover to say hello
 b = bar_of("strangers")
 drop_hit(at(b), .7)
 hoover_hit(at(b), "Bm", 0, .8)
@@ -728,27 +729,24 @@ for k, c in enumerate(P):
     mark(bar, c, 0)
     breakbeat(bar)
     wob(bar, c, 0, .9, k)
-    stabs(bar, c, 0, .9, voice="organ")
-    pads(bar, c, 0, .5, 2500)
+    stabs(bar, c, 0, .8, voice="organ")
 flange(["drums"], at(b), at(b + 4), 1 / (2 * BAR), .75)   # the break through a jet
 build(at(b + 3), at(b + 4), .6)
 
-# Weblate: the first drop, the anthem
+# Weblate: the first drop, the anthem; the bass rolls, then wobs
 b = bar_of("weblate")
 drop_hit(at(b))
 for k, (c, line) in enumerate(ANTHEM):
     bar = b + k
     mark(bar, c, 0)
     four(bar)
-    breakbeat(bar, .35, kicks=False)
     if k < 4:
         rolling(bar, c, 0)
     else:
         wob(bar, c, 0, 1.0, k)
-    pads(bar, c, 0, 1.0, 6000)
+        stabs(bar, c, 0, .5)
+    pads(bar, c, 0, .9, 5000)
     anthem(bar, line, 0)
-    stabs(bar, c, 0, .7)
-    arp(bar, c, 0, .6, 5000)
     if k % 2:
         laser(at(bar, 3.5), .2 if k % 4 == 1 else .8)
 drop_hit(at(b + 4), .6)
@@ -767,36 +765,50 @@ for k, c in enumerate(["G", "A", "Bm", "A"]):
 flange(["pads", "keys"], at(b), at(b + 4), 1 / (4 * BAR), .7)
 build(at(b + 2), at(b + 4), 1.0)
 
-# 1.4.0 and everyone: drops, the riff on a supersaw pluck, a hoover, voices; everyone a tone up, with the anthem
-for name, chords, key in (("1.4", P + ["G", "A"], 0), ("everyone", P + ["G", "A"], 2)):
-    b = bar_of(name)
-    drop_hit(at(b))
-    hoover_hit(at(b), chords[0], key)
-    lines = [ANTHEM[i] for i in (0, 1, 2, 3, 5, 7)]
-    for k, c in enumerate(chords):
-        bar = b + k
-        mark(bar, c, key)
-        four(bar)
-        breakbeat(bar, .4, kicks=False)
-        wob(bar, c, key, 1.0, k)
-        pads(bar, c, key, 1.0, 7000)
-        if k % 2:
-            laser(at(bar, 3.5), .2 if k % 4 == 1 else .8)
-            laser(at(bar, 3.75), .8 if k % 4 == 1 else .2, .7)
-        riff(bar, c, key, 1.0)
-        stabs(bar, c, key, .8)
-        vox_chops(bar, c, key, .8)
-        brass(bar, c, key)
-        if name == "everyone":
-            for beat in range(4):
-                gabber(at(bar, beat))
-            anthem(bar, lines[k][1], key, .8)
-            arp(bar, c, key, .5, 6000, voice="chip")
-    hoover_hit(at(b + 4), chords[4], key, .7)
-    if name == "everyone":
-        airhorn(at(b))
-    flange(["pads"], at(b), at(b + 6), 1 / (2 * BAR), .5)
-    build(at(b + 5), at(b + 6), .5)
+# 1.4.0: the riff on a supersaw pluck over the wob, a horn section answering, voices in the second half
+b = bar_of("1.4")
+drop_hit(at(b))
+hoover_hit(at(b), "Bm", 0)
+for k, c in enumerate(P + ["G", "A"]):
+    bar = b + k
+    mark(bar, c, 0)
+    four(bar)
+    wob(bar, c, 0, 1.0, k)
+    pads(bar, c, 0, .7, 5000)
+    riff(bar, c, 0, 1.0)
+    brass(bar, c, 0, 1.2)
+    if k >= 4:
+        vox_chops(bar, c, 0, .8)
+    if k % 2:
+        laser(at(bar, 3.5), .2 if k % 4 == 1 else .8)
+        laser(at(bar, 3.75), .8 if k % 4 == 1 else .2, .7)
+hoover_hit(at(b + 4), "G", 0, .7)
+flange(["pads"], at(b), at(b + 6), 1 / (2 * BAR), .5)
+build(at(b + 5), at(b + 6), .5)
+
+# everyone: a tone up, the anthem over gabber kicks and the wob, voices from the middle on
+b = bar_of("everyone")
+lines = [ANTHEM[i] for i in (0, 1, 2, 3, 5, 7)]
+drop_hit(at(b))
+hoover_hit(at(b), "Bm", 2)
+airhorn(at(b))
+for k, c in enumerate(P + ["G", "A"]):
+    bar = b + k
+    mark(bar, c, 2)
+    four(bar)
+    for beat in range(4):
+        gabber(at(bar, beat), .7)
+    wob(bar, c, 2, 1.0, k)
+    pads(bar, c, 2, .8, 5500)
+    anthem(bar, lines[k][1], 2, .9)
+    if k >= 3:
+        vox_chops(bar, c, 2, .7)
+    if k % 2:
+        laser(at(bar, 3.5), .2 if k % 4 == 1 else .8)
+        laser(at(bar, 3.75), .8 if k % 4 == 1 else .2, .7)
+hoover_hit(at(b + 4), "G", 2, .7)
+flange(["pads"], at(b), at(b + 6), 1 / (2 * BAR), .5)
+build(at(b + 5), at(b + 6), .5)
 
 # 2024 - 2025: the groove, filtered (the master filter takes it a room away)
 b = bar_of("stay")
@@ -903,19 +915,19 @@ for k, (c, line) in enumerate(ANTHEM):
     bar = drop + k
     mark(bar, c, E)
     four(bar, 1.0)
-    breakbeat(bar, .45, kicks=False)
     wob(bar, c, E, 1.0, k)
-    pads(bar, c, E, 1.1, 8000)
+    pads(bar, c, E, .9, 6000)
+    anthem(bar, line, E, 1.0)
+    if k < 4:   # first the horns answer the anthem; then the gabber, the riff and the voices lift it
+        brass(bar, c, E, 1.2)
+    else:
+        riff(bar, c, E, .5)
+        vox_chops(bar, c, E, .7)
+        for beat in range(4):
+            gabber(at(bar, beat), .7)
     if k % 2:
         laser(at(bar, 3.5), .2 if k % 4 == 1 else .8)
         laser(at(bar, 3.75), .8 if k % 4 == 1 else .2, .7)
-    anthem(bar, line, E, 1.0)
-    riff(bar, c, E, .7)
-    stabs(bar, c, E, .8)
-    brass(bar, c, E, 1.2)
-    for beat in range(4):
-        gabber(at(bar, beat))
-    vox_chops(bar, c, E, .7)
     for beat in (0, 2):   # the heart beats with the kick: lub on one and three, dub after
         put("drums", at(bar, beat) + .18, kick(.45), .5, 1.0, wet=0)
 for k in (0, 4):
@@ -1020,7 +1032,9 @@ for k in range(1, 6):
     g = .5 ** k
     side = k % 2
     echo[k * d:, side] += (src[:N - k * d, 0] + src[:N - k * d, 1] * .3) * g
-GAIN = {"drums": .8, "bass": .7, "wob": .62, "pads": 2.0, "lead": 1.8, "keys": 1.5, "arps": 1.5, "bells": .8, "fx": .6}
+GAIN = {"drums": .8, "bass": .7, "wob": .55, "pads": 1.4, "lead": 1.9, "keys": 1.2, "arps": 1.1, "bells": .6, "fx": .55}
+for k in ("pads", "lead", "keys", "arps", "bells"):   # the lows are the kick's and the bass's
+    BUS[k] = highpass(BUS[k], 170)
 if os.environ.get("AUDIO_STEMS"):   # how loud each bus is in each chapter, in dB: for mixing
     BUS["echo"] = echo
     print("chapter    " + " ".join(f"{k:>6s}" for k in BUS))
@@ -1029,7 +1043,7 @@ if os.environ.get("AUDIO_STEMS"):   # how loud each bus is in each chapter, in d
         print(f"{sh['name']:10s} " + " ".join(f"{20 * np.log10(np.sqrt(np.mean((BUS[k][a:z] * GAIN.get(k, .9)) ** 2)) + 1e-9):6.1f}"
                                             for k in BUS))
     del BUS["echo"]
-music = sum(BUS[k] * GAIN[k] for k in ("drums", "bass", "wob", "pads", "lead", "keys", "arps")) + echo * .9
+music = sum(BUS[k] * GAIN[k] for k in ("drums", "bass", "wob", "pads", "lead", "keys", "arps")) + echo * .55
 # the master filter: a room away at the first commit, opening as people come, and shut again for the breaks
 cut_keys = [(0, 500), (shots.start("early"), 1500), (shots.start("builders"), 2600),
             (shots.start("builders") + 4 * BAR, 5000), (shots.start("strangers") - .05, 18000),
@@ -1049,17 +1063,34 @@ ti = np.arange(ir_len) / SR
 for ch in range(2):
     ir = lowpass(rng.standard_normal(ir_len) * np.exp(-ti * 2.6), 6000)
     ir /= np.sqrt(np.sum(ir ** 2))
-    mix[:, ch] += signal.fftconvolve(highpass(SEND[:, ch], 200), ir)[:N] * .35
+    mix[:, ch] += signal.fftconvolve(highpass(SEND[:, ch], 250), ir)[:N] * .25
 mix = highpass(mix, 25)
 L = int(SECONDS * SR)
 mix = mix[:L]
 Tl = T[:L]
 mix *= (np.minimum(Tl / .2, 1) * np.clip((SECONDS - Tl) / .3, 0, 1))[:, None]
-# loud, as the old machines were: a gentle squeeze, then a soft clip
-level = np.sqrt(signal.fftconvolve((mix ** 2).mean(1), np.ones(int(.05 * SR)) / int(.05 * SR), mode="same"))
-squeeze = 1 / (1 + 2.0 * np.maximum(level / np.percentile(level, 90) - .5, 0))
-mix *= squeeze[:, None]
-mix = np.tanh(mix / np.max(np.abs(mix)) * 1.6) / np.tanh(1.6) * .89
+# the master: a glue compressor on the whole (stereo linked, 3:1 above where the loud parts sit), then a
+# look-ahead limiter to just under full scale
+
+
+def one_pole(x, seconds):
+    a = math.exp(-1 / (seconds * SR))
+    return signal.lfilter([1 - a], [1, -a], x)
+
+
+level = np.sqrt(one_pole((mix ** 2).mean(1), .03)) + 1e-9
+db = 20 * np.log10(level)
+threshold = np.percentile(db[db > -60], 85) - 4
+reduce_db = np.maximum(db - threshold, 0) * (1 - 1 / 3.0)
+reduce_db = np.maximum(one_pole(reduce_db, .12), reduce_db * .6)   # quick to grab, slow to let go
+mix *= (10 ** (-reduce_db / 20))[:, None]
+mix /= np.sqrt(np.mean(mix ** 2)) / 10 ** (-13.5 / 20)             # about -13.5 dB RMS over the film
+from scipy.ndimage import maximum_filter1d, minimum_filter1d  # noqa: E402
+look = int(.004 * SR)
+peak = maximum_filter1d(np.abs(mix).max(1), 2 * look + 1)
+gain = np.minimum(1.0, .93 / np.maximum(peak, 1e-9))
+gain = one_pole(minimum_filter1d(gain, 2 * look + 1), .002)
+mix = np.clip(mix * gain[:, None], -.97, .97)
 
 # what the picture dances to (shots.py reads it): the same beats the song plays
 with open(os.path.join(HERE, "beats.json"), "w") as fh:
