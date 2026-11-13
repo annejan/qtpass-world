@@ -299,7 +299,7 @@ class World:
         bpy.context.scene.view_settings.exposure = v.get("exposure", 0.0) + .7 * pulse
         # the drops light the sky itself, and the moon floods the wall and the plain; the kicks pump it a little
         b = v["beat"]
-        flash = b["dance"] * (1.6 * b["hit"] + .25 * b["kick"])
+        flash = b["dance"] * (1.6 * b["hit"] + .1 * b["kick"])
         self.sky_glow.default_value = 0.25 * (1 + 4 * flash * (1 - .65 * C.dawn(w / FPS)))   # less into a dawn sky
         self.moon.data.energy = self.moon.data.energy * (1 + 3 * flash)
 

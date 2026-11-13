@@ -24,6 +24,7 @@ LATO = os.path.join(os.path.dirname(HERE), "assets", "fonts", "Lato-Regular.ttf"
 FAR = shots.SKY_FAR           # metres to the sky's dome, beyond the planets
 CENTRE = shots.SKY_CENTRE     # the dome's centre, at the foot of the wall
 from .people import people  # noqa: E402,F401
+from . import swoosh  # noqa: E402
 
 
 azimuth, dome = shots.azimuth, shots.dome
@@ -285,7 +286,7 @@ class Sky:
                 lang.hide_render = True
                 bpy.context.scene.collection.objects.link(lang)
                 lang_em = ge.inputs["Strength"]
-            self.stars.append({"p": p, "ob": ob, "face": face, "level": level, "big": big, "label": label, "tint": tint,
+            self.stars.append({"p": p, "ob": ob, "face": face, "level": level, "big": big, "label": label, "tint": tint, "rgb": rgb,
                                "name": strength, "born": C.frame_of_date(p["first"]),
                                "seen": shots.greets(C.t_of(C.frame_of_date(p["first"])), p["name"]) * C.FPS + 1, "port": port, "text": text, "shape": shape,
                                "room": FAR * math.radians(room), "lang": lang, "lang_em": lang_em,
@@ -333,12 +334,10 @@ class Sky:
                 out.append(ob)
             return out
 
-        self.streaks = pool("Streak", sm, 6)
-        first = sm.copy()   # someone's first commit: a brighter line, from their star to where it lands
-        first.node_tree.nodes["Emission"].inputs["Strength"].default_value = 7.0
-        first.node_tree.nodes["Mix Shader"].inputs["Fac"].default_value = .6
-        self.firsts = pool("First commit", first, 16)
-        self.cold_streaks = pool("Cold streak", cold, 10)
+        # swooshes, in the colour of whoever sent them: a commit, a first commit (brighter), a machine's
+        self.streaks = swoosh.ribbons("Streak", swoosh.material("Streak", 2.0, .32), 6)
+        self.firsts = swoosh.ribbons("First commit", swoosh.material("First commit", 4.0, .6), 16)
+        self.cold_streaks = swoosh.ribbons("Cold streak", swoosh.material("Cold streak", 2.2, .35), 10)
         # the lasers: from the party in town up to a satellite, pink and green, on the song's pews
         self.lasers = []
         for k, rgb in enumerate(((1, .25, .9), (.3, 1, .45), (1, .25, .9), (.3, 1, .45))):
@@ -437,14 +436,8 @@ class Sky:
                 ob.hide_render = True
                 continue
             since, m = recent[k]
-            a, b = Vector(m["ob"].location), Vector(front)
-            head, tail = a + (b - a) * min(since / 6 + .2, 1.0), a + (b - a) * max(since / 6 - .4, 0.0)
-            side = (b - a).cross(eye - a).normalized()
-            w0, w1 = (tail - eye).length * .0009, (head - eye).length * .0004
-            ob.data.vertices[0].co, ob.data.vertices[1].co = tail - side * w0, tail + side * w0
-            ob.data.vertices[2].co, ob.data.vertices[3].co = head + side * w1, head - side * w1
-            ob.data.update()
-            ob.hide_render = False
+            swoosh.draw(ob, m["ob"].location, front, eye, min(since / 6 + .2, 1.0), min(max(since / 6 - .25, 0.0), 1.0),
+                        .0008, (.55, .9, 1.0), .8, .14 if m["i"] % 2 else -.14)
 
     def update_lasers(self, beat, eye):
         """A laser for every pew of the song: from the party in town up to the satellite on the side the pew is
@@ -510,14 +503,14 @@ class Sky:
             s["ob"].rotation_quaternion = rot
             bounce = beat["dance"] * beat["kick"] if beat and beat["now"] and s["now"] else 0.0
             if beat and (s["h"] + beat["hat_n"]) % 3 == 0:
-                bounce = max(bounce, .6 * beat["dance"] * beat["hat"])
-            ang = (.2 + .4 * s["big"]) * (1 + .6 * pulse + .8 * bounce)   # degrees across, as a star
+                bounce = max(bounce, .35 * beat["dance"] * beat["hat"])
+            ang = (.2 + .4 * s["big"]) * (1 + .6 * pulse + .4 * bounce)   # degrees across, as a star
             ang = ang + (s["port"] * (1 + .15 * max(faces - every, 0.0)) - ang) * faces   # and as a portrait
             size = FAR * math.radians(ang) * (2.6 - 1.6 * faces)      # the quad holds the star's whole glow
             size = size + (s["cell"] / .9 - size) * g                  # in the logo: one cell each
             s["ob"].scale = (size, size, size)
             s["face"].default_value = faces
-            s["level"].default_value = on * (5 + 22 * s["big"]) * (1 + 3 * pulse + 4 * bounce)
+            s["level"].default_value = on * (5 + 22 * s["big"]) * (1 + 3 * pulse + 2 * bounce)
             # alone in the sky a name can be large; among all the others it takes the room it has
             text = FAR * math.radians(s["text"] * (1 + .3 * max(faces - every, 0.0)))
             s["label"].rotation_quaternion = rot
@@ -536,8 +529,7 @@ class Sky:
                 s["lang_em"].default_value = 2.0 * say
                 s["lang"].hide_render = say < .02
             faces = every
-        # a first commit: a bright line runs from the newcomer's star down to the front, and thins to a
-        # thread that is gone in a second or two
+        # a first commit: a swoosh flies from the newcomer's star down into the rock, in their colour, and is gone
         greeting.sort(key=lambda r: r[0])
         for k, ob in enumerate(self.firsts):
             if front is None or k >= len(greeting):
@@ -546,27 +538,15 @@ class Sky:
             age, hello, s = greeting[k]
             a, b = Vector(s["ob"].location), Vector(front)
             a = a + (b - a).normalized() * s["ob"].scale[0] * .55   # from the portrait's edge, not across the face
-            head = a + (b - a) * min(age / 9, 1.0)
-            side = (b - a).cross(eye - a).normalized()
-            thick = (.0013 * math.exp(-max(age - 9, 0) / 14) + .00035 * math.exp(-max(age - 9, 0) / 24)) * hello
-            w0, w1 = (a - eye).length * thick, (head - eye).length * thick * .5
-            ob.data.vertices[0].co, ob.data.vertices[1].co = a - side * w0, a + side * w0
-            ob.data.vertices[2].co, ob.data.vertices[3].co = head + side * w1, head - side * w1
-            ob.data.update()
-            ob.hide_render = False
+            warm = [c * .7 + w * .3 for c, w in zip(s["rgb"], (1, .9, .75))]
+            swoosh.draw(ob, a, b, eye, min(age / 10, 1.0), min(max((age - 5) / 14, 0.0), 1.0), .0016, warm, 1.0,
+                        .18 if s["h"] % 2 else -.18)
         self.update_lasers(beat, eye)
         recent.sort(key=lambda r: r[0])
         for k, ob in enumerate(self.streaks):
             if front is None or k >= len(recent) or faces > .5:
                 ob.hide_render = True
                 continue
-            since, s = recent[k]
-            a, b = Vector(s["ob"].location), Vector(front)
-            head = a + (b - a) * min(since / 10 + .15, 1.0)      # runs down in half a second
-            tail = a + (b - a) * max(since / 10 - .5, 0.0)
-            side = (b - a).cross(eye - a).normalized()
-            w0, w1 = (tail - eye).length * .0012, (head - eye).length * .0004   # thin on screen at any distance
-            ob.data.vertices[0].co, ob.data.vertices[1].co = tail - side * w0, tail + side * w0
-            ob.data.vertices[2].co, ob.data.vertices[3].co = head + side * w1, head - side * w1
-            ob.data.update()
-            ob.hide_render = False
+            since, s = recent[k]   # runs down in half a second, and its tail after it
+            swoosh.draw(ob, s["ob"].location, front, eye, min(since / 10 + .15, 1.0), min(max(since / 10 - .3, 0.0), 1.0),
+                        .0009, s["rgb"], .7, .14 if s["h"] % 2 else -.14)

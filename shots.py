@@ -511,7 +511,7 @@ def _sway():
         out = [0.0] * (FILM_FRAMES + 2)
         for tk in beats()["kick"]:
             i = shot_index(tk + 1e-4)
-            d = dance_at(i, tk - STARTS[i]) * 1.4
+            d = dance_at(i, tk - STARTS[i]) * .6
             if d <= 0:
                 continue
             f0 = max(int(tk * FPS) + 1, 1)
@@ -583,9 +583,9 @@ def camera(frame):
     return {
         "cam": tuple(cam[a] + hc[a] for a in range(3)),
         "tgt": tuple(tgt[a] + ht[a] for a in range(3)),
-        "lens": lens * (1 + d * (.025 * kick + .14 * hit)),
+        "lens": lens * (1 + d * (.008 * kick + .06 * hit)),
         "fstop": fstop,
-        "exposure": opts.get("exposure", 0.0) + d * (.3 * kick + 1.4 * hit),
+        "exposure": opts.get("exposure", 0.0) + d * (.12 * kick + 1.0 * hit),
         "labels": opts.get("labels", 0.0),
         "roll": opts.get("roll", 0),
         "releases": opts.get("releases", True),

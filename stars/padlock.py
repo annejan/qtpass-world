@@ -13,6 +13,7 @@ import os
 import bpy
 from mathutils import Vector
 
+from . import swoosh
 from .sky import CENTRE, FAR, HERE, LOCK_EL, LOCK_HALF, node, quad
 
 EL = LOCK_EL                   # where it hangs in the sky, degrees up; the portraits leave a clearing for it
@@ -137,48 +138,11 @@ class Finale:
         self.halo.parent = self.root
         self.halo.location = (0, 571, -400)
         self.halo.scale = (9000, 9000, 1)
-        # one streak and thread per person and per machine
-        warm, _ = emission("To the lock", (1.0, .8, .5), 4.0, blended=True)
-        cold, _ = emission("Tried the lock", (.55, .9, 1.0), 4.0, blended=True)
-        for m in (warm, cold):   # flat, not a round glow
-            nt = m.node_tree
-            mix = [n for n in nt.nodes if n.type == "MIX_SHADER"][0]
-            for l in list(mix.inputs["Fac"].links):
-                nt.links.remove(l)
-            mix.inputs["Fac"].default_value = .5
-        self.people = self.lines("Person", warm, len(sky.stars))
-        self.machines = self.lines("Machine", cold, len(sky.machines))
+        # one swoosh and thread per person, in their colour, and one per machine
+        self.people = swoosh.ribbons("Person", swoosh.material("To the lock", 3.0, .3), len(sky.stars))
+        self.machines = swoosh.ribbons("Machine", swoosh.material("Tried the lock", 4.0, .6), len(sky.machines))
         order = sorted(range(len(sky.stars)), key=lambda i: sky.stars[i]["p"]["first"])
         self.when = {i: PEOPLE + SPAN * (r / max(len(order) - 1, 1)) ** .75 for r, i in enumerate(order)}
-
-    @staticmethod
-    def lines(name, mat, n):
-        out = []
-        for i in range(n):
-            me = bpy.data.meshes.new(f"{name} line {i}")
-            me.from_pydata([(0, 0, 0)] * 4, [], [(0, 1, 2, 3)])
-            me.materials.append(mat)
-            ob = bpy.data.objects.new(f"{name} line {i}", me)
-            ob.visible_shadow = False
-            ob.hide_render = True
-            bpy.context.scene.collection.objects.link(ob)
-            out.append(ob)
-        return out
-
-    @staticmethod
-    def draw(ob, a, b, eye, head, tail, w0, w1):
-        """A line from a towards b, between fractions tail and head of the way, thin on screen."""
-        p0, p1 = a + (b - a) * tail, a + (b - a) * head
-        side = (b - a).cross(eye - a)
-        if side.length < 1e-6 or head <= tail:
-            ob.hide_render = True
-            return
-        side.normalize()
-        w0, w1 = (p0 - eye).length * w0, (p1 - eye).length * w1
-        v = ob.data.vertices
-        v[0].co, v[1].co, v[2].co, v[3].co = p0 - side * w0, p0 + side * w0, p1 + side * w1, p1 - side * w1
-        ob.data.update()
-        ob.hide_render = False
 
     def update(self, tc, eye):
         """tc: seconds into the credits (negative: not yet). Returns the pulse of light (0..1) for the world."""
@@ -220,8 +184,8 @@ class Finale:
                 continue
             if t >= .4:
                 denied = max(denied, math.exp(-(t - .4) * 7))   # it hits, and the lock says no
-            self.draw(ob, Vector(m["ob"].location), key, eye, min(t / .4, 1.0), max(t / .4 - .6, 0.0) if t < .7 else 1.0,
-                      .0026, .0012)
+            swoosh.draw(ob, m["ob"].location, key, eye, min(t / .4, 1.0), min(max(t / .4 - .5, 0.0), 1.0),
+                        .0018, (.55, .9, 1.0), 1.0, .1 if i % 2 else -.1)
         self.denied_glow.default_value = 9 * denied
         d = 3230 * (.22 + .3 * denied)
         self.denied.scale = (d, d, 1)
@@ -239,7 +203,9 @@ class Finale:
                 ob.hide_render = True
                 continue
             w = (.0009 if not arrived else .00022 + .0005 * math.exp(-(t - .45) * 5)) * (.3 + .7 * fade)
-            self.draw(ob, Vector(s["ob"].location), key, eye, min(t / .45, 1.0), 0.0, w, w * .6)
+            glow = (1.0 if not arrived else .35 + .65 * math.exp(-(t - .45) * 4)) * (.3 + .7 * fade)
+            swoosh.draw(ob, s["ob"].location, key, eye, min(t / .45, 1.0), 0.0, w * 1.6, s["rgb"], glow,
+                        .08 if s["h"] % 2 else -.08)
         fill = hit / max(len(self.people), 1)
         left = 1 - ease(CLOSE, LOCK + .5, tc)
         self.key_glow.default_value = (10 * fill + 14 * pulse) * left
