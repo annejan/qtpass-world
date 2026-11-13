@@ -21,7 +21,8 @@ and opens as more of them come:
 - the app: a pause menu, electric piano over a shuffle
 - the party: a build; the machines' blips are turned away at the lock, the people's notes climb into it, and on
   the downbeat it opens: the last drop, the fireworks, a heart that beats with the kick; it snaps shut on one
-  last hit of everything at once, and then there is only the room
+  last hit of everything at once, and it winds down: the chord rings as the filter shuts on it, the hoover and
+  the horn echo away left and right
 
 Everyone who arrives rings a bell on their eighth note, in the chord; every machine blips on its sixteenth. The
 kicks, open hats, drop hits and lasers go to beats.json, and the picture dances to them (shots.py).
@@ -554,14 +555,24 @@ def siren(t, d, amp=1.0):
     put("fx", t, bandpass(saw(hz(semis), g), 500, 5000) * u * .5, .5, .1 * amp, wet=.3, echo=.3)
 
 
+def blast(d):
+    """One blast of the air horn: three saws a fifth and an octave apart, sagging as it blows."""
+    g = tt(d + .05)
+    bend = -.6 * np.minimum(g / .08, 1)
+    out = sum(saw(hz(m + bend + det), g) for m in (64, 71, 76) for det in (-.08, .08))
+    return np.tanh(bandpass(out, 300, 4000) * 1.5) * rise(g, .006) * gate(g, d, .03)
+
+
 def airhorn(t, amp=1.0):
     """BRAP BRAP BRAAAP."""
-    for k, (o, d) in enumerate(((0, .14), (.21, .14), (.42, .55))):
-        g = tt(d + .05)
-        bend = -.6 * np.minimum(g / .08, 1)
-        out = sum(saw(hz(m + bend + det), g) for m in (64, 71, 76) for det in (-.08, .08))
-        out = np.tanh(bandpass(out, 300, 4000) * 1.5) * rise(g, .006) * gate(g, d, .03)
-        put("fx", t + o, out, .5, .12 * amp, wet=.3, echo=.15)
+    for o, d in ((0, .14), (.21, .14), (.42, .55)):
+        put("fx", t + o, blast(d), .5, .12 * amp, wet=.3, echo=.15)
+
+
+def throw(t, g, amp, repeats=8, fb=.55):
+    """A dub throw: g again and again a dotted eighth apart, left and right, darker and softer each time."""
+    for k in range(1, repeats + 1):
+        put("fx", t + k * 3 * STEP, lowpass(g, max(6000 * .72 ** k, 350)), .15 if k % 2 else .85, amp * fb ** k, wet=.45)
 
 
 FLANGES = []   # (bus, from, to, cycles a second, mix): the jets
@@ -823,12 +834,22 @@ for k, (t, kind, c, r, rgb) in enumerate(PARTY.schedule()):   # the fireworks: a
     pop = lowpass(rng.standard_normal(len(lp)), 700, 2) * np.exp(-lp * 10)
     crackle = (rng.random(len(lp)) < .006 * np.exp(-lp * 1.5)) * rng.standard_normal(len(lp))
     put("fx", tp, pop * 1.2 + np.tanh(bandpass(crackle, 1500, 9000) * 3) * .3, .3 + .4 * ((k * 3) % 5) / 4, .25)
-# it snaps shut on the last chord: everything at once, once, and then only the room
+# it snaps shut on the last chord: everything at once, once, and then it winds down
 shut = at(P0) + LOCK.SHUT
 mark(P0 + LOCK.SHUT_BAR, "D", E)
 mark(P0 + LOCK.SHUT_BAR + 1, "D", E)
-put("pads", shut, supersaw(voicing("D", E, 52, 76), BEAT * 2, cut=9000, r=.6), amp=.6, wet=.6)
+# the chord rings on as the room closes in on it: two bars, the filter shutting
+ring = supersaw(voicing("D", E, 52, 76), 2 * BAR, cut=9000, r=.8)
+closing = 250 + 8750 * np.exp(-np.arange(len(ring)) / SR / .9)
+for ch in range(2):
+    ring[:, ch] = sweep(ring[:, ch], closing, .9, 256)
+put("pads", shut, ring, amp=.6, wet=.6)
 hoover_hit(shut, "D", E, 1.2)
+throw(shut, hoover(root_note("D", E, 45) + 12, BEAT * 1.6), .3)   # and the hoover and the horn echo away
+throw(shut, blast(.55), .1)
+wd = tt(2.6)   # a whoosh, falling
+put("fx", shut + .1, sweep(rng.standard_normal(len(wd)), 9000 * (1 / 40) ** (wd / 2.6), 1.5, 256) * (1 - wd / 2.6) ** 2,
+    .5, .12, wet=.4)
 for m in voicing("D", E, 62, 78):
     put("keys", shut, piano(m, BEAT * 2, 1.0), .5, .3, wet=.6)
     put("keys", shut, organ(m, BEAT), .5, .25, wet=.4)

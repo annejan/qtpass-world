@@ -1,7 +1,8 @@
 """The party: the lock's beats, and fireworks in the sky round it once it is open, on the song's bars.
 
 From the downbeat on which the lock swings open to the one on which it snaps shut, a burst goes off on every
-first and third beat and a small one on the and of four, and the last bar is a salvo. They burst in the free
+first and third beat and a small one on the and of four, and the last bar is a salvo; as it snaps shut, five
+gold ones at once rain down slowly over the crowd until the film ends. They burst in the free
 sky above the crowd of faces and low beside the end title, each in a colour of the stars. The timing and
 schedule() are plain Python (audio.py hears the same bursts, padlock.py keeps the same beats); Party draws
 them in Blender.
@@ -51,10 +52,16 @@ def schedule():
         a, e = math.radians(az), math.radians(el)
         c = (shots.SKY_CENTRE[0] + NEAR * math.sin(a) * math.cos(e), shots.SKY_CENTRE[1] + NEAR * math.cos(a) * math.cos(e),
              shots.SKY_CENTRE[2] + NEAR * math.sin(e))
-        kind = "willow" if rnd.random() < .22 else "ring" if rnd.random() < .25 else "peony"
+        kind = "willow" if rnd.random() < .22 else "ring" if rnd.random() < .25 else "peony"   # "finale": the last
         rgb = (1.0, .78, .4) if kind == "willow" else colorsys.hsv_to_rgb(rnd.random(), .55, 1.0)
         r = NEAR * math.tan(math.radians(rnd.uniform(4.5, 6.5) if big else rnd.uniform(2.6, 3.4)))
         out.append((t, kind, c, r, rgb))
+    # the lock snaps shut: one last salvo, all at once, gold, that rains down slowly over the crowd as it ends
+    for az, el in ((-34, 46), (-17, 49), (0, 51), (17, 49), (34, 46)):
+        a, e = math.radians(az), math.radians(el)
+        c = (shots.SKY_CENTRE[0] + NEAR * math.sin(a) * math.cos(e), shots.SKY_CENTRE[1] + NEAR * math.cos(a) * math.cos(e),
+             shots.SKY_CENTRE[2] + NEAR * math.sin(e))
+        out.append((SHUT_BAR * shots.BAR, "finale", c, NEAR * math.tan(math.radians(7.0)), (1.0, .8, .45)))
     return out
 
 
@@ -69,7 +76,7 @@ class Party:
         rnd = random.Random(15)
         self.bursts = []
         for t, kind, c, r, rgb in schedule():
-            n = 70 if kind == "ring" else 120
+            n = 70 if kind == "ring" else 220 if kind == "finale" else 120
             if kind == "ring":   # a ring that faces the plain, tilted a little
                 tilt = rnd.uniform(-.5, .5)
                 d = [(math.cos(u), math.sin(u) * math.sin(tilt), math.sin(u) * math.cos(tilt))
@@ -97,14 +104,16 @@ class Party:
         self.ob = None
         self.size = NEAR * math.tan(math.radians(.1))
 
+    @staticmethod
+    def life(kind):
+        return LIFE * {"willow": 1.4, "finale": 2.4}.get(kind, 1.0)
+
     def sparks(self, tau, kind, c, r, d):
         """Where a burst's sparks are tau seconds after it goes off, and how bright (0..1)."""
-        np = self.np
-        k = 1.6 if kind != "willow" else 2.6
-        p = c + d * r * k * (1 - math.exp(-k * tau)) / k
-        p[:, 2] -= .5 * r * (.55 if kind != "willow" else 1.1) * tau * tau
-        life = LIFE * (1.4 if kind == "willow" else 1.0)
-        return p, max(1 - tau / life, 0.0) ** 1.5
+        k, fall = {"willow": (2.6, 1.1), "finale": (2.2, .45)}.get(kind, (1.6, .55))
+        p = c + d * r * (1 - math.exp(-k * tau))
+        p[:, 2] -= .5 * r * fall * tau * tau
+        return p, max(1 - tau / self.life(kind), 0.0) ** 1.5
 
     def update(self, tc):
         """tc: seconds into the party (negative: not yet)."""
@@ -120,7 +129,7 @@ class Party:
                     cols.append((1, .85, .6))
                     heat.append(.5 * (1 - j / 4))
                 continue
-            if tau < 0 or tau > LIFE * 1.4:
+            if tau < 0 or tau > self.life(kind):
                 continue
             flicker = .75 + .25 * math.sin(tc * 31 + t0 * 7)
             for j, lag in enumerate((0, .05, .1, .16)):   # the spark, and where it was a moment ago
