@@ -5,7 +5,8 @@ audio.py [OUT.wav]   (default audio.wav; 48 kHz stereo, the film's length)
 
 144 beats a minute (shots.BPM), in B minor and D, somewhere between Giorgio Moroder and Armin van Buuren, with the
 Party Animals, the Chemical Brothers, Daft Punk, Orbital, Basement Jaxx and Underworld at the party, and the old
-racing games' menus in mind: an I Feel Love sequencer, a vocoder robot, gabber kicks, brass, four on the floor and
+racing games' menus in mind: an I Feel Love sequencer, a vocoder robot, gabber kicks, hardbass, donks, kicks that
+squeak and ring, de zaag, brass, four on the floor and
 breakbeats, rolling bass and wobs, supersaws that pump with the kick, rave piano, an M1 organ, a hoover, an acid
 line, flangers, lasers, a siren and an air horn, and everything panned about.
 The film is cut on its bars, and the track grows with the people. It starts muffled, as if from the next room,
@@ -638,6 +639,64 @@ def conga(t, m, a=1.0):
     put("drums", t, np.sin(2 * np.pi * ph) * np.exp(-g * 14) * a * .4, .3 if m < 60 else .4, 1.0, wet=.15)
 
 
+def donk(t, m, a=1.0):
+    """The donk of hard bounce: a hollow knock, struck and pitched, on the off beats."""
+    g = tt(.22)
+    f = float(hz(m))
+    mod = np.sin(2 * np.pi * f * 1.41 * g) * 3.2 * np.exp(-g * 38)
+    k = np.sin(2 * np.pi * f * (1 + .25 * np.exp(-g * 60)) * g + mod) * np.exp(-g * 16) * rise(g, .0015)
+    put("keys", t, np.tanh(k * 1.6), .5, .32 * a, wet=.12)
+
+
+def donks(bar, name, key, a=1.0):
+    r = root_note(name, key, 57)
+    for b in range(4):
+        donk(at(bar, b + .5), r + (12 if b == 3 else 0), a)
+
+
+def hardbass(bar, name, key, a=1.0):
+    """Hardbass: a distorted saw on every and, bending down into the note: bouncy."""
+    r = root_note(name, key, 33) + 12
+    for b in range(4):
+        g = tt(BEAT * .45)
+        pitch = r + 5 * np.exp(-g / .012)
+        x = saw(hz(pitch), g) + saw(hz(pitch + .12), g) + .8 * sine(float(hz(r - 12)), g)
+        x = np.tanh(lowpass(x, 1800) * 3.5) * rise(g, .002) * gate(g, BEAT * .38, .02)
+        put("bass", at(bar, b + .5), x, .5, .4 * a, wet=0)
+
+
+def piepkick(t, m, a=1.0):
+    """A kick that squeaks in and rings on as a tone: a pitch from high down to the note, then a distorted tail
+    on it, as hardstyle does."""
+    g = tt(.45)
+    f = float(hz(m))
+    ph = np.cumsum(f + 1400 * np.exp(-g * 70) + 120 * np.exp(-g * 18)) / SR
+    k = np.sin(2 * np.pi * ph) * np.exp(-g * 4.5)
+    k = lowpass(np.tanh(k * 6), 4500) * rise(g, .001)
+    put("drums", t, highpass(k, 40), .5, .32 * a, wet=0)
+
+
+def piepkicks(bar, name, key, a=1.0):
+    for b in range(4):
+        piepkick(at(bar, b), root_note(name, key, 33) + 12, a)
+
+
+def zaag(t, m, d, a=1.0):
+    """De zaag: seven saws a hair apart, distorted, through a filter that screeches open as the note slides in."""
+    g = tt(d + .08)
+    pitch = m - 2 * np.exp(-g / .03)
+    x = sum(saw(hz(pitch + det), g) for det in (-.3, -.18, -.07, 0, .07, .18, .3)) / 4
+    x = np.tanh(x * 4)
+    x = sweep(x, 900 + 3600 * (1 - np.exp(-g * 9)), 2.5, 128)
+    out = np.stack([x, np.concatenate([np.zeros(int(.009 * SR)), x[:-int(.009 * SR)]])], axis=1)
+    put("lead", t, out * (rise(g, .006) * gate(g, d, .05))[:, None], .5, .055 * a, wet=.2, echo=.15)
+
+
+def zaag_line(bar, line, key, a=1.0, octave=-12):
+    for t, m, d in notes_of(bar, line, key):
+        zaag(t, m + octave, d, a)
+
+
 def blast(d):
     """One blast of the air horn: three saws a fifth and an octave apart, sagging as it blows."""
     g = tt(d + .05)
@@ -729,6 +788,7 @@ for k, c in enumerate(P):
     mark(bar, c, 0)
     breakbeat(bar)
     wob(bar, c, 0, .9, k)
+    donks(bar, c, 0, .7)
     stabs(bar, c, 0, .8, voice="organ")
 flange(["drums"], at(b), at(b + 4), 1 / (2 * BAR), .75)   # the break through a jet
 build(at(b + 3), at(b + 4), .6)
@@ -740,11 +800,12 @@ for k, (c, line) in enumerate(ANTHEM):
     bar = b + k
     mark(bar, c, 0)
     four(bar)
-    if k < 4:
-        rolling(bar, c, 0)
+    if k < 4:   # hardbass and donks, then the wobs
+        hardbass(bar, c, 0)
+        donks(bar, c, 0)
     else:
         wob(bar, c, 0, 1.0, k)
-        stabs(bar, c, 0, .5)
+        donks(bar, c, 0, .7)
     pads(bar, c, 0, .9, 5000)
     anthem(bar, line, 0)
     if k % 2:
@@ -773,7 +834,12 @@ for k, c in enumerate(P + ["G", "A"]):
     bar = b + k
     mark(bar, c, 0)
     four(bar)
-    wob(bar, c, 0, 1.0, k)
+    if k < 2:
+        wob(bar, c, 0, 1.0, k)
+    else:   # then hard: the bass bounces, the kicks squeak, the donks knock
+        hardbass(bar, c, 0)
+        piepkicks(bar, c, 0)
+        donks(bar, c, 0)
     pads(bar, c, 0, .7, 5000)
     riff(bar, c, 0, 1.0)
     brass(bar, c, 0, 1.2)
@@ -798,9 +864,15 @@ for k, c in enumerate(P + ["G", "A"]):
     four(bar)
     for beat in range(4):
         gabber(at(bar, beat), .7)
-    wob(bar, c, 2, 1.0, k)
+    if k < 4:
+        hardbass(bar, c, 2)
+        donks(bar, c, 2)
+    else:
+        wob(bar, c, 2, 1.0, k)
+    piepkicks(bar, c, 2, .8)
     pads(bar, c, 2, .8, 5500)
     anthem(bar, lines[k][1], 2, .9)
+    zaag_line(bar, lines[k][1], 2)   # and the zaag under it, an octave down
     if k >= 3:
         vox_chops(bar, c, 2, .7)
     if k % 2:
@@ -915,7 +987,14 @@ for k, (c, line) in enumerate(ANTHEM):
     bar = drop + k
     mark(bar, c, E)
     four(bar, 1.0)
-    wob(bar, c, E, 1.0, k)
+    if k < 4:
+        hardbass(bar, c, E)
+        donks(bar, c, E)
+    else:
+        wob(bar, c, E, 1.0, k)
+        piepkicks(bar, c, E, .9)
+        zaag_line(bar, line, E)
+        donks(bar, c, E, .6)
     pads(bar, c, E, .9, 6000)
     anthem(bar, line, E, 1.0)
     if k < 4:   # first the horns answer the anthem; then the gabber, the riff and the voices lift it
