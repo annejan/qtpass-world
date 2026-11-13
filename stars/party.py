@@ -12,7 +12,7 @@ import random
 
 import shots
 
-OPEN_BAR, SHUT_BAR = 7, 15          # bars into the party: the lock swings open, and snaps shut
+OPEN_BAR, SHUT_BAR = shots.OPEN_BAR, shots.SHUT_BAR   # bars into the party: the lock swings open, and snaps shut
 # The lock's beats, seconds into the party (padlock.py moves it, audio.py plays it): it comes, the machines try
 # it for two bars, the people for two, and on the downbeat of OPEN_BAR it swings open as the band comes in; it
 # beats with the kick drum through the party, and snaps shut on the downbeat of SHUT_BAR

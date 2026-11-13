@@ -27,6 +27,7 @@ from .people import people  # noqa: E402,F401
 
 
 azimuth, dome = shots.azimuth, shots.dome
+TOWN = (shots.CITY_AT[0], shots.CITY_AT[1] + 10, 30.0)   # where the lasers come from: over the town
 
 
 def place(p, rank, n):
@@ -34,10 +35,7 @@ def place(p, rank, n):
     sequence (the plastic number's), so those who arrive together scatter across their stretch of sky instead
     of standing on one another. The whole sky of people stays within what the wide shots see, clear of the far
     mesas (which reach 13 degrees)."""
-    h = int(hashlib.sha1(p["name"].encode()).hexdigest(), 16)
-    az = azimuth(rank, n) + 14 * ((rank * .7548777 + (h % 1000) / 9000) % 1.0 - .5)
-    el = 17 + 24 * ((rank * .5698403 + (h // 1000 % 1000) / 9000) % 1.0)
-    return dome(az, el)
+    return dome(*shots.home(rank, p["name"]))
 
 
 LOCK_EL = 31.0     # where the padlock of the ending hangs, degrees up (its shackle's foot)
@@ -293,6 +291,7 @@ class Sky:
                                "room": FAR * math.radians(room), "lang": lang, "lang_em": lang_em,
                                "lines": len(lines), "picture": p["name"] in pictures,
                                "now": any(datetime.fromtimestamp(u).year == 2026 for u in p["times"]),
+                               "h": int(hashlib.sha1(p["name"].encode()).hexdigest()[:8], 16),
                                "frames": sorted(C.frame_of_date(t) for t in p["times"])})
         # where each star stands: as a star, as a portrait (spread apart), and in the logo
         homes = [tuple(s["ob"].location) for s in self.stars]
@@ -340,6 +339,14 @@ class Sky:
         first.node_tree.nodes["Mix Shader"].inputs["Fac"].default_value = .6
         self.firsts = pool("First commit", first, 16)
         self.cold_streaks = pool("Cold streak", cold, 10)
+        # the lasers: from the party in town up to a satellite, pink and green, on the song's pews
+        self.lasers = []
+        for k, rgb in enumerate(((1, .25, .9), (.3, 1, .45), (1, .25, .9), (.3, 1, .45))):
+            lm = sm.copy()
+            lm.node_tree.nodes["Emission"].inputs["Color"].default_value = (*rgb, 1)
+            lm.node_tree.nodes["Emission"].inputs["Strength"].default_value = 14.0
+            lm.node_tree.nodes["Mix Shader"].inputs["Fac"].default_value = .8
+            self.lasers += pool(f"Laser {k}", lm, 1)
         self.machines = self.build_machines()
 
     def build_machines(self):
@@ -439,10 +446,34 @@ class Sky:
             ob.data.update()
             ob.hide_render = False
 
-    def update(self, f, faces=0.0, front=None, gather=0.0, sweep=0.0, calm=1.0, film=None, dance=0.0):
+    def update_lasers(self, beat, eye):
+        """A laser for every pew of the song: from the party in town up to the satellite on the side the pew is
+        panned to, quick, then gone."""
+        from mathutils import Vector
+        seen = sorted((m for m in self.machines if not m["ob"].hide_render), key=lambda m: m["ob"].location[0])
+        shots_ = beat["lasers"] if beat and seen else []
+        for k, ob in enumerate(self.lasers):
+            if k >= len(shots_):
+                ob.hide_render = True
+                continue
+            age, pan, j = shots_[k]
+            m = seen[min(int(pan * len(seen)), len(seen) - 1)]
+            a, b = Vector(TOWN), Vector(m["ob"].location)
+            head, tail = min(age / .1, 1.0), max(age / .1 - .6, 0.0) if age < .2 else min((age - .2) / .15, 1.0)
+            p0, p1 = a + (b - a) * tail, a + (b - a) * head
+            side = (b - a).cross(eye - a).normalized()
+            w0, w1 = (p0 - eye).length * .0016, (p1 - eye).length * .0011
+            ob.data.vertices[0].co, ob.data.vertices[1].co = p0 - side * w0, p0 + side * w0
+            ob.data.vertices[2].co, ob.data.vertices[3].co = p1 + side * w1, p1 - side * w1
+            ob.data.update()
+            ob.data.materials[0] = self.lasers[j % len(self.lasers)].data.materials[0]
+            ob.hide_render = head <= tail
+
+    def update(self, f, faces=0.0, front=None, gather=0.0, sweep=0.0, calm=1.0, film=None, beat=None):
         """World frame f, film frame film; faces 0..1 opens the stars into portraits and names; front is
-        the world position of the canyon's glowing front (streaks end there); dance 0..1 makes the stars of
-        whoever is at work this year (2026) flash on every beat of the song."""
+        the world position of the canyon's glowing front (streaks end there); beat is what the song plays
+        (shots.camera): a third of the stars twinkle on every open hat, a different third each time, and in
+        2026 whoever is at work flashes on every kick."""
         from mathutils import Vector
         import bisect
         dg = bpy.context.evaluated_depsgraph_get()
@@ -477,10 +508,9 @@ class Sky:
             s["ob"].location = [at[k] + (s["slot"][k] - at[k]) * g for k in range(3)]
             s["tint"].inputs["Factor"].default_value = .6 * g
             s["ob"].rotation_quaternion = rot
-            bounce = 0.0
-            if dance and film is not None and s["now"]:
-                phase = (C.t_of(film) / shots.BEAT) % 1.0
-                bounce = dance * math.exp(-phase * shots.BEAT / .09)
+            bounce = beat["dance"] * beat["kick"] if beat and beat["now"] and s["now"] else 0.0
+            if beat and (s["h"] + beat["hat_n"]) % 3 == 0:
+                bounce = max(bounce, .6 * beat["dance"] * beat["hat"])
             ang = (.2 + .4 * s["big"]) * (1 + .6 * pulse + .8 * bounce)   # degrees across, as a star
             ang = ang + (s["port"] * (1 + .15 * max(faces - every, 0.0)) - ang) * faces   # and as a portrait
             size = FAR * math.radians(ang) * (2.6 - 1.6 * faces)      # the quad holds the star's whole glow
@@ -524,6 +554,7 @@ class Sky:
             ob.data.vertices[2].co, ob.data.vertices[3].co = head + side * w1, head - side * w1
             ob.data.update()
             ob.hide_render = False
+        self.update_lasers(beat, eye)
         recent.sort(key=lambda r: r[0])
         for k, ob in enumerate(self.streaks):
             if front is None or k >= len(recent) or faces > .5:

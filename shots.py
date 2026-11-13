@@ -19,7 +19,10 @@ Planet shots roll the camera to the system's plane (roll 1), so its orbits
 lie as they did in their own film.
 """
 import bisect
+import hashlib
+import json
 import math
+import os
 
 import clock as C
 from canyon import timeline as CANYON
@@ -74,6 +77,7 @@ def from_follow(k, p, frame):
 BPM = 144
 BEAT = 60.0 / BPM
 BAR = 4 * BEAT
+OPEN_BAR, SHUT_BAR = 7, 15   # bars into the party: the lock swings open, and snaps shut (stars/party.py)
 
 
 def on_grid(t, per_beat=2):
@@ -103,6 +107,15 @@ def dome(az, el):
 
 def azimuth(rank, n=len(FOLK)):
     return WEST + (EAST - WEST) * rank / max(n - 1, 1)
+
+
+def home(rank, name):
+    """(az, el) of a person's star: west to east in order of arrival, and round that a step of the R2 sequence
+    (the plastic number's), so those who arrive together scatter across their stretch of sky instead of
+    standing on one another; clear of the far mesas, which reach 13 degrees."""
+    h = int(hashlib.sha1(name.encode()).hexdigest(), 16)
+    return (azimuth(rank) + 14 * ((rank * .7548777 + (h % 1000) / 9000) % 1.0 - .5),
+            17 + 24 * ((rank * .5698403 + (h // 1000 % 1000) / 9000) % 1.0))
 
 
 def patch(d0, d1):
@@ -182,22 +195,22 @@ SHOTS = [
     shot("early", 4, people_clock(SECOND + 0.04, W("2016-01-01"), 4), "world", [
         look(0.0, (20, -150, 6), A_EARLY - 3, 27, 30),
         look(4 * BAR, (36, -162, 9), A_EARLY + 2, 28, 30)],
-        {"exposure": 0.4, "sky": True}),
+        {"dance": 0.35, "exposure": 0.4, "sky": True}),
     # 2016 - 2018: more and more, up and along the plain with them
     shot("builders", 6, people_clock(W("2016-01-01"), W("2019-01-01"), 6), "world", [
         look(0.0, (52, -190, 5), A_BUILD - 6, 26, 26),
         look(6 * BAR, (92, -214, 22), A_BUILD + 5, 29, 26)],
-        {"exposure": 0.6, "sky": True}),
+        {"dance": 0.5, "exposure": 0.6, "sky": True}),
     # 2019: strangers with a fix each, close up in a dark stretch of sky
     shot("strangers", 4, people_clock(W("2019-01-01"), W("2019-10-20"), 4), "world", [
         look(0.0, (100, -262, 12), A_STRANGE - 2, 28, 40),
         look(4 * BAR, (103, -259, 13), A_STRANGE + 2, 28.5, 40)],
-        {"exposure": 0.7, "sky": True}),
+        {"dance": 0.6, "exposure": 0.7, "sky": True}),
     # October 2019 - 2020: QtPass opens on Weblate; along the plain as the languages come in
     shot("weblate", 8, people_clock(W("2019-10-20"), W("2021-01-01"), 8), "world", [
         look(0.0, (92, -282, 16), A_WEBLATE - 6, 28, 34),
         look(8 * BAR, (150, -280, 22), A_WEBLATE + 6, 28, 34)],
-        {"exposure": 0.7, "sky": True}),
+        {"dance": 1.0, "exposure": 0.7, "sky": True}),
     # 2021 - 2022: the long wait for 1.4.0, high and still, the wall dark below
     shot("wait", 4, people_clock(W("2021-01-01"), W("2023-01-01"), 4), "world", [
         look(0.0, (128, -420, 58), A_WAIT - 4, 23, 15),
@@ -207,36 +220,64 @@ SHOTS = [
     shot("1.4", 6, people_clock(W("2023-01-01"), W("2024-01-01"), 6), "world", [
         look(0.0, (168, -232, 3), A_2023 - 4, 25, 28),
         look(6 * BAR, (174, -252, 28), A_2023 + 3, 28, 28)],
-        {"exposure": 0.7, "sky": True}),
+        {"dance": 1.0, "exposure": 0.7, "sky": True}),
     # 2024 - 2025: back and back, until the whole sky of them is in view
     shot("stay", 4, people_clock(W("2024-01-01"), W("2026-01-01"), 4), "world", [
         look(0.0, (126, -330, 24), A_STAY - 10, 26, 18),
         look(4 * BAR, (114, -430, 38), 0.0, 25, 15)],
-        {"exposure": 0.7, "sky": True}),
+        {"dance": 0.4, "exposure": 0.7, "sky": True}),
     # 2026: the machines arrive, square and cold, across the whole sky
     shot("machines", 6, people_clock(W("2026-01-01"), W("2026-06-01"), 6, room=0.25), "world", [
         look(0.0, (150, -262, 5), 8, 33, 22),
         look(6 * BAR, (160, -250, 8), 16, 35, 22)],
-        {"exposure": 0.6, "sky": True}),
+        {"dance": 0.7, "exposure": 0.6, "sky": True}),
     # 2026: everyone at once, people and machines; the whole world alight, seen from the east
     shot("everyone", 6, people_clock(W("2026-06-01"), C.T_END - 0.1, 6, room=0.6), "world", [
         look(0.0, (244, -232, 7), 14, 21, 18),
         look(6 * BAR, (226, -250, 15), 18, 23, 18)],
-        {"exposure": 0.6, "sky": True, "dance": 1.0}),
+        {"dance": 1.0, "exposure": 0.6, "sky": True, "now": True}),
     # what it made: QtPass 2.0 itself, on a screen over the plain
     shot("app", 12, [(0.0, 134.0), (12 * BAR, 136.0)], "world", [
         (0.0, (118, -335, 26), (115, -150, 43), 30, 0),
         (12 * BAR, (112, -305, 30), (115, -150, 44), 30, 0)],
-        {"exposure": 0.6, "releases": False, "quiet": True, "screen": True}),
+        {"dance": 0.15, "exposure": 0.6, "releases": False, "quiet": True, "screen": True}),
     # the party: up into the sky, where the stars are the people who made it; the lock opens for them
     shot("party", 17, [(0.0, 179.9), (17 * BAR, 179.98)], "world", [
         (0.0, (140, -290, 125), (115, 160, 104), 24, 0),
         (4.0, (130, -300, 60), (115, 1500, 900), 19, 0),
         (11.0, (118, -300, 30), (115, 1966, 1340), 17, 0),
         (17 * BAR, (117, -303, 29), (115, 1966, 1336), 17, 0)],
-        {"exposure": 0.7, "credits": True}),
+        {"exposure": 0.7, "credits": True, "dance": [(0.0, 0.0), (OPEN_BAR * BAR, 1.0)]}),
 ]
 NAMED = {sh["name"]: i for i, sh in enumerate(SHOTS)}
+
+
+def cut(name, *angles):
+    """Cut away within a shot, its clock running on: (from bar, to bar, camera keys from the cut, follow), where
+    follow turns the camera to whoever is arriving."""
+    SHOTS[NAMED[name]]["angles"] = [{"t0": b0 * BAR, "t1": b1 * BAR, "keys": keys, "follow": follow}
+                                    for b0, b1, keys, follow in angles]
+
+
+# the drops cut every bar or two: close on the newcomers, low under the wall, the planets, the town, the crowd
+cut("strangers",
+    (2, 3, [look(0, (96, -250, 1.5), A_STRANGE, 27, 18), look(BAR, (98, -251, 1.8), A_STRANGE + 1, 27.5, 18)], False))
+cut("weblate",
+    (2, 4, [look(0, (112, -300, 6), A_WEBLATE - 2, 28, 60), look(2 * BAR, (116, -298, 7), A_WEBLATE + 1, 28, 62)], True),
+    (5, 6, [look(0, (100, -262, 1.5), A_WEBLATE, 26, 16), look(BAR, (104, -264, 2.0), A_WEBLATE + 2, 27, 16)], False),
+    (6, 7, [look(0, (140, -300, 10), A_WEBLATE + 4, 30, 75), look(BAR, (141, -299, 10.5), A_WEBLATE + 5, 30, 75)], True))
+cut("1.4",
+    (2, 3, [look(0, (170, -260, 6), A_2023 - 2, 27, 62), look(BAR, (171, -259, 6.5), A_2023 - 1, 27, 64)], True),
+    (3, 4, [(0, (95, -215, 6), (45, 1080, 330), 30, 0), (BAR, (99, -212, 7), (45, 1080, 334), 31, 0)], False),
+    (4, 5, [look(0, (172, -255, 8), A_2023 + 2, 28, 75), look(BAR, (173, -254, 8.5), A_2023 + 3, 28, 76)], True))
+cut("everyone",
+    (2, 3, [(0, (150, -175, 22), (196, -62, 22), 24, 0), (BAR, (158, -170, 24), (196, -62, 24), 24, 0)], False),
+    (3, 4, [look(0, (150, -262, 4), 18, 42, 20), look(BAR, (152, -260, 4.5), 22, 43, 20)], False),
+    (4, 5, [look(0, (230, -240, 8), A_2026, 28, 55), look(BAR, (229, -241, 8.5), A_2026 + 1, 28, 56)], True))
+cut("party",
+    (9, 10, [look(0, (118, -300, 30), -27, 31, 36), look(BAR, (118, -299, 30.5), -26, 31.5, 37)], False),
+    (10, 11, [look(0, (118, -300, 30), 27, 31, 36), look(BAR, (118, -299, 30.5), 26, 31.5, 37)], False),
+    (11, 13, [look(0, (118, -300, 30), 0, 36.5, 44), look(2 * BAR, (118, -296, 31), 0, 36.5, 49)], False))
 
 STARTS = []
 for _sh in SHOTS:
@@ -430,9 +471,83 @@ def _hand(t, amp, seed):
                  for a in range(3))
 
 
+_BEATS = None
+
+
+def beats():
+    """What the song plays that the picture dances to (audio.py writes beats.json): kicks, open hats, the drops'
+    hits and the lasers, in film seconds. Empty if the song has not been made yet."""
+    global _BEATS
+    if _BEATS is None:
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "beats.json")
+        _BEATS = json.load(open(path)) if os.path.exists(path) else {"kick": [], "hat": [], "hit": [], "laser": []}
+        _BEATS["laser_t"] = [t for t, _ in _BEATS["laser"]]
+    return _BEATS
+
+
+def _since(times, t):
+    """Seconds since the last of times at or before t, and which one it was."""
+    i = bisect.bisect_right(times, t + 1e-6) - 1
+    return (t - times[i], i) if i >= 0 else (1e9, -1)
+
+
+def dance_at(i, dt):
+    """How much shot i dances dt seconds in: a number, or (seconds, level) steps."""
+    d = SHOTS[i]["opts"].get("dance", 0.0)
+    if isinstance(d, (int, float)):
+        return float(d)
+    return max([lv for t0, lv in d if t0 <= dt] or [0.0])
+
+
+_SWAY = None
+
+
+def _sway():
+    """Seconds of sweep the beat adds, every film frame: on each kick, as much as the shot dances, the
+    searchlights and the satellites swing a step further."""
+    global _SWAY
+    if _SWAY is None:
+        out = [0.0] * (FILM_FRAMES + 2)
+        for tk in beats()["kick"]:
+            i = shot_index(tk + 1e-4)
+            d = dance_at(i, tk - STARTS[i]) * 1.4
+            if d <= 0:
+                continue
+            f0 = max(int(tk * FPS) + 1, 1)
+            for f in range(f0, FILM_FRAMES + 2):
+                u = min(max((C.t_of(f) - tk) / .2, 0.0), 1.0)
+                out[f] += d * u * u * (3 - 2 * u)
+                if u >= 1.0:
+                    for g in range(f + 1, FILM_FRAMES + 2):
+                        out[g] += d
+                    break
+        _SWAY = out
+    return _SWAY
+
+
+_GREETED = None
+
+
+def follow(t, fallback):
+    """Where to look to see whoever is arriving at film second t: the middle of their stars, leaning on
+    fallback when nobody is."""
+    global _GREETED
+    if _GREETED is None:
+        _GREETED = [(greets(C.t_of(C.frame_of_date(p["first"])), p["name"]), dome(*home(r, p["name"])))
+                    for r, p in enumerate(FOLK)]
+    w0 = .35
+    acc = [v * w0 for v in fallback]
+    for g, pt in _GREETED:
+        w = math.exp(-((t - g - .6) / 1.0) ** 2)
+        if w > 1e-3:
+            w0 += w
+            acc = [acc[k] + w * pt[k] for k in range(3)]
+    return tuple(v / w0 for v in acc)
+
+
 def camera(frame):
-    """{cam, tgt, lens, fstop, exposure, labels, roll, shot, world} at a film
-    frame; world is the world's (fractional) frame to show."""
+    """{cam, tgt, lens, fstop, exposure, labels, roll, shot, world, beat} at a film frame; world is the world's
+    (fractional) frame to show, beat what the picture dances to."""
     t = C.t_of(frame)
     i = shot_index(t)
     sh = SHOTS[i]
@@ -442,14 +557,34 @@ def camera(frame):
     ts = [k[0] for k in keys]
     cam = _track(space, keys, 1, dt, wf, STARTS[i])
     tgt = _track(space, keys, 2, dt, wf, STARTS[i])
+    lens = _hermite(ts, [k[3] for k in keys], dt)
+    fstop = _hermite(ts, [k[4] for k in keys], dt)
+    angle = next((a for a in sh.get("angles", ()) if a["t0"] <= dt < a["t1"]), None)
+    if angle:   # a cut-away: its own camera, the shot's clock
+        lt, ak = dt - angle["t0"], angle["keys"]
+        ats = [k[0] for k in ak]
+        cam = _track("world", ak, 1, lt, wf, STARTS[i] + angle["t0"])
+        tgt = _track("world", ak, 2, lt, wf, STARTS[i] + angle["t0"])
+        if angle["follow"]:
+            tgt = follow(t, tgt)
+        lens = _hermite(ats, [k[3] for k in ak], lt)
+        fstop = _hermite(ats, [k[4] for k in ak], lt)
     h = opts.get("hand", 0.0) * (CANYON_SCALE if space == "canyon" else 1.0)
     hc, ht = _hand(t, h, i), _hand(t, h * 0.6, i + 9)
+    # the beat: a flash and a push in on every kick, a bigger one on a drop's hit, as much as the shot dances
+    d = dance_at(i, dt)
+    B = beats()
+    kick = math.exp(-_since(B["kick"], t)[0] / .09)
+    hat_age, hat_n = _since(B["hat"], t)
+    hit = math.exp(-_since(B["hit"], t)[0] / .25)
+    lasers = [(t - lt_, pan, j) for j, (lt_, pan) in enumerate(B["laser"]) if 0 <= t - lt_ < .35]
+    f = min(max(int(frame), 1), FILM_FRAMES + 1)
     return {
         "cam": tuple(cam[a] + hc[a] for a in range(3)),
         "tgt": tuple(tgt[a] + ht[a] for a in range(3)),
-        "lens": _hermite(ts, [k[3] for k in keys], dt),
-        "fstop": _hermite(ts, [k[4] for k in keys], dt),
-        "exposure": opts.get("exposure", 0.0),
+        "lens": lens * (1 + d * (.025 * kick + .14 * hit)),
+        "fstop": fstop,
+        "exposure": opts.get("exposure", 0.0) + d * (.3 * kick + 1.4 * hit),
         "labels": opts.get("labels", 0.0),
         "roll": opts.get("roll", 0),
         "releases": opts.get("releases", True),
@@ -457,10 +592,11 @@ def camera(frame):
         "world": wf,
         "credits": dt if opts.get("credits") else -1.0,
         "screen": dt if opts.get("screen") else -1.0,
-        "dance": opts.get("dance", 0.0),
+        "beat": {"dance": d, "kick": kick, "hat": math.exp(-hat_age / .07), "hat_n": hat_n, "lasers": lasers,
+                 "now": bool(opts.get("now"))},
         "calm": calm(frame),
         "card": card_at(t),
-        "sweep": _SWEEP[min(max(int(frame), 1), FILM_FRAMES + 1)],
+        "sweep": _SWEEP[f] + _sway()[f],
     }
 
 
@@ -525,23 +661,21 @@ CHAPTERS = {   # the chapter card of every shot of the people: (big line, small 
 
 
 def cards():
-    """(start, end, layout, big line, small line), in film seconds: a chapter for every shot of the people,
-    one line per capture of the app, and the name at the party. Layouts: "lower" (a chapter, top left), "foot"
+    """(start, end, layout, big line, small line), in film seconds: a chapter for every shot of the people, and
+    the name at the end of the party. Layouts: "lower" (a chapter, top left), "foot"
     (the same, bottom left), "centre" and "low" (the logo and the name, mid-frame or in the lower half); a newline
     in the small line starts a second one."""
     s = stats()
     out = []
     for name, (big, small) in CHAPTERS.items():
         i = NAMED[name]
-        # over a sky full of names the chapter stands at the foot of the frame, on the dark plain
-        out.append((round(STARTS[i] + 0.5, 2), round(STARTS[i] + SHOTS[i]["dur"] - 0.5, 2),
+        # over a sky full of names the chapter stands at the foot of the frame, on the dark plain, and only for
+        # the chapter's first bars: then the people have the screen to themselves
+        end = STARTS[i] + min(SHOTS[i]["dur"], 2.5 * BAR) - 0.3
+        out.append((round(STARTS[i] + 0.4, 2), round(end, 2),
                     "foot" if SHOTS[i]["opts"].get("sky") else "lower", big.format(**s), small.format(**s)))
-    app = start("app") + 0.6   # what it all made: one line per capture on the screen
-    out += [(round(app + a + 0.3, 2), round(app + b - 0.3, 2), "lower", "QtPass 2.0", small) for a, b, small in (
-        (0.0, 5.0, "the first-run wizard"), (5.0, 10.0, "the new password dialog"),
-        (10.0, 14.0, "a menu bar"), (14.0, 19.0, "profiles"))]
-    party = start("party")   # the name, once the lock is open and the sky is a party
-    out.append((round(party + 9 * BAR, 2), round(FILM_SECONDS - 0.5, 2), "low", "QtPass 2.0",
+    party = start("party")   # the name, for the last bars of the party and the last hit
+    out.append((round(party + 13 * BAR, 2), round(FILM_SECONDS, 2), "low", "QtPass 2.0",
                 f"{s['people']} people · {s['commits']:,} commits · {s['locales']} locales\n"
                 "a GUI for pass, the standard Unix password manager · qtpass.org"))
     return sorted(out)

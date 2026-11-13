@@ -23,7 +23,8 @@ and opens as more of them come:
   the downbeat it opens: the last drop, the fireworks, a heart that beats with the kick; it snaps shut on one
   last hit of everything at once, and then there is only the room
 
-Everyone who arrives rings a bell on their eighth note, in the chord; every machine blips on its sixteenth.
+Everyone who arrives rings a bell on their eighth note, in the chord; every machine blips on its sixteenth. The
+kicks, open hats, drop hits and lasers go to beats.json, and the picture dances to them (shots.py).
 """
 import hashlib
 import json
@@ -52,6 +53,7 @@ BUS = {k: np.zeros((N, 2)) for k in BUSES}
 SEND = np.zeros((N, 2))              # to the room
 ECHO = np.zeros((N, 2))              # to the dotted-eighth delay
 KICKS = []                           # when the kick hits: the pads and the bass duck under it
+HATS, HITS, LASERS = [], [], []      # the open hats, the drops' hits, the lasers: the picture dances to them too
 
 
 def lowpass(x, hz, order=2):
@@ -422,6 +424,7 @@ def four(bar, amp=1.0, hats=True, clap_on=True, closed16=False):
         kick_at(at(bar, b), amp)
         if hats:
             put("drums", at(bar, b + .5), hat(.5 * amp, opened=True), .72)
+            HATS.append(at(bar, b + .5))
         if clap_on and b % 2:
             put("drums", at(bar, b), clap(.7 * amp), .48, wet=.2)
         if closed16:
@@ -500,6 +503,7 @@ def vox_chops(bar, name, key, amp=1.0):
 
 
 def drop_hit(t, a=1.0):
+    HITS.append(t)
     put("fx", t, crash(a), .55, 1.0, wet=.3)
     put("fx", t, boom(.5 * a), .5, 1.0, wet=0)
 
@@ -536,6 +540,7 @@ def wob(bar, name, key, amp=1.0, k=0, cut=2600):
 
 def laser(t, pan=.5, amp=1.0):
     """Pew: a sine falling fast."""
+    LASERS.append((t, pan))
     g = tt(.18)
     put("fx", t, np.sin(2 * np.pi * np.cumsum(180 + 3200 * np.exp(-g * 26)) / SR) * np.exp(-g * 12), pan, .12 * amp,
         wet=.2, echo=.5)
@@ -703,6 +708,7 @@ for k, c in enumerate(P):
     for beat in range(4):
         kick_at(at(bar, beat), .8)
         put("drums", at(bar, beat + .5), hat(.35, True), .72)
+        HATS.append(at(bar, beat + .5))
     wob(bar, c, 0, .9, k + 2, 1600)
     pads(bar, c, 0, .8, 3000)
     riff(bar, c, 0, .7, voice="piano")
@@ -932,6 +938,12 @@ level = np.sqrt(signal.fftconvolve((mix ** 2).mean(1), np.ones(int(.05 * SR)) / 
 squeeze = 1 / (1 + 2.0 * np.maximum(level / np.percentile(level, 90) - .5, 0))
 mix *= squeeze[:, None]
 mix = np.tanh(mix / np.max(np.abs(mix)) * 1.6) / np.tanh(1.6) * .89
+
+# what the picture dances to (shots.py reads it): the same beats the song plays
+with open(os.path.join(HERE, "beats.json"), "w") as fh:
+    json.dump({"kick": sorted(set(round(t, 4) for t in KICKS)), "hat": sorted(round(t, 4) for t in HATS),
+               "hit": sorted(round(t, 4) for t in HITS), "laser": sorted((round(t, 4), pan) for t, pan in LASERS)},
+              fh, indent=0)
 
 path = sys.argv[1] if len(sys.argv) > 1 else "audio.wav"
 with wave.open(path, "wb") as w:

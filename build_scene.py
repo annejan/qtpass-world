@@ -289,7 +289,7 @@ class World:
         tc = v["credits"]   # seconds into the credits, or -1
         ease = lambda x: x * x * (3 - 2 * x)
         faces = ease(min(max((tc - 2.5) / 2.5, 0.0), 1.0)) if tc >= 0 else float(os.environ.get("FACES", 0))
-        self.sky.update(w, faces, st, float(os.environ.get("GATHER", 0)), v["sweep"], v["calm"], f, v["dance"])
+        self.sky.update(w, faces, st, float(os.environ.get("GATHER", 0)), v["sweep"], v["calm"], f, v["beat"])
         bpy.context.view_layer.update()
         self.screen.update(v["screen"])
         pulse = self.finale.update(tc, v["cam"])   # each heartbeat lights the world
