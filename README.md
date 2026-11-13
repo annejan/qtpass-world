@@ -34,12 +34,15 @@ chapters:
     says no; every person sends it a line of light, it opens, and the sky goes
     up in fireworks
 
-The song (`audio.py`) is one tune at 144 beats a minute, and the film is cut
-on its bars. It starts as a music box alone and grows with the people: a polka
-band for the early years, a ska band from 2019, the tune passed from
-instrument to instrument as the languages come in, horns for 1.4.0, chiptune
-for the machines, and the whole band a tone higher for 2026 and the party.
-Everyone who arrives rings a note of the chord on their eighth note.
+The song (`audio.py`) is happy 90s rave at 144 beats a minute, an old racing
+game's menu in mind, and the film is cut on its bars. It grows with the
+people: a muffled pad and a piano riff at the first commit, opening up as they
+come; the kick in 2015; a breakbeat and M1 organ for the strangers of 2019;
+drops for Weblate, 1.4.0 and everyone, the last a tone higher; an acid line
+for the machines; a pause-menu groove for the app; and the last drop on the
+downbeat the lock opens. Everyone who arrives rings a bell of the chord on
+their eighth note. `AUDIO_STEMS=1 python3 audio.py` prints how loud every
+part is in every chapter, for mixing.
 
 ## Files
 

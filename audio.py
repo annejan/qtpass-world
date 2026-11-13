@@ -1,27 +1,28 @@
 #!/usr/bin/env python3
-"""The song of the 2.0 film, the party: a band that grows as the people come, on the picture's own bars.
+"""The song of the 2.0 film, the party: happy 90s rave, on the picture's own bars.
 
 audio.py [OUT.wav]   (default audio.wav; 48 kHz stereo, the film's length)
 
-One tune in D at 144 beats a minute (shots.BPM), in two halves: A hops, B sings. The film is cut on its bars,
-so every chapter is a stretch of the song:
+144 beats a minute (shots.BPM), in B minor and D, the old racing games' menus in mind: four on the floor and
+breakbeats, rolling bass, supersaws that pump with the kick, rave piano, an M1 organ, a hoover, an acid line.
+The film is cut on its bars, and the track grows with the people. It starts muffled, as if from the next room,
+and opens as more of them come:
 
-- the first commit: a music box plays A alone, from the bar the first star lights; a second voice joins when
-  the next two people do
-- 2014 - 2015: a polka band takes it up, tuba and accordion, oom-pah
-- 2016 - 2018: the accordion has the tune, the polka in full
-- 2019: strangers, a ska breakdown, B on a plucked string
-- Weblate: B over a ska beat, the tune passed from instrument to instrument as the languages come in
-- 2021 - 2022: the long wait, B minor, a music box and a ticking hat
-- 2023: v1.4.0, the horns
-- 2024 - 2025: the music box again, over the band played softly
-- 2026: the machines as chiptune; then everyone at once, a tone higher
-- the app: a lighter verse
-- the party: over a long dominant the machines' blips are turned away at the lock, the people's notes climb
-  into it, and on the downbeat it opens: the whole band, a tone up, the fireworks, a heart that beats with the
-  kick drum; it snaps shut on the last chord, and the music box has the last word
+- the first commit: a pad and a piano riff, from the bar the first star lights; an arpeggio when two more do
+- 2014 - 2015: the kick and the bass
+- 2016 - 2018: hats, claps, piano stabs; the filter opens all the way
+- 2019: strangers, a breakbeat and organ stabs
+- Weblate: the first drop, the anthem on a supersaw lead
+- 2021 - 2022: the long wait, a breakdown, and a riser out of it
+- 2023: v1.4.0, the second drop, a hoover
+- 2024 - 2025: the groove, filtered
+- 2026: the machines as an acid line; then everyone at once, a tone higher, the third drop
+- the app: a pause menu, electric piano over a shuffle
+- the party: a build; the machines' blips are turned away at the lock, the people's notes climb into it, and on
+  the downbeat it opens: the last drop, the fireworks, a heart that beats with the kick; it snaps shut on the
+  last chord, and the piano plays the riff once more, alone
 
-Everyone who arrives rings a note of the chord on their eighth note, every machine blips on its sixteenth.
+Everyone who arrives rings a bell on their eighth note, in the chord; every machine blips on its sixteenth.
 """
 import hashlib
 import json
@@ -43,79 +44,54 @@ SR = 48000
 SECONDS = shots.FILM_SECONDS
 N = int((SECONDS + 3) * SR)          # room for the tails; cut to the film at the end
 BEAT, BAR = shots.BEAT, shots.BAR
+STEP = BEAT / 4                      # a sixteenth
 rng = np.random.default_rng(144)
-OUT = np.zeros((N, 2))
+BUSES = ("drums", "bass", "pads", "lead", "keys", "bells", "fx")
+BUS = {k: np.zeros((N, 2)) for k in BUSES}
 SEND = np.zeros((N, 2))              # to the room
+ECHO = np.zeros((N, 2))              # to the dotted-eighth delay
+KICKS = []                           # when the kick hits: the pads and the bass duck under it
 
 
 def lowpass(x, hz, order=2):
-    b, a = signal.butter(order, hz / (SR / 2))
-    return signal.lfilter(b, a, x)
+    b, a = signal.butter(order, min(hz, SR * .45) / (SR / 2))
+    return signal.lfilter(b, a, x, axis=0)
 
 
 def highpass(x, hz, order=2):
     b, a = signal.butter(order, hz / (SR / 2), btype="high")
-    return signal.lfilter(b, a, x)
+    return signal.lfilter(b, a, x, axis=0)
 
 
 def bandpass(x, lo, hi, order=2):
     b, a = signal.butter(order, [lo / (SR / 2), min(hi, SR / 2.1) / (SR / 2)], btype="band")
-    return signal.lfilter(b, a, x)
+    return signal.lfilter(b, a, x, axis=0)
+
+
+def rbj_lowpass(fc, q):
+    w = 2 * math.pi * min(max(fc, 20.0), SR * .45) / SR
+    alpha, c = math.sin(w) / (2 * q), math.cos(w)
+    b = np.array([(1 - c) / 2, 1 - c, (1 - c) / 2])
+    a = np.array([1 + alpha, -2 * c, 1 - alpha])
+    return b / a[0], a / a[0]
+
+
+def sweep(x, cutoff, q=.707, block=128):
+    """A lowpass whose cutoff (Hz, one per sample) moves: biquads block by block, the state carried over."""
+    y = np.empty_like(x)
+    zi = np.zeros(2)
+    for i in range(0, len(x), block):
+        b, a = rbj_lowpass(cutoff[i], q)
+        y[i:i + block], zi = signal.lfilter(b, a, x[i:i + block], zi=zi)
+    return y
 
 
 def hz(m):
-    return 440.0 * 2 ** ((m - 69) / 12)
+    return 440.0 * 2 ** ((np.asarray(m) - 69) / 12)
 
 
 def tt(d):
-    return np.arange(int(d * SR)) / SR
-
-
-def put(t, g, pan=0.5, amp=1.0, wet=0.18):
-    """Mix mono g in at film second t, panned 0 (left) .. 1 (right) at equal power, with some to the room."""
-    i = int(round(t * SR))
-    if i >= N or len(g) == 0:
-        return
-    if i < 0:
-        g, i = g[-i:], 0
-    j = min(i + len(g), N)
-    seg = g[:j - i] * amp
-    left, right = math.cos(pan * math.pi / 2), math.sin(pan * math.pi / 2)
-    OUT[i:j, 0] += seg * left
-    OUT[i:j, 1] += seg * right
-    if wet:
-        SEND[i:j, 0] += seg * left * wet
-        SEND[i:j, 1] += seg * right * wet
-
-
-def at(bar, beat=0.0):
-    """Film second of a beat of a bar of the song."""
-    return bar * BAR + beat * BEAT
-
-
-# ---------------------------------------------------------------- the instruments
-def partials(f, t, parts):
-    """A sum of (frequency ratio, amplitude, decay per second) sines."""
-    out = np.zeros_like(t)
-    for r, a, d in parts:
-        if f * r < SR / 2.3:
-            out += a * np.sin(2 * np.pi * f * r * t + rng.uniform(0, 6.28)) * np.exp(-t * d)
-    return out
-
-
-def harmonics(f, t, n_max, weight, phase=None):
-    """Harmonics 1..n_max of f (or of a phase track), amplitude weight(n), below Nyquist."""
-    out = np.zeros_like(t)
-    ph = 2 * np.pi * f * t if phase is None else phase
-    p0 = rng.uniform(0, 6.28)
-    for n in range(1, n_max + 1):
-        if f * n > SR / 2.3:
-            break
-        w = weight(n)
-        if np.isscalar(w) and w == 0:
-            continue
-        out += w * np.sin(n * (ph + p0))
-    return out
+    return np.arange(max(int(d * SR), 1)) / SR
 
 
 def rise(t, a):
@@ -124,145 +100,257 @@ def rise(t, a):
 
 def gate(t, d, rel):
     """1 for d seconds, then an exponential release of rel seconds."""
-    return np.where(t < d, 1.0, np.exp(-(t - d) / rel))
+    return np.where(t < d, 1.0, np.exp(-np.maximum(t - d, 0) / rel))
 
 
-def musicbox(m, d=0.0):
-    t = tt(1.8)
-    return partials(hz(m), t, [(1, 1, 2.0), (2, .22, 4), (3, .06, 6), (4.18, .14, 9), (6.3, .05, 14)]) * rise(t, .002)
+def put(bus, t, g, pan=.5, amp=1.0, wet=.15, echo=0.0):
+    """Mix g (mono, or stereo as (n, 2)) into a bus at film second t, panned 0 (left) .. 1 (right)."""
+    i = int(round(t * SR))
+    if i >= N or len(g) == 0:
+        return
+    if i < 0:
+        g, i = g[-i:], 0
+    j = min(i + len(g), N)
+    seg = np.asarray(g[:j - i]) * amp
+    if seg.ndim == 1:
+        seg = np.stack([seg * math.cos(pan * math.pi / 2), seg * math.sin(pan * math.pi / 2)], axis=1)
+    BUS[bus][i:j] += seg
+    if wet:
+        SEND[i:j] += seg * wet
+    if echo:
+        ECHO[i:j] += seg * echo
 
 
-def glock(m, d=0.0):
-    t = tt(1.4)
-    return partials(hz(m), t, [(1, 1, 2.4), (2.76, .35, 6), (5.4, .12, 12), (8.9, .05, 20)]) * rise(t, .001)
+def at(bar, beat=0.0):
+    """Film second of a beat of a bar of the song."""
+    return bar * BAR + beat * BEAT
 
 
-def pluck(m, d=0.0):
-    """A muted string, short."""
-    t = tt(.5)
-    return partials(hz(m), t, [(1, 1, 9), (2, .6, 14), (3, .35, 20), (4, .2, 28), (5, .1, 36)]) * rise(t, .002)
+def bar_of(name):
+    return round(shots.start(name) / BAR)
 
 
-def accordion(m, d):
-    """Three reeds a hair apart (musette), bellows breathing."""
-    f, t = hz(m), tt(d + .1)
-    w = lambda n: n ** -.8 * (1.7 if 3 <= n <= 7 else 1.0)
-    g = sum(harmonics(f * c, t, 16, w) for c in (.9966, 1.0, 1.0034)) / 3
-    return g * rise(t, .025) * gate(t, d, .03) * (1 + .05 * np.sin(2 * np.pi * 5.2 * t)) * .45
+# ---------------------------------------------------------------- oscillators
+def phase(f, n, p0=None):
+    inc = (np.full(n, float(f)) if np.ndim(f) == 0 else np.asarray(f, dtype=float)) / SR
+    return (rng.random() if p0 is None else p0) + np.cumsum(inc), inc
 
 
-def horn(m, d, bright=1.0):
-    """Brass: brighter as it blows, a vibrato once the note has settled."""
-    f, t = hz(m), tt(d + .15)
-    env = rise(t, .035) * (1 - .12 * np.minimum(t / .3, 1.0)) * gate(t, d, .04)
-    b = bright * (.3 + .7 * env)
-    vib = 1 + .003 * np.sin(2 * np.pi * 5.5 * t) * np.clip((t - .15) / .2, 0, 1)
-    ph = 2 * np.pi * f * np.cumsum(vib) / SR
-    return harmonics(f, t, 18, lambda n: np.exp(-(n - 1) / (1 + 9 * b)) / n, ph) * env * .55
+def saw(f, t, p0=None):
+    """A band-limited saw (polyBLEP); f in Hz, a number or one per sample."""
+    ph, dt = phase(f, len(t), p0)
+    ph %= 1.0
+    s = 2 * ph - 1
+    m = ph < dt
+    x = ph[m] / dt[m]
+    s[m] -= 2 * x - x * x - 1
+    m = ph > 1 - dt
+    x = (ph[m] - 1) / dt[m]
+    s[m] -= x * x + 2 * x + 1
+    return s
 
 
-def flute(m, d):
-    f, t = hz(m), tt(d + .12)
-    vib = 1 + .004 * np.sin(2 * np.pi * 5 * t) * np.minimum(t / .3, 1.0)
-    ph = 2 * np.pi * f * np.cumsum(vib) / SR
-    g = np.sin(ph) + .15 * np.sin(2 * ph) + .06 * np.sin(3 * ph)
-    breath = bandpass(rng.standard_normal(len(t)), f * .8, f * 3) * .25
-    return (g + breath) * rise(t, .04) * gate(t, d, .04) * .55
+def pulse(f, t, duty=.5):
+    p0 = rng.random()
+    return saw(f, t, p0) - saw(f, t, (p0 + duty) % 1.0)
+
+
+def sine(f, t, p0=None):
+    ph, _ = phase(f, len(t), p0)
+    return np.sin(2 * np.pi * ph)
+
+
+# ---------------------------------------------------------------- the instruments
+def supersaw(notes, d, spread=.22, voices=7, a=.02, r=.25, cut=5000):
+    """A stack of detuned saws for every note, odd voices left, even right; low-passed."""
+    t = tt(d + r)
+    out = np.zeros((len(t), 2))
+    for m in notes:
+        for v in range(voices):
+            det = (v / (voices - 1) - .5) * 2 * spread
+            s = saw(hz(m + det), t) * (1.0 if v == voices // 2 else .75)
+            side = v % 2
+            out[:, 0] += s * (1 - side * .6)
+            out[:, 1] += s * (.4 + side * .6)
+    out = lowpass(out, cut) / (voices * max(len(notes), 1)) * 2.2
+    return out * (rise(t, a) * gate(t, d, r / 3))[:, None]
+
+
+def pluck(m, d=STEP * 2, cut=6000, voices=5):
+    """A trance pluck: detuned saws through a filter that closes fast."""
+    t = tt(d + .25)
+    g = sum(saw(hz(m + (v / (voices - 1) - .5) * .25), t) for v in range(voices)) / voices
+    g = sweep(g, cut * np.exp(-t * 14) + 300, .9, 64)
+    return g * rise(t, .002) * np.exp(-t * 6) * gate(t, d, .06) * 1.4
+
+
+def lead(m, d):
+    """The anthem's voice: a bright supersaw, an octave under it, a slow vibrato."""
+    t = tt(d + .2)
+    vib = .12 * np.sin(2 * np.pi * 5.2 * t) * np.clip((t - .2) / .3, 0, 1)
+    out = np.zeros((len(t), 2))
+    for v in range(7):
+        out[:, v % 2] += saw(hz(m + (v / 6 - .5) * .3 + vib), t)
+    out += saw(hz(m - 12 + vib), t)[:, None] * .5
+    out = lowpass(out, 7000) / 5
+    return out * (rise(t, .01) * gate(t, d, .08))[:, None]
+
+
+def piano(m, d=.5, vel=1.0):
+    """A rave piano: bright, a little out of tune with itself, a hammer on every note."""
+    f = float(hz(m))
+    t = tt(min(d, 1.6) + .35)
+    g = np.zeros_like(t)
+    for n in range(1, 14):
+        fn = f * n * math.sqrt(1 + .0004 * n * n)
+        if fn > SR / 2.3:
+            break
+        a = vel ** (.4 + .08 * n) / n ** 1.05
+        p = rng.uniform(0, 6.3)
+        g += a * (np.sin(2 * np.pi * fn * t + p) + .5 * np.sin(2 * np.pi * fn * 1.002 * t + p)) * np.exp(-t * (1.4 + .5 * n))
+    hammer = bandpass(rng.standard_normal(len(t)), 900, 5000) * np.exp(-t * 180) * .25
+    return (g * .5 + hammer) * gate(t, d, .07) * rise(t, .001)
+
+
+def organ(m, d=STEP * 1.6):
+    """The M1 organ: a bright, punchy stab."""
+    f = float(hz(m))
+    t = tt(d + .08)
+    g = sum(a * np.sin(2 * np.pi * f * r * t) for r, a in ((.5, .6), (1, 1), (2, .8), (3, .5), (4, .45), (6, .2), (8, .15))
+            if f * r < SR / 2.3)
+    click = bandpass(rng.standard_normal(len(t)), 2000, 8000) * np.exp(-t * 600) * .4
+    return (g * np.exp(-t * 7) + click) * gate(t, d, .02) * .45
+
+
+def epiano(m, d=.6):
+    """An FM electric piano, for the pause menu."""
+    f = float(hz(m))
+    t = tt(d + .5)
+    mod = np.sin(2 * np.pi * f * t) * 1.6 * np.exp(-t * 6)
+    g = np.sin(2 * np.pi * f * t + mod) + .25 * np.sin(2 * np.pi * f * 2 * t + mod * .5) * np.exp(-t * 3)
+    trem = 1 + .15 * np.sin(2 * np.pi * 4.5 * t)
+    return g * np.exp(-t * 1.6) * gate(t, d, .12) * trem * rise(t, .002) * .5
+
+
+def hoover(m, d):
+    """The hoover: detuned pulses and a saw an octave under, swooping up into the note."""
+    t = tt(d + .3)
+    pitch = m - 7 * np.exp(-t / .04) + .2 * np.sin(2 * np.pi * 6 * t) * np.clip((t - .2) / .2, 0, 1)
+    out = np.zeros((len(t), 2))
+    for k, det in enumerate((-.3, -.12, .12, .3)):
+        out[:, k % 2] += pulse(hz(pitch + det), t, .3 + .1 * k)
+    out += saw(hz(pitch - 12), t)[:, None] * .8
+    out = lowpass(out, 3800) / 3
+    return np.tanh(out * 1.6) * (rise(t, .005) * gate(t, d, .12))[:, None]
+
+
+def vox(m, d, vowel="a"):
+    """A sung 'ah' or 'oh', from formants."""
+    t = tt(d + .2)
+    src = saw(hz(m) * (1 + .006 * np.sin(2 * np.pi * 5.5 * t)), t)
+    formants = {"a": ((800, 1.0, 90), (1150, .5, 100), (2900, .25, 150)),
+                "o": ((450, 1.0, 70), (800, .45, 90), (2830, .1, 140))}[vowel]
+    g = sum(a * bandpass(src, f - bw, f + bw) for f, a, bw in formants)
+    return g * rise(t, .03) * gate(t, d, .08) * 3
+
+
+def bell(m, d=1.6):
+    """An FM bell: the arrivals."""
+    f = float(hz(m))
+    t = tt(d)
+    mod = np.sin(2 * np.pi * f * 3.5 * t) * 2.5 * np.exp(-t * 5)
+    return np.sin(2 * np.pi * f * t + mod) * np.exp(-t * 2.6) * rise(t, .001)
 
 
 def chip(m, d, duty=.25):
-    """A square-ish pulse, as an old games machine would play it."""
-    f, t = hz(m), tt(d)
-    g = harmonics(f, t, 40, lambda n: math.sin(math.pi * n * duty) / n)
-    env = np.ones_like(t)
-    k = min(int(.004 * SR), len(t) // 2)
+    """A square pulse, as an old games machine would play it: the machines."""
+    t = tt(d)
+    g = pulse(hz(m), t, duty) * .45
+    k = min(int(.003 * SR), len(t) // 2)
     if k:
-        env[:k], env[-k:] = np.linspace(0, 1, k), np.linspace(1, 0, k)
-    return g * env * .45
+        g[:k] *= np.linspace(0, 1, k)
+        g[-k:] *= np.linspace(1, 0, k)
+    return g
 
 
-def upright(m, d):
-    f, t = hz(m), tt(d + .06)
-    g = partials(f, t, [(1, 1, 2.5), (2, .55, 4), (3, .3, 6), (4, .14, 9), (5, .08, 12)])
-    thump = lowpass(rng.standard_normal(len(t)) * np.exp(-t * 80), 300) * .6
-    return (g + thump) * rise(t, .004) * gate(t, d, .03)
+def bass_note(m, d, cut=900):
+    """Saw and sub, plucked."""
+    t = tt(d + .04)
+    g = saw(hz(m), t) * .6 + sine(hz(m), t) * .8
+    g = sweep(g, cut * (1 + 2 * np.exp(-t * 25)), .8, 64)
+    return g * rise(t, .002) * gate(t, d, .02) * np.exp(-t * 1.5)
 
 
-def tuba(m, d):
-    return horn(m, d, bright=.3) * 1.5
+def acid(m, d, accent=False, cut=600, slide_from=None):
+    """A 303: a saw through a resonant filter that snaps open on every note, harder on an accent."""
+    t = tt(d)
+    f = hz(m) if slide_from is None else hz(m + (slide_from - m) * np.exp(-t / .02))
+    g = saw(f, t)
+    env = cut * (1 + (5 if accent else 2.5) * np.exp(-t * (9 if accent else 16)))
+    g = sweep(g, env, 6.0 if accent else 4.0, 32)
+    return np.tanh(g * 1.4) * gate(t, d * .9, .01) * (1.0 if accent else .7) * .5
 
 
-def synthbass(m, d):
-    f, t = hz(m), tt(d + .03)
-    g = harmonics(f, t, 24, lambda n: (1 / n if n % 2 else .3 / n) * math.exp(-n / 6))
-    return g * rise(t, .003) * np.exp(-t * 3) * gate(t, d, .015)
-
-
-def pad(notes, d, amp=.3):
-    """Soft strings: three detuned saws a note, slow to come and go."""
-    t = tt(d + .8)
-    g = np.zeros_like(t)
-    for m in notes:
-        for c in (.997, 1.0, 1.003):
-            g += harmonics(hz(m) * c, t, 8, lambda n: n ** -1.4)
-    env = np.minimum(t / .45, 1.0) * gate(t, d, .25)
-    return lowpass(g, 2500) * env * amp / (3 * len(notes))
-
-
+# drums
 def kick(a=1.0):
-    t = tt(.4)
-    ph = 2 * np.pi * np.cumsum(45 + 95 * np.exp(-t * 30)) / SR
-    return (np.sin(ph) * np.exp(-t * 7) + .25 * rng.standard_normal(len(t)) * np.exp(-t * 300)) * a
+    t = tt(.38)
+    ph = np.cumsum(48 + 110 * np.exp(-t * 28)) / SR
+    g = np.sin(2 * np.pi * ph) * np.exp(-t * 9) + bandpass(rng.standard_normal(len(t)), 1500, 6000) * np.exp(-t * 400) * .5
+    return np.tanh(g * 1.3) * a
 
 
-def snare(a=1.0):
-    t = tt(.25)
-    return (bandpass(rng.standard_normal(len(t)), 1200, 7000) * np.exp(-t * 18) * 1.3
-            + np.sin(2 * np.pi * 185 * t) * np.exp(-t * 25) * .5) * a
-
-
-def rim(a=1.0):
-    t = tt(.08)
-    return (bandpass(rng.standard_normal(len(t)), 1500, 4000) * np.exp(-t * 90) * 2
-            + np.sin(2 * np.pi * 820 * t) * np.exp(-t * 70) * .6) * a
+METAL = (205.3, 304.4, 369.6, 522.7, 540.0, 800.0)   # the 808's cymbal, six squares
 
 
 def hat(a=1.0, opened=False):
-    t = tt(.35 if opened else .06)
-    return highpass(rng.standard_normal(len(t)), 7000) * np.exp(-t * (9 if opened else 70)) * a
-
-
-def crash(a=1.0):
-    t = tt(2.6)
-    return highpass(rng.standard_normal(len(t)), 3500) * np.exp(-t * 1.6) * a * .6
+    t = tt(.32 if opened else .06)
+    g = sum(np.sign(np.sin(2 * np.pi * f * 1.7 * t)) for f in METAL) / 6 + rng.standard_normal(len(t)) * .5
+    return highpass(g, 7500) * np.exp(-t * (11 if opened else 75)) * a * 1.5
 
 
 def clap(a=1.0):
-    t = tt(.25)
-    env = sum((t >= o) * np.exp(-np.maximum(t - o, 0) * 120) for o in (0, .011, .023))
-    env = env + (t >= .03) * np.exp(-np.maximum(t - .03, 0) * 20) * .6
-    return bandpass(rng.standard_normal(len(t)), 900, 5000) * env * a * .7
+    t = tt(.3)
+    env = sum((t >= o) * np.exp(-np.maximum(t - o, 0) * 140) for o in (0, .009, .019))
+    env = env + (t >= .027) * np.exp(-np.maximum(t - .027, 0) * 17) * .7
+    return bandpass(rng.standard_normal(len(t)), 900, 5500) * env * a * .9
 
 
-def tom(m, a=1.0):
-    t = tt(.4)
-    ph = 2 * np.pi * np.cumsum(hz(m) * (1 + .5 * np.exp(-t * 20))) / SR
-    return np.sin(ph) * np.exp(-t * 9) * a
+def snare(a=1.0):
+    t = tt(.22)
+    return (bandpass(rng.standard_normal(len(t)), 1200, 8000) * np.exp(-t * 20) * 1.2
+            + np.sin(2 * np.pi * 190 * t) * np.exp(-t * 28) * .6) * a
 
 
-def boom(a=1.0, base=48, length=2.5):
+def crash(a=1.0):
+    t = tt(2.8)
+    g = highpass(rng.standard_normal(len(t)) + sum(np.sign(np.sin(2 * np.pi * f * 2.3 * t)) for f in METAL) * .1, 3500)
+    return g * np.exp(-t * 1.4) * a * .5
+
+
+def boom(a=1.0, base=48, length=2.2):
     t = tt(length)
-    fb = base * np.exp(-t * .7) + 30
+    fb = base * np.exp(-t * .7) + 28
     return np.sin(2 * np.pi * np.cumsum(fb) / SR) * np.exp(-t * 1.8) * (1 - np.exp(-t * 200)) * a
 
 
-VOICES = {"musicbox": musicbox, "glock": glock, "pluck": pluck, "accordion": accordion, "horn": horn,
-          "flute": flute, "chip": chip}
+def riser(d, a=1.0):
+    """White noise climbing to the drop, and a saw climbing with it."""
+    t = tt(d)
+    u = t / d
+    g = sweep(rng.standard_normal(len(t)), 300 * 40 ** u, 2.0, 256) * u ** 2
+    g += saw(hz(48 + 24 * u ** 1.5), t) * .15 * u ** 2
+    return g * a
 
-# ---------------------------------------------------------------- the tune
+
+def kick_at(t, a=1.0):
+    put("drums", t, kick(a), .5, 1.0, wet=0)
+    KICKS.append(t)
+
+
+# ---------------------------------------------------------------- the harmony
 PC = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
-QUALITY = {"": (0, 4, 7), "m": (0, 3, 7), "7": (0, 4, 7, 10), "sus4": (0, 5, 7)}
-SCALE = (2, 4, 6, 7, 9, 11, 1)   # D major
+QUALITY = {"": (0, 4, 7), "m": (0, 3, 7), "7": (0, 4, 7, 10), "sus4": (0, 5, 7), "maj7": (0, 4, 7, 11),
+           "m7": (0, 3, 7, 10), "6": (0, 4, 7, 9)}
 
 
 def midi(name):
@@ -274,318 +362,383 @@ def midi(name):
 
 
 def chord(name, key=0):
-    """"F#m" -> (pitch class of the root, intervals), transposed by key semitones."""
     i = 2 if len(name) > 1 and name[1] in "#b" else 1
     root = (PC[name[0]] + (1 if name[1:i] == "#" else -1 if name[1:i] == "b" else 0) + key) % 12
     return root, QUALITY[name[i:]]
 
 
-def voicing(name, key=0, lo=62, hi=75):
-    """The chord's notes, close together between lo and hi."""
+def voicing(name, key=0, lo=59, hi=74):
     root, iv = chord(name, key)
     return sorted(m for m in range(lo, hi + 1) if (m - root) % 12 in iv)[:len(iv)]
 
 
-def bass_note(name, key=0, interval=0, lo=38):
-    root, _ = chord(name, key)
-    return lo + (root + interval - lo) % 12
-
-
-def third_below(m, key=0):
-    """The note two steps down the major scale of the key (a diatonic third below)."""
-    scale = sorted((p + key) % 12 for p in SCALE)
-    m2 = m - 1
-    steps = 0
-    while steps < 2:
-        if m2 % 12 in scale:
-            steps += 1
-            if steps == 2:
-                return m2
-        m2 -= 1
-    return m - 3
-
-
-# (chords of the bar, its melody as eighth notes: a note, "-" to hold it, "." to rest). "G A" is G then A.
-A = [("D", "F#5 F#5 . A5 . F#5 E5 D5"), ("D", "E5 . F#5 . D5 - - ."), ("G", "G5 G5 . B5 . G5 F#5 E5"),
-     ("A", "F#5 . E5 . C#5 - A4 ."), ("D", "F#5 F#5 . A5 . F#5 E5 D5"), ("Bm", "B5 . A5 . F#5 - D5 ."),
-     ("G A", "G5 . F#5 G5 E5 . C#5 E5"), ("D", "D5 - - . A4 . D5 .")]
-B = [("Bm", "D5 - C#5 - B4 - F#4 -"), ("G", "G4 - B4 - D5 - G5 -"), ("D", "F#5 - - E5 D5 - A4 -"),
-     ("A", "C#5 - E5 - A5 - - ."), ("Bm", "B5 - A5 - F#5 - D5 -"), ("G", "G5 - F#5 - E5 - D5 -"),
-     ("Em A", "E5 - G5 - C#5 - E5 -"), ("D", "D5 - - - - - . .")]
-WAIT = [("Bm", "D5 - - - B4 - - -"), ("G", "D5 - - - E5 - D5 -"), ("Bm", "F#5 - - - D5 - - -"),
-        ("A", "E5 - - - C#5 - - -")]
-SIX = [A[i] for i in (0, 1, 2, 3, 6, 7)]   # A, its middle left out: six bars that still come home
+def root_note(name, key=0, lo=33):
+    return lo + (chord(name, key)[0] - lo) % 12
 
 
 def notes_of(bar, line, key=0):
-    """[(film second, midi, seconds)] of a bar's melody."""
-    out, toks = [], line.split()
+    """[(film second, midi, seconds)] of a bar's line: notes, "-" to hold, "." to rest, on an even grid."""
+    toks = line.split()
+    step = 4 * BEAT / len(toks)
+    out = []
     for k, tok in enumerate(toks):
         if tok in "-.":
             continue
         n = 1
         while k + n < len(toks) and toks[k + n] == "-":
             n += 1
-        out.append((at(bar, k / 2), midi(tok) + key, n * BEAT / 2))
+        out.append((at(bar) + k * step, midi(tok) + key, n * step))
     return out
 
 
-def halves(name):
-    """[(beat, chord)] of a bar: "G A" is G on beat 0, A on beat 2."""
-    parts = name.split()
-    return [(0, parts[0])] if len(parts) == 1 else [(0, parts[0]), (2, parts[1])]
+CHORD_AT = {}   # half-bar -> (chord, key): what an arriving bell has to fit
 
 
-CHORD_AT = {}   # half-bar -> (chord, key): what an arriving note has to fit
+def mark(bar, name, key):
+    for h in range(2):
+        CHORD_AT[bar * 2 + h] = (name, key)
 
 
-def chords_for(bar, name, key):
-    for beat, c in halves(name):
-        CHORD_AT[bar * 2 + beat // 2] = (c, key)
-        if len(halves(name)) == 1:
-            CHORD_AT[bar * 2 + 1] = (c, key)
+P = ["Bm", "G", "D", "A"]   # vi IV I V, the happy one
+RIFF = ["D6 . . B5 . . F#5 . B5 . . C#6 . . D6 .", "B5 . . G5 . . D5 . G5 . . A5 . . B5 .",
+        "A5 . . F#5 . . D5 . F#5 . . G5 . . A5 .", "C#6 . . A5 . . E5 . A5 . . B5 . . C#6 ."]
+RIFF_OF = dict(zip(P, RIFF))
+ANTHEM = [("Bm", "F#5 - - D5 F#5 - A5 -"), ("G", "G5 - - - - - D5 E5"), ("D", "F#5 - - D5 F#5 - A5 -"),
+          ("A", "E5 - - - C#5 - E5 -"), ("Bm", "F#5 - - D5 F#5 - B5 -"), ("G", "D6 - - - B5 - A5 G5"),
+          ("D", "A5 - - - F#5 - D5 -"), ("A", "E5 - - - - - . .")]
+MENU = [("Gmaj7", "F#5 . . D5 . . B4 . . . A4 . B4 . D5 ."), ("A6", "E5 . . C#5 . . A4 . . . F#4 . A4 . C#5 ."),
+        ("F#m7", "C#5 . . A4 . . F#4 . . . E4 . F#4 . A4 ."), ("Bm7", "D5 . . . A4 . . . F#5 . . . E5 . . .")]
+STABS = (0, 3, 6, 10, 12)   # the rave piano's rhythm, in sixteenths
 
 
-# ---------------------------------------------------------------- the band
-def melody(voice, bar, line, key=0, amp=1.0, pan=.5, harmony=None, octave=0):
-    for t, m, d in notes_of(bar, line, key):
-        put(t, VOICES[voice](m + 12 * octave, d), pan, amp)
-        if harmony:
-            put(t, VOICES[harmony](third_below(m, key) + 12 * octave, d), 1 - pan, amp * .6)
+# ---------------------------------------------------------------- the parts
+def pads(bar, name, key, amp=1.0, cut=4000):
+    put("pads", at(bar), supersaw(voicing(name, key, 57, 72), BAR, cut=cut), amp=.35 * amp, wet=.3)
 
 
-def comp(style, bar, name, key=0, amp=1.0):
-    for beat, c in halves(name):
-        span = 4 if len(halves(name)) == 1 else 2
-        vo = voicing(c, key)
-        if style == "pah":          # polka: the chord on the off beats, on the accordion
-            for b in range(beat + 1, beat + span, 2):
-                for m in vo:
-                    put(at(bar, b), accordion(m, BEAT * .45), .6, amp * .32)
-        elif style == "skank":      # ska: an organ chop on every and
-            for b in range(beat, beat + span):
-                for m in vo:
-                    put(at(bar, b + .5), organ_chop(m), .38 if b % 2 else .62, amp * .3)
-        elif style == "pad":
-            put(at(bar, beat), pad(vo, span * BEAT), .5, amp)
-        elif style == "hold":       # the accordion holds the chord's top under the tune
-            for m in vo[1:]:
-                put(at(bar, beat), accordion(m, span * BEAT * .95), .7, amp * .12)
-        elif style == "arp":        # the machines: up and down the chord in sixteenths
-            up = [m + 12 for m in vo] + [vo[0] + 24]
-            seq = up + up[-2:0:-1]
-            for k in range(span * 4):
-                put(at(bar, beat + k / 4), chip(seq[k % len(seq)], BEAT / 4 * .8, .125), .3 if k % 2 else .7, amp * .22)
-
-
-def organ_chop(m, d=.11):
-    t = tt(d + .05)
-    f = hz(m)
-    g = sum(a * np.sin(2 * np.pi * f * r * t) for r, a in ((1, 1), (2, .7), (3, .45), (4, .3), (6, .15), (8, .1))
-            if f * r < SR / 2.3)
-    click = rng.standard_normal(len(t)) * np.exp(-t * 900) * .3
-    return (g * rise(t, .003) * gate(t, d, .012) + click) * .5
-
-
-def bass(style, bar, name, key=0, amp=1.0):
-    parts = halves(name)
-    for beat, c in parts:
-        span = 4 if len(parts) == 1 else 2
-        r = bass_note(c, key)
-        if style == "oom":          # polka: the root, then the fifth
-            for k, b in enumerate(range(beat, beat + span, 2)):
-                put(at(bar, b), tuba(r + (7 if k % 2 else 0) - 12 * (k % 2 == 1 and r + 7 > 50), BEAT * .8), .5, amp * .9)
-        elif style == "walk":       # ska: root, fifth, octave, fifth
-            steps = (0, 7, 12, 7)[:span]
-            for k, s in enumerate(steps):
-                put(at(bar, beat + k), upright(r + s, BEAT * .9), .5, amp)
-        elif style == "whole":
-            put(at(bar, beat), upright(r, span * BEAT * .95), .5, amp)
-        elif style == "synth":      # the machines: the root, an octave up on every and
-            for k in range(span * 2):
-                put(at(bar, beat + k / 2), synthbass(r + (12 if k % 2 else 0), BEAT * .4), .5, amp * .8)
-
-
-def drums(style, bar, amp=1.0, fill=False, crash_in=False):
-    if crash_in:
-        put(at(bar), crash(amp), .6, .9)
+def four(bar, amp=1.0, hats=True, clap_on=True, closed16=False):
     for b in range(4):
-        last = fill and b == 3
-        if style == "brush":
-            if b % 2:
-                put(at(bar, b), snare(.25 * amp), .45, 1.0)
-            else:
-                put(at(bar, b), kick(.5 * amp), .5, 1.0, wet=0)
-        elif style == "polka":
-            put(at(bar, b), (snare(.5 * amp) if b % 2 else kick(.8 * amp)), .45 if b % 2 else .5, 1.0, wet=.1)
-            put(at(bar, b + .5), hat(.25 * amp), .65, 1.0)
-        elif style in ("ska", "full"):
-            if b % 2 == 0:
-                put(at(bar, b), kick(amp), .5, 1.0, wet=0)
-            elif not last:
-                put(at(bar, b), snare(.7 * amp), .45, 1.0, wet=.15)
-                put(at(bar, b), rim(.4 * amp), .45, 1.0, wet=.15)
-            put(at(bar, b), hat(.25 * amp), .66, 1.0)
-            put(at(bar, b + .5), hat(.45 * amp, opened=(b == 3 and not last)), .66, 1.0)
-            if style == "full" and b % 2 == 1:
-                put(at(bar, b + .75), hat(.2 * amp), .7, 1.0)
-        elif style == "light":
-            if b == 0:
-                put(at(bar, b), kick(.6 * amp), .5, 1.0, wet=0)
-            if b % 2:
-                put(at(bar, b), rim(.5 * amp), .42, 1.0)
-            put(at(bar, b + .5), hat(.3 * amp), .66, 1.0)
-        elif style == "tick":       # the long wait: a clock
-            put(at(bar, b), hat(.22 * amp), .7 if b % 2 else .3, 1.0)
-            if b == 0 and bar % 2 == 0:
-                put(at(bar, b), kick(.5 * amp), .5, 1.0, wet=0)
-        elif style == "rim":
-            if b == 0:
-                put(at(bar, b), kick(.6 * amp), .5, 1.0, wet=0)
-            if b % 2:
-                put(at(bar, b), rim(.6 * amp), .42, 1.0)
-            put(at(bar, b + .5), hat(.25 * amp), .66, 1.0)
-        elif style == "machine":    # four on the floor, claps, sixteenths
-            put(at(bar, b), kick(amp), .5, 1.0, wet=0)
-            if b % 2:
-                put(at(bar, b), clap(.7 * amp), .5, 1.0)
-            for s in range(4):
-                put(at(bar, b + s / 4), hat((.35 if s == 2 else .15) * amp), .4 if s % 2 else .6, 1.0, wet=0)
-        if last and style != "tick":   # a fill into the next chapter
-            for s in range(4):
-                put(at(bar, 3 + s / 4), snare((.35 + .15 * s) * amp) if s % 2 == 0 else tom(50 - 3 * s, .6 * amp),
-                    .4 + .07 * s, 1.0)
+        kick_at(at(bar, b), amp)
+        if hats:
+            put("drums", at(bar, b + .5), hat(.5 * amp, opened=True), .62)
+        if clap_on and b % 2:
+            put("drums", at(bar, b), clap(.7 * amp), .48, wet=.2)
+        if closed16:
+            for s in (0, 1, 3):
+                put("drums", at(bar, b + s / 4), hat(.22 * amp), .38 if s % 2 else .58, wet=0)
 
 
-def section(name, bars, key=0, lead=None, harmony=None, octave=0, bass_style=None, comps=(), drum_style=None,
-            amp=1.0, lead_amp=1.0, crash_in=False):
-    """A chapter of the song: its shot's bars, playing bars of the tune. lead is a voice, or one voice per bar."""
-    b0 = round(shots.start(name) / BAR)
-    for k, (c, line) in enumerate(bars):
-        bar = b0 + k
-        chords_for(bar, c, key)
-        voice = lead[k] if isinstance(lead, (list, tuple)) else lead
-        if voice:
-            melody(voice, bar, line, key, .5 * amp * lead_amp, .5, harmony, octave)
-        if bass_style:
-            bass(bass_style, bar, c, key, .55 * amp)
-        for style in comps:
-            comp(style, bar, c, key, amp)
-        if drum_style:
-            drums(drum_style, bar, .8 * amp, fill=(k == len(bars) - 1), crash_in=crash_in and k == 0)
-    return b0
+BREAK = {"k": (0, 2, 10, 11), "s": (4, 12), "g": (7, 9, 15), "h": tuple(range(0, 16, 2))}
+
+
+def breakbeat(bar, amp=1.0, kicks=True):
+    for s in BREAK["k"] if kicks else ():
+        put("drums", at(bar, s / 4), kick(.8 * amp), .5, wet=0)
+    for s in BREAK["s"]:
+        put("drums", at(bar, s / 4), snare(.75 * amp), .45, wet=.18)
+    for s in BREAK["g"]:
+        put("drums", at(bar, s / 4), snare(.25 * amp), .55, wet=.1)
+    for s in BREAK["h"]:
+        put("drums", at(bar, s / 4 + (.06 if s % 4 else 0)), hat(.3 * amp), .66, wet=0)
+
+
+def rolling(bar, name, key, amp=1.0, cut=900):
+    """Trance bass: the sixteenths after each kick."""
+    r = root_note(name, key)
+    for b in range(4):
+        for s in (1, 2, 3):
+            put("bass", at(bar, b + s / 4), bass_note(r + (12 if s == 2 else 0), STEP * .8, cut), .5, .55 * amp, wet=0)
+
+
+def offbass(bar, name, key, amp=1.0):
+    """House bass: on every and, an octave up on the last."""
+    r = root_note(name, key)
+    for b in range(4):
+        put("bass", at(bar, b + .5), bass_note(r + (12 if b == 3 else 0), BEAT * .45, 700), .5, .6 * amp, wet=0)
+
+
+def stabs(bar, name, key, amp=1.0, voice="piano"):
+    vo = voicing(name, key, 62, 76)
+    for s in STABS:
+        for m in vo:
+            g = piano(m, STEP * 1.5, .9) if voice == "piano" else organ(m)
+            put("keys", at(bar, s / 4), g, .4 + .1 * (m % 3), .22 * amp, wet=.2, echo=.15 if voice == "piano" else 0)
+
+
+def arp(bar, name, key, amp=1.0, cut=3000, voice="pluck"):
+    vo = voicing(name, key, 66, 81)
+    up = vo + [vo[0] + 12]
+    seq = up + up[-2:0:-1]
+    for k in range(16):
+        m = seq[k % len(seq)]
+        g = pluck(m, STEP * .9, cut, 3) if voice == "pluck" else chip(m + 12, STEP * .8, .125)
+        put("keys", at(bar, k / 4), g, .3 if k % 2 else .7, .12 * amp, wet=.1, echo=.25)
+
+
+def riff(bar, name, key, amp=1.0, voice="pluck", cut=7000):
+    for t, m, d in notes_of(bar, RIFF_OF[name], key):
+        g = pluck(m, d, cut) if voice == "pluck" else piano(m, d * 1.5, .8)
+        put("lead", t, g, .5, .3 * amp, wet=.25, echo=.35)
+
+
+def anthem(bar, line, key, amp=1.0):
+    for t, m, d in notes_of(bar, line, key):
+        put("lead", t, lead(m, d), .5, .32 * amp, wet=.3, echo=.3)
+
+
+def hoover_hit(t, name, key, amp=1.0):
+    put("lead", t, hoover(root_note(name, key, 45) + 12, BEAT * 1.6), .5, .35 * amp, wet=.25)
+
+
+def vox_chops(bar, name, key, amp=1.0):
+    vo = voicing(name, key, 64, 78)
+    for k, b in enumerate((.5, 1.5, 2.5, 3.5)):
+        put("keys", at(bar, b), vox(vo[k % len(vo)], BEAT * .4, "a" if k % 2 else "o"), .3 + .4 * (k % 2), .15 * amp,
+            wet=.3, echo=.2)
+
+
+def drop_hit(t, a=1.0):
+    put("fx", t, crash(a), .55, 1.0, wet=.3)
+    put("fx", t, boom(.5 * a), .5, 1.0, wet=0)
+
+
+def build(t0, t1, a=1.0):
+    """A riser and a snare roll that quickens into t1, and a crash backwards into it."""
+    put("fx", t0, riser(t1 - t0, a) * .2, .5, 1.0, wet=.2)
+    n = int(round((t1 - t0) / STEP))
+    for k in range(n):
+        u = k / max(n - 1, 1)
+        for sub in ((0,) if u < .5 else (0, 1)):
+            put("drums", t0 + k * STEP + sub * STEP / 2, snare((.1 + .55 * u ** 2) * a), .45, wet=.15)
+    rev = crash(.6 * a)[::-1][-int(1.2 * SR):]
+    put("fx", t1 - len(rev) / SR, rev, .5, 1.0, wet=.2)
 
 
 # ---------------------------------------------------------------- the chapters
-# the first commit: bar 0 is the bare wall at dusk, a held D; from bar 1 the music box, alone
-b = round(shots.start("first") / BAR)
-chords_for(b, "D", 0)
-put(at(b), pad([50, 57, 62, 66], 5 * BAR, .1), .5, 1.0)
-for k, (c, line) in enumerate(A[:4]):
-    chords_for(b + 1 + k, c, 0)
-    melody("musicbox", b + 1 + k, line, amp=.3)
-    if k >= 2:   # the next evening, two more: a second voice, a third below
-        for t, m, d in notes_of(b + 1 + k, line):
-            put(t, musicbox(third_below(m)), .72, .16)
-section("early", A[4:], lead="musicbox", harmony="musicbox", bass_style="oom", comps=("pah",), drum_style="brush",
-        amp=.6, lead_amp=.8)
-section("builders", SIX, lead="accordion", bass_style="oom", comps=("pah",), drum_style="polka", amp=.85)
-section("strangers", B[:4], lead="pluck", bass_style="walk", drum_style="rim", amp=.7, lead_amp=.9)
-section("weblate", B, lead=["glock", "glock", "accordion", "accordion", "flute", "flute", "horn", "horn"],
-        bass_style="walk", comps=("skank",), drum_style="ska", amp=.9)
-section("wait", WAIT, lead="musicbox", bass_style="whole", comps=("pad",), drum_style="tick", amp=.65, lead_amp=1.2)
-section("1.4", SIX, lead="horn", harmony="horn", bass_style="walk", comps=("skank",), drum_style="ska", amp=1.0,
-        crash_in=True)
-section("stay", B[4:], lead="musicbox", bass_style="walk", comps=("skank",), drum_style="light", amp=.6, lead_amp=1.3)
-section("machines", SIX, lead="chip", bass_style="synth", comps=("arp",), drum_style="machine", amp=.85, lead_amp=.8)
-section("everyone", SIX, key=2, lead="horn", harmony="horn", bass_style="walk", comps=("skank", "arp", "hold"),
-        drum_style="full", amp=1.05, crash_in=True)
-b = round(shots.start("everyone") / BAR)
-for k, (c, line) in enumerate(SIX):   # the machines double the horns an octave up
-    melody("chip", b + k, line, 2, .1, .35, octave=1)
-section("app", B + A[4:], lead=["glock"] * 4 + ["flute"] * 4 + ["glock"] * 4, bass_style="walk", comps=("skank",),
-        drum_style="light", amp=.55)
+# the first commit: the pad muffled, as from the next room; the piano's riff from the bar the first star lights
+b = bar_of("first")
+mark(b, "Bm", 0)
+pads(b, "Bm", 0, .35, 2000)
+rev = crash(.4)[::-1][-int(1.0 * SR):]
+put("fx", at(b + 1) - len(rev) / SR, rev, .5, 1.0)
+for k, c in enumerate(P):
+    bar = b + 1 + k
+    mark(bar, c, 0)
+    pads(bar, c, 0, .4, 2500)
+    riff(bar, c, 0, .45, voice="piano")
+    if k >= 2:   # the next evening, two more: the arpeggio
+        arp(bar, c, 0, .4, 2000)
+put("fx", at(b + 1), boom(.3, base=60, length=1.5), .5, 1.0)
+
+# 2014 - 2018: the kick and the bass, then the hats, the claps and the piano
+for name, chords in (("early", P), ("builders", P + ["G", "A"])):
+    b = bar_of(name)
+    for k, c in enumerate(chords):
+        bar = b + k
+        mark(bar, c, 0)
+        pads(bar, c, 0)
+        offbass(bar, c, 0)
+        riff(bar, c, 0, .8)
+        arp(bar, c, 0, .7, 2500)
+        if name == "early":
+            for beat in range(4):
+                kick_at(at(bar, beat), .8)
+        else:
+            four(bar, .9, hats=True, clap_on=k >= 2)
+            if k >= 2:
+                stabs(bar, c, 0, .8)
+    if name == "builders":
+        build(at(b + 4), at(b + 6), .8)
+
+# 2019: strangers, a breakbeat, organ stabs, a hoover to say hello
+b = bar_of("strangers")
+drop_hit(at(b), .7)
+hoover_hit(at(b), "Bm", 0, .8)
+for k, c in enumerate(P):
+    bar = b + k
+    mark(bar, c, 0)
+    breakbeat(bar)
+    rolling(bar, c, 0, .9)
+    stabs(bar, c, 0, .9, voice="organ")
+    pads(bar, c, 0, .5, 2500)
+build(at(b + 3), at(b + 4), .6)
+
+# Weblate: the first drop, the anthem
+b = bar_of("weblate")
+drop_hit(at(b))
+for k, (c, line) in enumerate(ANTHEM):
+    bar = b + k
+    mark(bar, c, 0)
+    four(bar)
+    breakbeat(bar, .35, kicks=False)
+    rolling(bar, c, 0)
+    pads(bar, c, 0, 1.0, 6000)
+    anthem(bar, line, 0)
+    stabs(bar, c, 0, .7)
+    arp(bar, c, 0, .6, 5000)
+drop_hit(at(b + 4), .6)
+
+# the long wait: no drums, the pad and the piano, a riser out of it
+b = bar_of("wait")
+for k, c in enumerate(["G", "A", "Bm", "A"]):
+    bar = b + k
+    mark(bar, c, 0)
+    pads(bar, c, 0, .45, 3000)
+    for m in voicing(c, 0, 55, 70):
+        put("keys", at(bar), piano(m, BAR * .9, .6), .5, .09, wet=.4, echo=.2)
+    if k >= 2:
+        riff(bar, c, 0, .3, voice="piano")
+build(at(b + 2), at(b + 4), 1.0)
+
+# 1.4.0 and everyone: drops, the riff on a supersaw pluck, a hoover, voices; everyone a tone up, with the anthem
+for name, chords, key in (("1.4", P + ["G", "A"], 0), ("everyone", P + ["G", "A"], 2)):
+    b = bar_of(name)
+    drop_hit(at(b))
+    hoover_hit(at(b), chords[0], key)
+    lines = [ANTHEM[i] for i in (0, 1, 2, 3, 5, 7)]
+    for k, c in enumerate(chords):
+        bar = b + k
+        mark(bar, c, key)
+        four(bar)
+        breakbeat(bar, .4, kicks=False)
+        rolling(bar, c, key)
+        pads(bar, c, key, 1.0, 7000)
+        riff(bar, c, key, 1.0)
+        stabs(bar, c, key, .8)
+        vox_chops(bar, c, key, .8)
+        if name == "everyone":
+            anthem(bar, lines[k][1], key, .8)
+            arp(bar, c, key, .5, 6000, voice="chip")
+    hoover_hit(at(b + 4), chords[4], key, .7)
+    build(at(b + 5), at(b + 6), .5)
+
+# 2024 - 2025: the groove, filtered (the master filter takes it a room away)
+b = bar_of("stay")
+for k, c in enumerate(P):
+    bar = b + k
+    mark(bar, c, 0)
+    for beat in range(4):
+        kick_at(at(bar, beat), .8)
+        put("drums", at(bar, beat + .5), hat(.35, True), .62)
+    offbass(bar, c, 0)
+    pads(bar, c, 0, .8, 3000)
+    riff(bar, c, 0, .7, voice="piano")
+
+# 2026: the machines, an acid line over four on the floor, a games machine's arpeggio on top
+b = bar_of("machines")
+ACID = [(0, 0, 1, None), (2, 12, 0, None), (3, 0, 0, None), (5, 10, 1, None), (6, 12, 0, 10), (8, 0, 1, None),
+        (9, 7, 0, None), (10, 12, 1, 7), (12, 0, 0, None), (13, 3, 1, None), (14, 5, 0, 3), (15, 12, 1, None)]
+for k, c in enumerate(["Bm", "Bm", "Bm", "Bm", "G", "A"]):
+    bar = b + k
+    mark(bar, c, 0)
+    four(bar, 1.0, hats=True, clap_on=True, closed16=True)
+    r = root_note(c, 0, 33) + 12
+    for s, iv, acc, slide in ACID:   # (sixteenth, interval, accent, slide from)
+        put("bass", at(bar, s / 4), acid(r + iv, STEP * (1.6 if slide is not None else .95), bool(acc), 300 + 250 * k,
+                                         None if slide is None else r + slide), .5, 1.3, wet=.08, echo=.12)
+    arp(bar, c, 0, 1.3, voice="chip")
+    if k >= 4:
+        pads(bar, c, 0, .7, 5000)
+build(at(b + 4), at(b + 6), .9)
+
+# the app: a pause menu; electric piano and a soft lead over a shuffle
+b = bar_of("app")
+for k in range(12):
+    bar = b + k
+    c, line = MENU[k % 4]
+    mark(bar, c, 0)
+    for beat in range(4):
+        if beat % 2 == 0:
+            kick_at(at(bar, beat), .55)
+        else:
+            put("drums", at(bar, beat), snare(.25), .45, wet=.25)
+        for s in (0, 2):   # a shuffle: the off sixteenth late
+            put("drums", at(bar, beat + s / 4 + (.07 if s else 0)), hat(.2), .66, wet=0)
+    for s in (0, 3, 6, 10):
+        for m in voicing(c, 0, 60, 76):
+            put("keys", at(bar, s / 4), epiano(m, STEP * 2.5), .45, .18, wet=.25, echo=.15)
+    put("bass", at(bar), bass_note(root_note(c, 0), BEAT * 1.5, 500), .5, .5, wet=0)
+    put("bass", at(bar, 2.5), bass_note(root_note(c, 0) + 7, BEAT * .9, 500), .5, .4, wet=0)
+    if k >= 4:
+        for t, m, d in notes_of(bar, line):
+            put("lead", t, epiano(m + 12, d), .55, .24, wet=.3, echo=.3)
+            put("lead", t, bell(m + 12, .8), .55, .06, wet=.3, echo=.3)
 
 # ---------------------------------------------------------------- the party
-P0 = round(shots.start("party") / BAR)
+P0 = bar_of("party")
 LOCK = PARTY   # the lock's beats
-
-E = 2   # the party is a tone up: in E, its long dominant B
+E = 2          # the party is a tone up: in E, over its long dominant B
 for k in range(LOCK.OPEN_BAR):
-    for h in range(2):
-        CHORD_AT[(P0 + k) * 2 + h] = ("B" if k < 5 else "B7", 0) if k else ("E", 0)
-# bars 0 - 2: the lock comes; a pedal, the music box remembering the tune, a roll that grows
-put(at(P0), pad([47, 59, 64, 68], 3 * BAR, .3), .5, 1.0)   # E over B
-for k in range(LOCK.OPEN_BAR):
-    put(at(P0 + k), upright(35, BAR * .95), .5, .5)          # B, held under all of it
-for k, (c, line) in enumerate(A[:2]):
-    melody("musicbox", P0 + k, line, E, .3)
-for s in range(16):
-    put(at(P0 + 2, s / 4), snare(.1 + .25 * s / 16), .45, 1.0)
+    c = "A" if k < 3 else "Asus4" if k < 5 else "A7"
+    mark(P0 + k, c, E)
+    pads(P0 + k, c, E, .9, 1500 + 700 * k)
+    put("bass", at(P0 + k), bass_note(root_note("A", E), BAR * .95, 400), .5, .5, wet=0)
+for k in range(3):   # bars 0 - 2: the kick comes back, and the riff on the piano
+    for beat in range(4):
+        kick_at(at(P0 + k, beat), .7)
+    riff(P0 + k, "A", E, .5, voice="piano")
+build(at(P0 + 1), at(P0 + 3), .4)
 # bars 3 - 4: the machines try it, a sixteenth apart: a blip as each fires, a cold buzz as the lock says no
-put(at(P0 + 3), pad([47, 59, 64, 66], 2 * BAR, .25), .5, 1.0)  # Bsus4: not yet
 MACHINES = json.load(open(os.path.join(HERE, "stars", "machines.json")))
 for i in range(len(MACHINES)):
-    t = LOCK.MACHINES + i * LOCK.VOLLEY
-    put(at(P0) + t, chip(83 + (i % 4) * 2, BEAT / 4 * .7), .3 + .4 * (i % 7) / 6, .16)
-    buzz = chip(41, .09, .5) + chip(42, .09, .5)
-    put(at(P0) + t + .4, buzz, .5, .12)
-    put(at(P0) + t + .4, hat(.2), .5, 1.0)
-for k in (3, 4):
-    put(at(P0 + k), kick(.6), .5, 1.0, wet=0)
-# bars 5 - 6: the people, the oldest first, each a note climbing into the keyhole as their streak lands
-put(at(P0 + 5), pad([47, 57, 63, 66, 69], 2 * BAR, .35), .5, 1.0)  # B7
+    t = at(P0) + LOCK.MACHINES + i * LOCK.VOLLEY
+    put("fx", t, chip(83 + (i % 4) * 2, STEP * .7), .3 + .4 * (i % 7) / 6, .2, wet=.1)
+    put("fx", t + .4, chip(41, .09, .5) + chip(42, .09, .5), .5, .14, wet=.05)
+    put("fx", t + .4, hat(.25), .5, 1.0, wet=0)
+# bars 5 - 6: the people, the oldest first, each a bell climbing into the keyhole as their streak lands
 FOLK = people()
 PENTA_E = [64, 66, 68, 71, 73]
 for r in range(len(FOLK)):
     u = r / max(len(FOLK) - 1, 1)
-    t = LOCK.PEOPLE + LOCK.SPAN * u ** .75 + .45
-    m = PENTA_E[int(u * 15) % 5] + 12 * (int(u * 15) // 5)
-    put(at(P0) + t, glock(m), .25 + .5 * (r % 9) / 8, .06)
-for s in range(32):   # and a roll into the downbeat
-    put(at(P0 + 6, s / 8), snare(.08 + .5 * (s / 32) ** 2), .45, 1.0)
-# the shackle lifts (a clunk), and on the downbeat it swings open: the band, a tone up, eight bars
-put(at(P0) + LOCK.LIFT, boom(.35, base=90, length=.8), .5, 1.0)
-put(at(P0) + LOCK.LIFT, rim(.8), .5, 1.0)
+    t = at(P0) + LOCK.PEOPLE + LOCK.SPAN * u ** .75 + .45
+    step = int(u * 15)
+    put("bells", t, bell(PENTA_E[step % 5] + 12 * (step // 5) + 12, 1.0), .25 + .5 * (r % 9) / 8, .07, echo=.2)
+build(at(P0 + 5), at(P0) + LOCK.LIFT, 1.0)
+# the shackle lifts (a clunk), and on the downbeat it swings open: the last drop
+put("fx", at(P0) + LOCK.LIFT, boom(.4, base=90, length=.8), .5, 1.0)
 drop = P0 + LOCK.OPEN_BAR
-for k, (c, line) in enumerate(A):
+drop_hit(at(drop), 1.2)
+for k, (c, line) in enumerate(ANTHEM):
     bar = drop + k
-    chords_for(bar, c, E)
-    melody("horn", bar, line, E, .55, .5, "horn")
-    melody("chip", bar, line, E, .08, .35, octave=1)
-    bass("walk", bar, c, E, .6)
-    comp("skank", bar, c, E, 1.1)
-    comp("hold", bar, c, E, 1.0)
-    drums("full", bar, .9, fill=(k == len(A) - 1), crash_in=(k in (0, 4)))
-for k in range(len(A)):   # the heart beats with the kick: lub on one and three, dub after
-    for b in (0, 2):
-        put(at(drop + k, b) + .18, kick(.45), .5, 1.0, wet=0)
+    mark(bar, c, E)
+    four(bar, 1.0)
+    breakbeat(bar, .45, kicks=False)
+    rolling(bar, c, E)
+    pads(bar, c, E, 1.1, 8000)
+    anthem(bar, line, E, 1.0)
+    riff(bar, c, E, .7)
+    stabs(bar, c, E, .8)
+    vox_chops(bar, c, E, .7)
+    for beat in (0, 2):   # the heart beats with the kick: lub on one and three, dub after
+        put("drums", at(bar, beat) + .18, kick(.45), .5, 1.0, wet=0)
+for k in (0, 4):
+    hoover_hit(at(drop + k), ANTHEM[k][0], E, .9)
+drop_hit(at(drop + 4), .7)
+build(at(drop + 7), at(P0) + LOCK.SHUT, .6)
 for k, (t, kind, c, r, rgb) in enumerate(PARTY.schedule()):   # the fireworks: a whistle up, a pop, a crackle
     tp = at(P0) + t
     lw = tt(PARTY.RISE)
-    put(tp - PARTY.RISE, np.sin(2 * np.pi * np.cumsum(1500 + 1800 * lw / PARTY.RISE) / SR) * lw / PARTY.RISE * .5,
-        .3 + .4 * ((k * 7) % 5) / 4, .05)
+    put("fx", tp - PARTY.RISE, np.sin(2 * np.pi * np.cumsum(1500 + 1800 * lw / PARTY.RISE) / SR) * lw / PARTY.RISE,
+        .3 + .4 * ((k * 7) % 5) / 4, .025)
     lp = tt(1.8)
     pop = lowpass(rng.standard_normal(len(lp)), 700, 2) * np.exp(-lp * 10)
     crackle = (rng.random(len(lp)) < .006 * np.exp(-lp * 1.5)) * rng.standard_normal(len(lp))
-    put(tp, pop * 1.5 + np.tanh(bandpass(crackle, 1500, 9000) * 3) * .4, .3 + .4 * ((k * 3) % 5) / 4, .3)
-# it snaps shut on the last chord; the music box has the last word, as it had the first
+    put("fx", tp, pop * 1.2 + np.tanh(bandpass(crackle, 1500, 9000) * 3) * .3, .3 + .4 * ((k * 3) % 5) / 4, .25)
+# it snaps shut on the last chord, and the piano plays the riff once more, alone
 shut = at(P0) + LOCK.SHUT
-for m in voicing("D", E, 52, 76) + [40]:
-    put(shut, horn(m, BEAT * 1.5) if m > 45 else tuba(m, BEAT * 1.5), .5, .25)
-for m in voicing("D", E, 64, 76):
-    put(shut, organ_chop(m, .2), .5, .3)
-put(shut, crash(1.0), .55, 1.0)
-put(shut, kick(1.0), .5, 1.0, wet=0)
-put(shut, boom(.5, base=55, length=2.0), .5, 1.0, wet=0)
-put(shut, rim(.9), .5, 1.0)
-CHORD_AT.update({(P0 + LOCK.SHUT_BAR) * 2 + h: ("D", E) for h in range(4)})
-put(shut, pad([52, 59, 64, 68, 71], 2 * BAR, .3), .5, 1.0)
-for t, m, d in notes_of(P0 + LOCK.SHUT_BAR + 1, "D5 - - . A4 . D5 .", E):
-    put(t, musicbox(m), .5, .35)
+mark(P0 + LOCK.SHUT_BAR, "D", E)
+mark(P0 + LOCK.SHUT_BAR + 1, "D", E)
+put("pads", shut, supersaw(voicing("D", E, 52, 76), BAR * 1.2, cut=9000, r=1.2), amp=.5, wet=.5)
+hoover_hit(shut, "D", E, 1.0)
+for m in voicing("D", E, 62, 78):
+    put("keys", shut, piano(m, 1.5, 1.0), .5, .3, wet=.4)
+drop_hit(shut, 1.2)
+kick_at(shut, 1.0)
+for t, m, d in notes_of(P0 + LOCK.SHUT_BAR + 1, RIFF[0], E):
+    put("keys", t, piano(m, d * 2, .7), .5, .3, wet=.4, echo=.4)
 
 # ---------------------------------------------------------------- who arrives
-# everyone rings a note of the chord on their eighth note, high and bright; the first of all a bell
+# everyone rings a bell of the chord on their eighth note; the first of all a big one; every machine blips
 for n, p in enumerate(FOLK):
     t = shots.greets(C.t_of(C.frame_of_date(p["first"])), p["name"])
     if t >= shots.start("party"):
@@ -593,35 +746,79 @@ for n, p in enumerate(FOLK):
     h = int(hashlib.sha1(p["name"].encode()).hexdigest(), 16)
     c, key = CHORD_AT.get(int(t / (BAR / 2)), ("D", 0))
     tones = voicing(c, key, 79, 92)
-    m = tones[h % len(tones)]
     if n == 0:
-        put(t, glock(74) * .8 + glock(86) * .5, .5, .3)
+        put("bells", t, bell(74, 3.0), .5, .28, echo=.4)
+        put("bells", t, bell(86, 3.0), .5, .17, echo=.4)
         continue
-    put(t, glock(m), .2 + .6 * (h // 97 % 100) / 100, .14)
+    put("bells", t, bell(tones[h % len(tones)]), .2 + .6 * (h // 97 % 100) / 100, .13, echo=.3)
 for n, (name, m) in enumerate(sorted(MACHINES.items(), key=lambda kv: kv[1]["times"][0])):
     t = shots.meets(C.t_of(C.frame_of_date(m["times"][0])))
     if t >= shots.start("party"):
         continue
     c, key = CHORD_AT.get(int(t / (BAR / 2)), ("D", 0))
     tones = voicing(c, key, 86, 99)
-    put(t, chip(tones[0], BEAT / 4 * .8), .3 + .4 * (n % 7) / 6, .1)
-    put(t + BEAT / 4, chip(tones[-1], BEAT / 4 * .8), .3 + .4 * (n % 7) / 6, .08)
+    put("bells", t, chip(tones[0], STEP * .8), .3 + .4 * (n % 7) / 6, .1)
+    put("bells", t + STEP, chip(tones[-1], STEP * .8), .3 + .4 * (n % 7) / 6, .08)
 
-# ---------------------------------------------------------------- the room, and the master
-ir_len = int(2.2 * SR)
-ti = np.arange(ir_len) / SR
-mix = OUT.copy()
+# ---------------------------------------------------------------- the mix
+T = np.arange(N) / SR
+# the kick ducks the pads and the bass
+duck = np.zeros(N)
+for t in KICKS:
+    if int(t * SR) < N:
+        duck[int(t * SR)] = 1.0
+kern = np.exp(-np.arange(int(.25 * SR)) / SR / .09)
+duck = np.minimum(signal.fftconvolve(duck, kern)[:N], 1.0)
+BUS["pads"] *= (1 - .75 * duck)[:, None]
+BUS["bass"] *= (1 - .45 * duck)[:, None]
+# the delay: dotted eighths, ping-pong, fading
+d = int(3 * STEP * SR)
+echo = np.zeros((N, 2))
+src = lowpass(highpass(ECHO, 300), 6000)
+for k in range(1, 6):
+    g = .5 ** k
+    side = k % 2
+    echo[k * d:, side] += (src[:N - k * d, 0] + src[:N - k * d, 1] * .3) * g
+GAIN = {"drums": .8, "bass": .7, "pads": 2.0, "lead": 1.8, "keys": 1.5, "bells": .8, "fx": .6}
+if os.environ.get("AUDIO_STEMS"):   # how loud each bus is in each chapter, in dB: for mixing
+    BUS["echo"] = echo
+    print("chapter    " + " ".join(f"{k:>6s}" for k in BUS))
+    for i, sh in enumerate(shots.SHOTS):
+        a, z = int(shots.STARTS[i] * SR), int((shots.STARTS[i] + sh["dur"]) * SR)
+        print(f"{sh['name']:10s} " + " ".join(f"{20 * np.log10(np.sqrt(np.mean((BUS[k][a:z] * GAIN.get(k, .9)) ** 2)) + 1e-9):6.1f}"
+                                            for k in BUS))
+    del BUS["echo"]
+music = sum(BUS[k] * GAIN[k] for k in ("drums", "bass", "pads", "lead", "keys")) + echo * .9
+# the master filter: a room away at the first commit, opening as people come, and shut again for the breaks
+cut_keys = [(0, 500), (shots.start("early"), 1500), (shots.start("builders"), 2600),
+            (shots.start("builders") + 4 * BAR, 5000), (shots.start("strangers") - .05, 18000),
+            (shots.start("wait"), 18000), (shots.start("wait") + .3, 1200), (shots.start("1.4") - .3, 9000),
+            (shots.start("1.4"), 18000), (shots.start("stay"), 18000), (shots.start("stay") + .3, 2200),
+            (shots.start("machines") - .3, 3500), (shots.start("machines"), 18000), (shots.start("app"), 18000),
+            (shots.start("app") + .3, 7000), (shots.start("party") - .3, 7000), (shots.start("party"), 600),
+            (at(P0 + 5), 1500), (at(P0) + LOCK.LIFT, 9000), (at(drop) - .01, 9000), (at(drop), 18000), (N / SR, 18000)]
+ks, vs = zip(*cut_keys)
+cutoff = np.exp(np.interp(T, ks, np.log(vs)))
 for ch in range(2):
-    ir = lowpass(rng.standard_normal(ir_len) * np.exp(-ti * 3.0), 5000)
+    music[:, ch] = sweep(music[:, ch], cutoff, .9, 256)
+mix = music + BUS["bells"] * GAIN["bells"] + BUS["fx"] * GAIN["fx"]
+# the room
+ir_len = int(2.4 * SR)
+ti = np.arange(ir_len) / SR
+for ch in range(2):
+    ir = lowpass(rng.standard_normal(ir_len) * np.exp(-ti * 2.6), 6000)
     ir /= np.sqrt(np.sum(ir ** 2))
-    mix[:, ch] += signal.fftconvolve(highpass(SEND[:, ch], 150), ir)[:N] * .5
-mix = highpass(mix.T, 28).T
+    mix[:, ch] += signal.fftconvolve(highpass(SEND[:, ch], 200), ir)[:N] * .35
+mix = highpass(mix, 25)
 L = int(SECONDS * SR)
 mix = mix[:L]
-T = np.arange(L) / SR
-mix *= (np.minimum(T / .3, 1) * np.clip((SECONDS - T) / 1.5, 0, 1))[:, None]
-peak = np.max(np.abs(mix))
-mix = np.tanh(mix / peak * 1.3) / np.tanh(1.3) * .89
+Tl = T[:L]
+mix *= (np.minimum(Tl / .2, 1) * np.clip((SECONDS - Tl) / 1.5, 0, 1))[:, None]
+# loud, as the old machines were: a gentle squeeze, then a soft clip
+level = np.sqrt(signal.fftconvolve((mix ** 2).mean(1), np.ones(int(.05 * SR)) / int(.05 * SR), mode="same"))
+squeeze = 1 / (1 + 2.0 * np.maximum(level / np.percentile(level, 90) - .5, 0))
+mix *= squeeze[:, None]
+mix = np.tanh(mix / np.max(np.abs(mix)) * 1.6) / np.tanh(1.6) * .89
 
 path = sys.argv[1] if len(sys.argv) > 1 else "audio.wav"
 with wave.open(path, "wb") as w:
