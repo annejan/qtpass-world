@@ -129,6 +129,7 @@ def setup_world():
         sky_level.outputs[0].keyframe_insert("default_value", frame=f)
         star_level.outputs[0].default_value = 0.25 * (1.0 - 0.75 * max(d, dw))  # faint: the people are the stars
         star_level.outputs[0].keyframe_insert("default_value", frame=f)
+    return bg.inputs["Strength"]
 
 
 def setup_moon():
@@ -254,7 +255,7 @@ def setup_render(pct, samples, res="4320x2160"):
 
 class World:
     def __init__(self):
-        setup_world()
+        self.sky_glow = setup_world()
         self.moon = setup_moon()
         build_mist()
         self.camera = Camera()
@@ -296,6 +297,11 @@ class World:
         pulse = self.finale.update(tc, v["cam"])   # each heartbeat lights the world
         self.party.update(tc)
         bpy.context.scene.view_settings.exposure = v.get("exposure", 0.0) + .7 * pulse
+        # the drops light the sky itself, and the moon floods the wall and the plain; the kicks pump it a little
+        b = v["beat"]
+        flash = b["dance"] * (1.6 * b["hit"] + .25 * b["kick"])
+        self.sky_glow.default_value = 0.25 * (1 + 4 * flash * (1 - .65 * C.dawn(w / FPS)))   # less into a dawn sky
+        self.moon.data.energy = self.moon.data.energy * (1 + 3 * flash)
 
 
 def main():

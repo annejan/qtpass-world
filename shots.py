@@ -593,7 +593,7 @@ def camera(frame):
         "world": wf,
         "credits": dt if opts.get("credits") else -1.0,
         "screen": dt if opts.get("screen") else -1.0,
-        "beat": {"dance": d, "kick": kick, "hat": math.exp(-hat_age / .07), "hat_n": hat_n, "lasers": lasers,
+        "beat": {"dance": d, "kick": kick, "hit": hit, "hat": math.exp(-hat_age / .07), "hat_n": hat_n, "lasers": lasers,
                  "now": bool(opts.get("now"))},
         "calm": calm(frame),
         "card": card_at(t),
