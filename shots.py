@@ -690,7 +690,7 @@ def card_at(t):
     edge, 1 its right); the planets' names keep out of its corner."""
     global _CARDS
     if _CARDS is None:
-        # widths as cards.py sets them: Lato at 7.5 % and 4.2 % of a 2.39:1 frame
+        # widths as cards.py sets them: Lato at 7.5 % and 4.2 % of the frame's height
         _CARDS = [(c[0], c[1], 2 * (0.06 + max(0.019 * len(c[3]), 0.0102 * len(c[4]))) - 1)
                   for c in cards() if c[2] == "lower"]
     return max([(min(max(min(t - a, b - t) / 0.9, 0.0), 1.0), x) for a, b, x in _CARDS],

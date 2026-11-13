@@ -4,6 +4,7 @@ system of its classes), all on one clock (clock.py) and cut to one song.
 
 blender -b --factory-startup -P build_scene.py -- [--stills 300,1100]
         [--anim --start N --end M [--step 4]] [--pct 25] [--samples 16] [--out frames]
+        [--res 4320x2160]   (the frame at 100 %: 2:1; 3840x1608 for scope, 3840x2160 for 16:9)
 
 The camera follows shots.py; CAM=x,y,z,tx,ty,tz,lens overrides it for
 tests.
@@ -222,10 +223,10 @@ class Camera:
 
 # ---------------------------------------------------------------- render
 
-def setup_render(pct, samples):
+def setup_render(pct, samples, res="4320x2160"):
     s = bpy.context.scene
     s.render.engine = "BLENDER_EEVEE"
-    s.render.resolution_x, s.render.resolution_y = 3840, 1608
+    s.render.resolution_x, s.render.resolution_y = (int(v) for v in res.split("x"))   # 2:1; 3840x1608 is scope
     s.render.resolution_percentage = pct
     s.render.fps = FPS
     s.frame_start, s.frame_end = 1, FRAMES
@@ -301,7 +302,7 @@ def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     opts = {"pct": 25, "stills": "", "anim": False, "samples": 16,
             "start": 1, "end": shots.FILM_FRAMES, "out": "frames", "save": "",
-            "prefix": "still", "step": 1}
+            "prefix": "still", "step": 1, "res": "4320x2160"}
     i = 0
     while i < len(argv):
         k = argv[i].lstrip("-")
@@ -312,7 +313,7 @@ def main():
             opts[k] = argv[i + 1]
             i += 2
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    setup_render(int(opts["pct"]), int(opts["samples"]))
+    setup_render(int(opts["pct"]), int(opts["samples"]), opts["res"])
     w = World()
     s = bpy.context.scene
 

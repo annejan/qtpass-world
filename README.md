@@ -82,7 +82,7 @@ scripts do the counting. All of it is counted at QtPass `7c478df28`
 (13 November 2026); git-of-theseus is run with `--branch 7c478df28`
 (or a branch at it).
 
-3280 frames at 24 fps (2:17), 3840x1608 (2.39:1) at 100 %.
+3280 frames at 24 fps (2:17), 4320x2160 (18:9, 2:1) at 100 %, 2160x1080 at 50 %; `--res` renders another frame (3840x1608 is the scope of the earlier films).
 
 Needs Blender 5.1, Python 3 with numpy, scipy, Pillow and matplotlib, and ffmpeg.
 The Lato fonts come with it, in `assets/fonts/`.
