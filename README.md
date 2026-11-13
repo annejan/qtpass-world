@@ -1,56 +1,78 @@
-# QtPass, one world
+# QtPass 2.0, the party
 
-Three films about [QtPass](https://qtpass.org) as one place, on one clock.
-The history is a canyon wall
-([qtpass-strata](https://github.com/annejan/qtpass-strata)): every month of
-code is a layer of rock, laid down by a glowing front and worn away as later
-work replaces it. The tests are a city on the plain in front of it
-([qtpass-city](https://github.com/annejan/qtpass-city)): every suite a tower,
-every test a window that lights up as it lands. The classes are a solar
-system in the sky above ([qtpass-orbits](https://github.com/annejan/qtpass-orbits)):
-every class a planet, split-off classes born as moons of the class they came
-from.
+A film about who made [QtPass](https://qtpass.org), for its 2.0 release: all
+160 people who wrote, fixed or translated it, and the machines that joined
+them in 2026, cut to a song of its own.
 
-All three read the date from the same clock, so a release flares in the rock,
-over the town and round the sun at once, and September 2026 hits all three in
-the same frames. The film cuts between them and to wide shots of the whole
-world, and keeps its own time: it opens on the finished world and runs
-twelve years back to the first commit, sees 22 September three times over,
-and all but stops the clock on the peak while the camera moves on.
+Every person is a star over one world: the canyon of QtPass's history
+([qtpass-strata](https://github.com/annejan/qtpass-strata)), the city of its
+tests ([qtpass-city](https://github.com/annejan/qtpass-city)) and the solar
+system of its classes ([qtpass-orbits](https://github.com/annejan/qtpass-orbits)),
+all on one clock. The stars fill the sky from west to east in the order the
+people came, each with the same room. As someone arrives, their star opens for
+a moment into their face and name, with the language they brought if they came
+to translate, and a line runs from it to the rock their first commit is in.
+The machines are satellites, square and cold.
+
+The film runs on the people's clock: the years go by as fast as people
+arrive, so the seven years from 2019, quiet in the code, are as full in the
+film as they were in the sky (84 newcomers, 51 of them translators). The
+chapters:
+
+1. 30 July 2014: the first commit, and the next evening two more people
+2. 2014 – 2015: 24 more, v1.0.0
+3. 2016 – 2018: 39 more
+4. 2019: eight strangers, each with a fix
+5. 2019 – 2020: QtPass opens on Weblate, 30 people and 10 new languages
+6. 2021 – 2022: ten commits from its founder in two years, 14 newcomers
+7. 2023: v1.4.0 at last, and more newcomers than in any other year
+8. 2024 – 2025: eight more; 11 of the 84 are still here in 2026
+9. 2026: the machines arrive
+10. 2026: everyone at once
+11. what it made: QtPass 2.0 itself, on a screen over the plain
+12. the party: everyone's face in the sky; the machines try the lock and it
+    says no; every person sends it a line of light, it opens, and the sky goes
+    up in fireworks
+
+The song (`audio.py`) is one tune at 144 beats a minute, and the film is cut
+on its bars. It starts as a music box alone and grows with the people: a polka
+band for the early years, a ska band from 2019, the tune passed from
+instrument to instrument as the languages come in, horns for 1.4.0, chiptune
+for the machines, and the whole band a tone higher for 2026 and the party.
+Everyone who arrives rings a note of the chord on their eighth note.
 
 ## Files
 
-- `clock.py`: the one clock (which date it is at every frame), the sky (dusk,
-  night, dawn) and the 2026 eruption
-- `shots.py`: where the parts stand, the shots and their cuts, which stretch
-  of the world's clock each shot shows and how fast, and the titles
-- `canyon/`, `city/`, `planets/`: the three scenes from their own films, each
-  built under one empty so it can be placed and scaled, with their data and
-  the scripts that count it
-- `build_scene.py`: builds the world in Blender (sky, mist, moon, camera) and
-  renders it
+- `clock.py`: the world's clock (which date it is at every frame), the sky
+  (dusk, night, dawn) and the 2026 eruption
+- `shots.py`: the song's grid, the people's clock, the shots and the cards
+- `stars/`: the people and the machines: `people.py` (who, from the commit
+  log), `count_coauthors.py`, `count_machines.py` and `count_languages.py`
+  (counted from QtPass), `sky.py` (the stars and satellites), `padlock.py`
+  (the lock), `party.py` (the lock's beats and the fireworks), `screen.py`
+  (the app)
+- `canyon/`, `city/`, `planets/`: the world, from their own films
+- `build_scene.py`: builds it all in Blender and renders it
 - `look.sh`: test views of one frame from fixed cameras
-- `cards.py`: Lato title cards with the QtPass logo, as transparent PNGs
-- `audio.py`: the soundtrack: one drone, and a voice per part (commit pings
-  and the eruption in the canyon, test blips and fireworks in town, bells and
-  swells round the sun), loudest for the part on screen
-- `finish.sh`: bloom, vignette, grain, fades, titles and sound into an MP4
+- `cards.py`: Lato chapter and title cards, as transparent PNGs
+- `audio.py`: the song
+- `finish.sh`: bloom, vignette, grain, fades, cards and song into an MP4
 
 ## Pipeline
 
 ```sh
 python3 audio.py audio.wav
-blender -b --factory-startup -P build_scene.py -- --stills 73,2809 --pct 25
-./render_chunks.sh 1 4620 25 8 frames            # low-res, resumes after a crash
-./finish.sh renders/frames qtpass-world.mp4
+blender -b --factory-startup -P build_scene.py -- --stills 101,2941 --pct 25
+./render_chunks.sh 1 3280 25 8 frames            # low-res, resumes after a crash
+./finish.sh renders/frames qtpass-2.0.mp4
 ```
 
-The data of each part is regenerated as in its own repository (see the
-pipelines there); `canyon/prep.py`, `city/count_tests.py` and
-`planets/count_files.py` are the counting scripts. All three are counted at
-QtPass `acce8abde` (10 November 2026).
+The data is regenerated as in each part's own repository; `canyon/prep.py`,
+`city/count_tests.py`, `planets/count_files.py` and the `stars/count_*.py`
+scripts do the counting. All of it is counted at QtPass `acce8abde`
+(10 November 2026).
 
-4620 frames at 24 fps (3:12), 3840x1608 (2.39:1) at 100 %.
+3280 frames at 24 fps (2:17), 3840x1608 (2.39:1) at 100 %.
 
 Needs Blender 5.1, Python 3 with numpy, scipy, Pillow and matplotlib, and ffmpeg.
 The Lato fonts come with it, in `assets/fonts/`.

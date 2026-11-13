@@ -36,7 +36,6 @@ CITY_AT, CITY_SCALE = (192.0, -75.0, 0.0), 1.0
 PLANETS_AT, PLANETS_TILT, PLANETS_SCALE = (45.0, 1080.0, 310.0), 60.0, 12.0
 
 FPS = C.FPS
-FIRST_COMMIT_FLARE = C.frame_at(8.0)  # a world frame
 X1 = CANYON.X1
 
 
@@ -65,102 +64,190 @@ def from_follow(k, p, frame):
 
 
 # ---------------------------------------------------------------- the shots
-# Time in the film is not the world's time. Every shot says which stretch
-# of the world's clock it shows, and how fast: linear(w0, w1, ...) plays
-# world seconds w0 to w1 at their own speed (camera keys in world
-# seconds); timed(duration, [(film s into the shot, world s)], ...) can
-# run the world's clock backwards, replay it or all but stop it (camera
-# keys in film seconds into the shot).
+# Time in the film is not the world's time. Every shot says which stretch of the world's clock it shows, and
+# how fast: its world keys are (film second into the shot, world second), and can run the clock fast, slow, or
+# all but stop it; its camera keys are in film seconds into the shot.
 
-def linear(w0, w1, space, keys, opts=None):
-    return {"dur": w1 - w0, "world": [(0.0, w0), (w1 - w0, w1)], "space": space,
-            "keys": [(k[0] - w0, *k[1:]) for k in keys], "opts": opts or {}}
-
-
-def timed(dur, world, space, keys, opts=None):
-    return {"dur": dur, "world": world, "space": space, "keys": keys,
-            "opts": opts or {}}
+# ---------------------------------------------------------------- the music's grid
+# The film is cut to its song (audio.py): 144 beats a minute, so a beat is ten frames and a bar of four is
+# forty. Every shot is a whole number of bars, and whoever arrives does so on an eighth note.
+BPM = 144
+BEAT = 60.0 / BPM
+BAR = 4 * BEAT
 
 
-PEAK = C.CLIMAX  # the world's second of the peak: 22 September 2026, about 02:54
+def on_grid(t, per_beat=2):
+    """The first note of the grid (per_beat to a beat) at or after film second t."""
+    step = BEAT / per_beat
+    return math.ceil(round(t / step, 6)) * step
 
 
-def aim(cam, az, el):
-    """A target a kilometre from cam, az degrees east of north and el degrees up: for shots of the sky."""
+# ---------------------------------------------------------------- the sky of people
+# Everyone is a star in a band of sky over the wall: the first in the west, the newest in the east, each with
+# the same room (stars/sky.py), so a chapter's people stand in their own stretch of it.
+SKY_CENTRE = (115.0, 0.0, 0.0)   # the dome's centre, at the foot of the wall
+SKY_FAR = 2400.0                 # metres to the dome, beyond the planets
+WEST, EAST = -34.0, 34.0         # the band the people fill, degrees east of north
+
+from stars.people import people as _people  # noqa: E402
+
+FOLK = _people()
+
+
+def dome(az, el):
+    """The point of the dome az degrees east of north and el degrees up."""
     a, e = math.radians(az), math.radians(el)
-    return (cam[0] + 1000 * math.sin(a) * math.cos(e), cam[1] + 1000 * math.cos(a) * math.cos(e),
-            cam[2] + 1000 * math.sin(e))
+    return (SKY_CENTRE[0] + SKY_FAR * math.sin(a) * math.cos(e), SKY_CENTRE[1] + SKY_FAR * math.cos(a) * math.cos(e),
+            SKY_CENTRE[2] + SKY_FAR * math.sin(e))
 
 
-# The 2.0 film: who made it. The first part runs on the people's clock: the years go by as fast as
-# people arrive, so every newcomer has a moment and the quiet years are a full, still sky. Then 2026
-# and its machines, what all of it made, and the lock that only the people open.
+def azimuth(rank, n=len(FOLK)):
+    return WEST + (EAST - WEST) * rank / max(n - 1, 1)
+
+
+def patch(d0, d1):
+    """The middle of the stretch of sky (degrees east of north) of the people who arrive from day d0 to d1."""
+    ranks = [i for i, p in enumerate(FOLK) if C.ts(d0) <= p["first"] < C.ts(d1)]
+    return (azimuth(ranks[0]) + azimuth(ranks[-1])) / 2 if ranks else 0.0
+
+
+def W(day):
+    """The world's second at a date."""
+    return C.sec_of_date(C.ts(day))
+
+
+def _arrivals():
+    import json
+    import os
+    out = [C.t_of(C.frame_of_date(p["first"])) for p in FOLK]
+    machines = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "stars", "machines.json")))
+    out += [C.t_of(C.frame_of_date(m["times"][0])) for m in machines.values()]
+    return sorted(out)
+
+
+ARRIVALS = _arrivals()   # world seconds at which a person or a machine first shows up
+
+
+def people_clock(w0, w1, bars, lead=0.5, tail=0.6, room=0.4):
+    """World keys that play world seconds w0 to w1 in so many bars, as fast as people arrive: the clock runs
+    quick through empty years and slows for every newcomer, so each gets about the same moment of film.
+    room is how much time passing counts against one arrival; lead and tail are film seconds at either end."""
+    dur = bars * BAR
+    arr = [a for a in ARRIVALS if w0 < a <= w1]
+    eps = (w1 - w0) / 300
+    base = max(len(arr) * room, 1.0)
+
+    def weight(w):
+        return sum(min(max((w - a) / eps + .5, 0.0), 1.0) for a in arr) + base * (w - w0) / (w1 - w0)
+
+    total = weight(w1)
+    grid = [w0 + (w1 - w0) * k / 240 for k in range(1, 241)]
+    return [(0.0, w0)] + [(lead + (dur - lead - tail) * weight(w) / total, w) for w in grid] + \
+        [(dur, w1 + (w1 - w0) * 0.004)]
+
+
+def shot(name, bars, world, space, keys, opts=None):
+    """A shot of so many bars: world is its world keys (film s into the shot, world s), keys its camera's."""
+    return {"name": name, "dur": bars * BAR, "world": world, "space": space, "keys": keys, "opts": opts or {}}
+
+
+def look(t, cam, az, el, lens):
+    """A camera key that looks at the dome az degrees east of north and el degrees up."""
+    return (t, cam, dome(az, el), lens, 0)
+
+
+# The 2.0 film, the party: who made it. One person and one commit, then everyone who came after, era by era,
+# each arriving on the beat with a face, a name and, for a translator, a language; the machines in 2026; what all
+# of it made; and the lock that only the people open, with fireworks.
+FIRST, SECOND = (C.t_of(C.frame_of_date(p["first"])) for p in FOLK[:2])
+FIRST_COMMIT_FLARE = C.frame_at(FIRST)  # a world frame: the canyon's flare as the first star lights
+A_EARLY = patch("2014-08-01", "2016-01-01")
+A_BUILD = patch("2016-01-01", "2019-01-01")
+A_STRANGE = patch("2019-01-01", "2019-10-20")
+A_WEBLATE = patch("2019-10-20", "2021-01-01")
+A_WAIT = patch("2021-01-01", "2023-01-01")
+A_2023 = patch("2023-01-01", "2024-01-01")
+A_STAY = patch("2024-01-01", "2026-01-01")
+A_2026 = patch("2026-01-01", "2027-01-01")
+
 SHOTS = [
-    # 30 July 2014: the first commit, a flare at the foot of the bare wall (world 8.0 s)
-    timed(4.5, [(0.0, 6.8), (4.5, 10.0)], "canyon", [
-        (0.0, ("c-0.75", -0.85, 0.09), ("c+0.1", -0.15, 0.05), 40, 1.4),
-        (4.5, ("c-1.1", -1.05, 0.14), ("c+0.0", -0.1, 0.08), 38, 1.4)],
-     {"exposure": -0.4, "hand": 0.004}),
-    # 2014 - 2015: the first stars over the west end of the wall, the first layers under them
-    timed(6.0, [(0.0, 10.0), (6.0, 26.0)], "world", [
-        (0.0, (40, -120, 4), aim((40, -120, 4), -12, 23), 17, 0),
-        (6.0, (52, -138, 7), aim((52, -138, 7), -10, 23), 17, 0)],
-     {"exposure": 0.4, "sky": True}),
-    # 2016 - 2018: people join, a star each; the wall and the first planets under their sky
-    timed(12.0, [(0.0, 26.0), (12.0, 62.0)], "world", [
-        (0.0, (62, -165, 7), aim((62, -165, 7), -10, 23), 17, 0),
-        (12.0, (104, -195, 14), aim((104, -195, 14), -5, 23), 17, 0)],
-     {"exposure": 0.7, "sky": True}),
-    # 2019 - 2025: seven quiet years in the rock, and more people than ever in the sky
-    timed(15.0, [(0.0, 62.0), (15.0, 70.0)], "world", [
-        (0.0, (118, -300, 26), aim((118, -300, 26), -7, 25), 19, 0),
-        (15.0, (132, -300, 30), aim((132, -300, 30), 9, 25), 19, 0)],
-     {"exposure": 0.7, "sky": True}),
-    # 2026: the machines arrive, square and cold, and the rock catches fire
-    timed(8.0, [(0.0, 70.0), (8.0, 84.0)], "world", [
-        (0.0, (150, -250, 12), aim((150, -250, 12), 4, 26), 18, 0),
-        (8.0, (162, -235, 16), aim((162, -235, 16), 8, 27), 18, 0)],
-     {"exposure": 0.6, "sky": True}),
-    # April and May: the city of tests goes up
-    timed(7.0, [(0.0, 84.0), (7.0, 97.0)], "city", [
-        (0.0, (-8.0, -24.0, 3.2), (6.0, -4.0, 1.6), 28, 0),
-        (7.0, (-14.0, -18.0, 5.6), (2.0, 2.0, 2.6), 26, 0)],
-     {"hand": 0.03}),
-    # September: from the east, the town in front of the glowing rock, warm and cold streaks above
-    timed(10.0, [(0.0, 101.0), (10.0, PEAK - 0.75)], "world", [
-        (0.0, (278, -152, 2.5), (170, -10, 52), 21, 0),
-        (10.0, (262, -170, 6), (168, -10, 60), 21, 0)],
-     {"exposure": 0.6, "hand": 0.04}),
-    # 22 September: on the peak's boom the whole world at once, time all but stopped
-    timed(9.0, [(0.0, PEAK - 0.75), (0.75, PEAK), (1.7, PEAK + 0.7), (6.0, PEAK + 0.95),
-                (7.3, PEAK + 1.8), (9.0, 121.5)], "world", [
-        (0.0, (140, -250, 10), (186, -20, 46), 24, 0),
-        (6.0, (172, -150, 24), (194, -48, 22), 24, 0),
-        (9.0, (186, -126, 31), (198, -40, 23), 24, 0)],
-     {"exposure": 0.5}),
-    # today: the finished world, quiet
-    timed(6.0, [(0.0, 131.0), (6.0, 134.0)], "world", [
-        (0.0, (60, -330, 20), aim((60, -330, 20), 12, 25), 18, 0),
-        (6.0, (100, -350, 26), aim((100, -350, 26), 8, 26), 18, 0)],
-     {"exposure": 0.8, "releases": False, "quiet": True, "sky": True}),
+    # 30 July 2014: one star over the bare wall, the first commit a flare at its foot; the next evening, two more
+    # (its star lights on the first note of the tune, the downbeat of bar 1; the next two on that of bar 3)
+    shot("first", 5, [(0.0, 6.9), (BAR - 0.05, FIRST), (3 * BAR - 0.05, SECOND), (5 * BAR, SECOND + 0.04)],
+         "world", [
+             look(0.0, (-24, -62, 1.6), -15, 17, 18),
+             look(5 * BAR, (-18, -58, 2.4), -17, 18, 19)],
+         {"exposure": -0.1, "sky": True}),
+    # 2014 - 2015: the first crowd over the west end of the wall; v1.0.0 a year in
+    shot("early", 4, people_clock(SECOND + 0.04, W("2016-01-01"), 4), "world", [
+        look(0.0, (20, -150, 6), A_EARLY - 3, 27, 30),
+        look(4 * BAR, (36, -162, 9), A_EARLY + 2, 28, 30)],
+        {"exposure": 0.4, "sky": True}),
+    # 2016 - 2018: more and more, up and along the plain with them
+    shot("builders", 6, people_clock(W("2016-01-01"), W("2019-01-01"), 6), "world", [
+        look(0.0, (52, -190, 5), A_BUILD - 6, 26, 26),
+        look(6 * BAR, (92, -214, 22), A_BUILD + 5, 29, 26)],
+        {"exposure": 0.6, "sky": True}),
+    # 2019: strangers with a fix each, close up in a dark stretch of sky
+    shot("strangers", 4, people_clock(W("2019-01-01"), W("2019-10-20"), 4), "world", [
+        look(0.0, (100, -262, 12), A_STRANGE - 2, 28, 40),
+        look(4 * BAR, (103, -259, 13), A_STRANGE + 2, 28.5, 40)],
+        {"exposure": 0.7, "sky": True}),
+    # October 2019 - 2020: QtPass opens on Weblate; along the plain as the languages come in
+    shot("weblate", 8, people_clock(W("2019-10-20"), W("2021-01-01"), 8), "world", [
+        look(0.0, (92, -282, 16), A_WEBLATE - 6, 28, 34),
+        look(8 * BAR, (150, -280, 22), A_WEBLATE + 6, 28, 34)],
+        {"exposure": 0.7, "sky": True}),
+    # 2021 - 2022: the long wait for 1.4.0, high and still, the wall dark below
+    shot("wait", 4, people_clock(W("2021-01-01"), W("2023-01-01"), 4), "world", [
+        look(0.0, (128, -420, 58), A_WAIT - 4, 23, 15),
+        look(4 * BAR, (129, -418, 59), A_WAIT - 3, 23, 15)],
+        {"exposure": 0.7, "sky": True}),
+    # 2023: 1.4.0 at last, and more newcomers than any other year; rising off the plain
+    shot("1.4", 6, people_clock(W("2023-01-01"), W("2024-01-01"), 6), "world", [
+        look(0.0, (168, -232, 3), A_2023 - 4, 25, 28),
+        look(6 * BAR, (174, -252, 28), A_2023 + 3, 28, 28)],
+        {"exposure": 0.7, "sky": True}),
+    # 2024 - 2025: back and back, until the whole sky of them is in view
+    shot("stay", 4, people_clock(W("2024-01-01"), W("2026-01-01"), 4), "world", [
+        look(0.0, (126, -330, 24), A_STAY - 10, 26, 18),
+        look(4 * BAR, (114, -430, 38), 0.0, 25, 15)],
+        {"exposure": 0.7, "sky": True}),
+    # 2026: the machines arrive, square and cold, across the whole sky
+    shot("machines", 6, people_clock(W("2026-01-01"), W("2026-06-01"), 6, room=0.25), "world", [
+        look(0.0, (150, -262, 5), 8, 33, 22),
+        look(6 * BAR, (160, -250, 8), 16, 35, 22)],
+        {"exposure": 0.6, "sky": True}),
+    # 2026: everyone at once, people and machines; the whole world alight, seen from the east
+    shot("everyone", 6, people_clock(W("2026-06-01"), C.T_END - 0.1, 6, room=0.6), "world", [
+        look(0.0, (244, -232, 7), 14, 21, 18),
+        look(6 * BAR, (226, -250, 15), 18, 23, 18)],
+        {"exposure": 0.6, "sky": True, "dance": 1.0}),
     # what it made: QtPass 2.0 itself, on a screen over the plain
-    timed(20.0, [(0.0, 134.0), (20.0, 136.0)], "world", [
+    shot("app", 12, [(0.0, 134.0), (12 * BAR, 136.0)], "world", [
         (0.0, (118, -335, 26), (115, -150, 43), 30, 0),
-        (20.0, (112, -305, 30), (115, -150, 44), 30, 0)],
-     {"exposure": 0.6, "releases": False, "quiet": True, "screen": True}),
-    # the credits: up into the sky, where the stars are the people who made it
-    timed(18.0, [(0.0, 179.9), (18.0, 179.98)], "world", [
+        (12 * BAR, (112, -305, 30), (115, -150, 44), 30, 0)],
+        {"exposure": 0.6, "releases": False, "quiet": True, "screen": True}),
+    # the party: up into the sky, where the stars are the people who made it; the lock opens for them
+    shot("party", 17, [(0.0, 179.9), (17 * BAR, 179.98)], "world", [
         (0.0, (140, -290, 125), (115, 160, 104), 24, 0),
         (4.0, (130, -300, 60), (115, 1500, 900), 19, 0),
-        (18.0, (118, -300, 30), (115, 1966, 1340), 17, 0)],
-     {"exposure": 0.7, "credits": True}),
+        (11.0, (118, -300, 30), (115, 1966, 1340), 17, 0),
+        (17 * BAR, (117, -303, 29), (115, 1966, 1336), 17, 0)],
+        {"exposure": 0.7, "credits": True}),
 ]
+NAMED = {sh["name"]: i for i, sh in enumerate(SHOTS)}
 
 STARTS = []
 for _sh in SHOTS:
     STARTS.append(STARTS[-1] + SHOTS[len(STARTS) - 1]["dur"] if STARTS else 0.0)
 FILM_SECONDS = STARTS[-1] + SHOTS[-1]["dur"]
 FILM_FRAMES = int(round(FILM_SECONDS * FPS))
+
+
+def start(name):
+    """The film second at which the named shot starts."""
+    return STARTS[NAMED[name]]
 OPEN_END = 0.0   # this cut does not run time back first
 
 
@@ -268,25 +355,32 @@ def film(w):
 
 
 _LATER = {}
+_TAKEN = set()
 
 
 def greets(w, who):
-    """The film second at which someone who arrives at world second w says who they are: when the story
-    reaches it, or, if that shot does not show the sky, early in the next shot that does, one after the
-    other. who is any key for the person: asked again, it gets the same answer."""
+    """The film second at which someone who arrives at world second w says who they are: on the first free
+    eighth note once the story reaches them (into the next shot, if it is near a cut), or, if that shot does
+    not show the sky, early in the next shot that does, one after the other. who is any key for the person: asked again, it gets the same answer."""
     if who in _LATER:
         return _LATER[who]
     t = 0.0 if w <= world_sec(0.0) else film(w)   # there before the story starts: at its start
     i = shot_index(t + 0.5)
-    if not (SHOTS[i]["opts"].get("sky") and shot_index(t + 2.5) == i):
+    if not SHOTS[i]["opts"].get("sky"):
         nxt = next((j for j in range(i + 1, len(SHOTS)) if SHOTS[j]["opts"].get("sky")), None)
         if nxt is not None:
-            n = sum(1 for v in _LATER.values() if STARTS[nxt] <= v < STARTS[nxt] + 0.5 + 60)
-            queue = sum(1 for k, v in _LATER.items() if isinstance(k, tuple) and k[0] == nxt)
-            t = STARTS[nxt] + 0.5 + 0.22 * queue
-            _LATER[(nxt, who)] = t
+            t = STARTS[nxt] + 0.5
+    t = on_grid(t)
+    while round(t / (BEAT / 2)) in _TAKEN:   # two on the same day: one after the other
+        t += BEAT / 2
+    _TAKEN.add(round(t / (BEAT / 2)))
     _LATER[who] = t
     return t
+
+
+def meets(w):
+    """The film second at which a machine that first commits at world second w shows up: on a sixteenth."""
+    return on_grid(film(w), 4)
 
 
 def _track(space, keys, idx, t, frame, start):
@@ -363,6 +457,7 @@ def camera(frame):
         "world": wf,
         "credits": dt if opts.get("credits") else -1.0,
         "screen": dt if opts.get("screen") else -1.0,
+        "dance": opts.get("dance", 0.0),
         "calm": calm(frame),
         "card": card_at(t),
         "sweep": _SWEEP[min(max(int(frame), 1), FILM_FRAMES + 1)],
@@ -376,87 +471,77 @@ def middles():
 
 # ---------------------------------------------------------------- titles
 
-NUMBER = {n: w for n, w in enumerate(
-    "zero one two three four five six seven eight nine ten eleven twelve".split())}
-
-
 def stats():
-    """The numbers the titles quote, from the three data sets."""
-    from datetime import datetime
-
-    from city import timeline as TESTS
-    from planets import system as S
-
-    def system_at(day):
-        b = S.SIZES[S.sample_at(C.ts(day))]
-        return len(b), sum(b.values())
-
-    total = [(o["t"], sum(o["suites"].values())) for o in TESTS.SAMPLES]
-
-    def tests_at(day):
-        return max([n for t, n in total if t <= C.ts(day)], default=0)
-
-    # the densest half hour of tests: what landed, and in how many minutes
-    burst = max(((total[j][1] - total[i - 1][1], total[j][0] - total[i][0])
-                 for i in range(1, len(total)) for j in range(i, min(i + 8, len(total)))
-                 if total[j][0] - total[i][0] <= 1800), key=lambda b: b[0])
-    last = TESTS.SAMPLES[-1]["suites"]
-    split = [k for k in S.DONOR if datetime.fromtimestamp(S.TIMES[S.BORN[k]]).date()
-             .isoformat() in ("2026-09-16", "2026-09-17")]
-    q_classes, q_lines = system_at("2025-12-31")
+    """The numbers the titles quote, from the data sets."""
     import json
     import os
+    from datetime import datetime
 
-    from stars.people import people
-
+    here = os.path.dirname(os.path.abspath(__file__))
     year = lambda u: datetime.fromtimestamp(u).year
-    folk = people()
-    joined = lambda y0, y1: sum(1 for p in folk if y0 <= year(p["first"]) <= y1)
-    machines = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "stars", "machines.json")))
+    between = lambda u, d0, d1: C.ts(d0) <= u < C.ts(d1)
+    joined = lambda d0, d1: sum(1 for p in FOLK if between(p["first"], d0, d1))
+    machines = json.load(open(os.path.join(here, "stars", "machines.json")))
+    added = json.load(open(os.path.join(here, "stars", "languages.json")))["_added"]
     marked = {u for m in machines.values() for u in m["commits"] if year(u) == 2026}
+    founder = FOLK[0]
+    since = [p for p in FOLK if between(p["first"], "2019-01-01", "2026-01-01")]
+    busy = {y: sum(1 for p in FOLK if year(p["first"]) == y) for y in range(2014, 2027)}
     st = dict(CANYON.STATS)
     st.update({
-        "people": len(folk), "joined_14_15": joined(2014, 2015), "joined_16_18": joined(2016, 2018), "joined_19_25": joined(2019, 2025),
-        "machines": len(machines), "machines_2026": sum(1 for m in machines.values() if year(m["times"][0]) == 2026),
-        "machines_before": sum(1 for m in machines.values() if year(m["times"][0]) < 2026),
-        "machine_commits_2026": len(marked), "tests_may": tests_at("2026-05-31"),
-        "tests": sum(last.values()), "suites": len(last),
-        "classes": len(S.SIZES[-1]), "class_lines": sum(S.SIZES[-1].values()),
-        "quiet_classes": q_classes, "quiet_lines": q_lines,
-        "spring_from": system_at("2026-03-01")[1], "spring_to": system_at("2026-05-31")[1],
-        "split": NUMBER.get(len(split), len(split)),
-        "september": tests_at("2026-09-22T21:00") - tests_at("2026-09-13T21:00"),
-        "burst": burst[0], "burst_minutes": math.ceil(burst[1] / 60),
+        "people": len(FOLK),
+        "evening": sum(1 for p in FOLK[1:] if p["first"] < C.ts("2014-08-01")),
+        "early": joined("2014-08-01", "2016-01-01"), "builders": joined("2016-01-01", "2019-01-01"),
+        "strangers": joined("2019-01-01", "2019-10-20"), "weblate": joined("2019-10-20", "2021-01-01"),
+        "weblate_languages": sum(1 for u in added.values() if between(u, "2019-10-20", "2021-01-01")),
+        "wait": joined("2021-01-01", "2023-01-01"),
+        "founder_wait": sum(1 for u in founder["times"] if between(u, "2021-01-01", "2023-01-01")),
+        "in_2023": busy[2023], "busiest": max(busy, key=busy.get) == 2023,
+        "stay": joined("2024-01-01", "2026-01-01"), "since": len(since),
+        "still": sum(1 for p in since if any(year(u) == 2026 for u in p["times"])),
+        "new_2026": busy[2026], "active_2026": sum(1 for p in FOLK if any(year(u) == 2026 for u in p["times"])),
+        "machines": len(machines),
+        "machines_2026": sum(1 for m in machines.values() if year(m["times"][0]) == 2026),
+        "machine_commits_2026": len(marked),
     })
+    st["back_2026"] = st["active_2026"] - st["new_2026"]
+    st["evening_word"] = ["one", "two", "three", "four"][st["evening"] - 1] if st["evening"] <= 4 else str(st["evening"])
+    assert st["busiest"], "the 2023 card says no other year brought more newcomers"
     return st
 
 
+CHAPTERS = {   # the chapter card of every shot of the people: (big line, small line), filled from stats()
+    "first": ("30 July 2014", "the first commit · the next evening, {evening_word} more people"),
+    "early": ("2014 – 2015", "{early} more people · v1.0.0 a year in"),
+    "builders": ("2016 – 2018", "{builders} more people"),
+    "strangers": ("2019", "{strangers} strangers, each with a fix"),
+    "weblate": ("2019 – 2020", "QtPass opens on Weblate · {weblate} people, {weblate_languages} new languages"),
+    "wait": ("2021 – 2022", "{founder_wait} commits from its founder in two years · {wait} newcomers"),
+    "1.4": ("2023", "v1.4.0 at last · {in_2023} newcomers, more than any other year"),
+    "stay": ("2024 – 2025", "{stay} more · {still} of the {since} since 2019 are still here in 2026"),
+    "machines": ("2026", "{machines_2026} machines arrive, and now they write"),
+    "everyone": ("2026", "{active_2026} people, {back_2026} of them back · {commits_2026:,} commits"),
+}
+
+
 def cards():
-    """(start, end, layout, big line, small line), in film seconds: one chapter per shot. Layouts:
-    "lower" (a chapter, top left), "foot" (the same, bottom left), "centre" and "low" (the logo and the name, mid-frame or in the
-    lower half); a newline in the small line starts a second one."""
+    """(start, end, layout, big line, small line), in film seconds: a chapter for every shot of the people,
+    one line per capture of the app, and the name at the party. Layouts: "lower" (a chapter, top left), "foot"
+    (the same, bottom left), "centre" and "low" (the logo and the name, mid-frame or in the lower half); a newline
+    in the small line starts a second one."""
     s = stats()
-    lines = [
-        ("30 July 2014", "the first commit"),
-        ("2014 – 2015", f"v1.0.0 · {s['joined_14_15']} people in the first two years"),
-        ("2016 – 2018", f"{s['joined_16_18']} more people join"),
-        ("2019 – 2025", f"seven quiet years · {s['joined_19_25']} more people"),
-        ("2026", f"{s['machines_2026']} new machines, and now they write"),
-        ("April – May", f"from 3 tests in February to {s['tests_may']:,}"),
-        ("September", f"{s['september']:,} tests in nine days"),
-        ("22 September", f"{s['burst']} tests in {s['burst_minutes']} minutes"),
-        ("2026", f"{s['commits_2026']:,} commits · {s['machine_commits_2026']:,} with a machine's name on them"),
-    ]
-    # over a sky full of names the chapter stands at the foot of the frame, on the dark plain
-    out = [(round(STARTS[i] + 0.5, 2), round(STARTS[i] + SHOTS[i]["dur"] - 0.5, 2),
-            "foot" if SHOTS[i]["opts"].get("sky") else "lower", big, small)
-           for i, (big, small) in enumerate(lines)]
-    app = STARTS[len(lines)] + 0.6   # what it all made: one line per capture on the screen
+    out = []
+    for name, (big, small) in CHAPTERS.items():
+        i = NAMED[name]
+        # over a sky full of names the chapter stands at the foot of the frame, on the dark plain
+        out.append((round(STARTS[i] + 0.5, 2), round(STARTS[i] + SHOTS[i]["dur"] - 0.5, 2),
+                    "foot" if SHOTS[i]["opts"].get("sky") else "lower", big.format(**s), small.format(**s)))
+    app = start("app") + 0.6   # what it all made: one line per capture on the screen
     out += [(round(app + a + 0.3, 2), round(app + b - 0.3, 2), "lower", "QtPass 2.0", small) for a, b, small in (
         (0.0, 5.0, "the first-run wizard"), (5.0, 10.0, "the new password dialog"),
         (10.0, 14.0, "a menu bar"), (14.0, 19.0, "profiles"))]
-    end = STARTS[-1]   # the credits: the name once the lock has closed again
-    out.append((round(end + 15.9, 2), round(FILM_SECONDS - 0.5, 2), "low", "QtPass 2.0",
+    party = start("party")   # the name, once the lock is open and the sky is a party
+    out.append((round(party + 9 * BAR, 2), round(FILM_SECONDS - 0.5, 2), "low", "QtPass 2.0",
                 f"{s['people']} people · {s['commits']:,} commits · {s['locales']} locales\n"
                 "a GUI for pass, the standard Unix password manager · qtpass.org"))
     return sorted(out)

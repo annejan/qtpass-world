@@ -1,40 +1,43 @@
-"""The contributors as the stars of the world's sky (concept for a second version).
+"""The contributors as the stars of the world's sky.
 
 Every contributor is one star: it lights at their first commit, as bright as
-their share of the work, and stands where the sky's own timeline puts it
-(2014 in the west, 2026 in the east, like the canyon below). When a commit
-lands, a streak runs from its author's star down to the glowing front. At
-the end the stars open into faces and names: the credits.
+their share of the work, and stands in the order they came (the first in the
+west, the newest in the east, each with the same room). Arriving, it opens
+for a moment into a face and a name, and a translator's language under it.
+When a commit lands, a streak runs from its author's star down to the
+glowing front. At the end the stars open into faces and names: the credits.
 """
 import colorsys
 import hashlib
 import json
 import math
 import os
+from datetime import datetime
 
 import bpy
 
 import clock as C
 import shots
-from canyon import timeline as CANYON
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LATO = os.path.join(os.path.dirname(HERE), "assets", "fonts", "Lato-Regular.ttf")
-FAR = 2400.0                 # metres to the sky's dome, beyond the planets
-CENTRE = (115.0, 0.0, 0.0)   # the dome's centre, at the foot of the wall
+FAR = shots.SKY_FAR           # metres to the sky's dome, beyond the planets
+CENTRE = shots.SKY_CENTRE     # the dome's centre, at the foot of the wall
 from .people import people  # noqa: E402,F401
 
 
-def place(p):
-    """Direction of a person's star: above the part of the wall that was being laid down when they first
-    committed (so west to east in time, as the canyon), height by a hash of the name. The whole sky of people
-    stays within what the wide shots see."""
+azimuth, dome = shots.azimuth, shots.dome
+
+
+def place(p, rank, n):
+    """Direction of a person's star: west to east in order of arrival, and round that a step of the R2
+    sequence (the plastic number's), so those who arrive together scatter across their stretch of sky instead
+    of standing on one another. The whole sky of people stays within what the wide shots see, clear of the far
+    mesas (which reach 13 degrees)."""
     h = int(hashlib.sha1(p["name"].encode()).hexdigest(), 16)
-    u = (CANYON.x_at_ts(p["first"]) - CANYON.X0) / (CANYON.X1 - CANYON.X0)
-    az = math.radians(-34 + 68 * u + ((h % 1000) / 1000 - .5) * 10)
-    el = math.radians(16 + 26 * ((h // 1000 % 1000) / 1000) ** .8)   # clear of the far mesas, which reach 13
-    return (CENTRE[0] + FAR * math.sin(az) * math.cos(el), CENTRE[1] + FAR * math.cos(az) * math.cos(el),
-            CENTRE[2] + FAR * math.sin(el))
+    az = azimuth(rank, n) + 14 * ((rank * .7548777 + (h % 1000) / 9000) % 1.0 - .5)
+    el = 17 + 24 * ((rank * .5698403 + (h // 1000 % 1000) / 9000) % 1.0)
+    return dome(az, el)
 
 
 LOCK_EL = 31.0     # where the padlock of the ending hangs, degrees up (its shackle's foot)
@@ -237,7 +240,7 @@ class Sky:
             rgb = colorsys.hsv_to_rgb((i * .381966) % 1.0, .45, 1.0)
             mat, face, level, tint = star_material("Star " + p["name"], rgb, p["face"])
             ob = quad("Star " + p["name"], mat)
-            ob.location = place(p)
+            ob.location = place(p, i, len(self.people))
             big = math.log1p(p["commits"]) / math.log1p(top)
             lm = bpy.data.materials.new("Name " + p["name"])
             lm.node_tree.nodes.clear()
@@ -266,10 +269,30 @@ class Sky:
                 bpy.context.scene.collection.objects.link(label)
             text = min(.74, (port + 1.5) / wide)                                     # as wide as its place allows
             room = port / 2 + (text * 1.05 * len(lines) + .35) / 2                   # half of portrait plus name
+            lang = lang_em = None
+            if p["language"]:   # a translator: their language, small and warm, under the name while they arrive
+                gm = bpy.data.materials.new("Language " + p["name"])
+                gm.node_tree.nodes.clear()
+                go = node(gm.node_tree, "ShaderNodeOutputMaterial", (300, 0))
+                ge = node(gm.node_tree, "ShaderNodeEmission", (0, 0))
+                ge.inputs["Color"].default_value = (1, .8, .5, 1)
+                gm.node_tree.links.new(ge.outputs[0], go.inputs[0])
+                gc = bpy.data.curves.new("Language " + p["name"], "FONT")
+                gc.body, gc.align_x, gc.align_y = p["language"], "CENTER", "TOP"
+                gc.font = bpy.data.fonts.load(LATO, check_existing=True)
+                gc.materials.append(gm)
+                lang = bpy.data.objects.new("Language " + p["name"], gc)
+                lang.rotation_mode = "QUATERNION"
+                lang.visible_shadow = False
+                lang.hide_render = True
+                bpy.context.scene.collection.objects.link(lang)
+                lang_em = ge.inputs["Strength"]
             self.stars.append({"p": p, "ob": ob, "face": face, "level": level, "big": big, "label": label, "tint": tint,
                                "name": strength, "born": C.frame_of_date(p["first"]),
                                "seen": shots.greets(C.t_of(C.frame_of_date(p["first"])), p["name"]) * C.FPS + 1, "port": port, "text": text, "shape": shape,
-                               "room": FAR * math.radians(room),
+                               "room": FAR * math.radians(room), "lang": lang, "lang_em": lang_em,
+                               "lines": len(lines), "picture": p["name"] in pictures,
+                               "now": any(datetime.fromtimestamp(u).year == 2026 for u in p["times"]),
                                "frames": sorted(C.frame_of_date(t) for t in p["times"])})
         # where each star stands: as a star, as a portrait (spread apart), and in the logo
         homes = [tuple(s["ob"].location) for s in self.stars]
@@ -352,7 +375,7 @@ class Sky:
             h = int(hashlib.sha1(name.encode()).hexdigest(), 16)
             out.append({"name": name, "ob": ob, "em": e.inputs["Strength"], "label": label, "lname": le.inputs["Strength"],
                         "big": math.log1p(len(v["times"])) / math.log1p(top), "born": C.frame_of_date(v["times"][0]),
-                        "seen": shots.film(C.t_of(C.frame_of_date(v["times"][0]))) * C.FPS + 1,
+                        "seen": shots.meets(C.t_of(C.frame_of_date(v["times"][0]))) * C.FPS + 1,
                         "frames": sorted(C.frame_of_date(t) for t in v["times"]),
                         "el": 16 + 40 * (i * .381966 % 1.0), "az0": (h % 1000) / 1000 * 150 - 75,
                         "speed": (2.2 + (h // 1000 % 100) / 100 * 2.4) * (1 if h // 7 % 2 else -1), "i": i})
@@ -367,6 +390,8 @@ class Sky:
         recent = []
         for m in self.machines:
             on = min(max((f - m["born"]) / 12, 0.0), 1.0)
+            if film is not None and f >= m["born"] and film - m["seen"] > -6:
+                on = max(on, min((film - m["seen"] + 6) / 6, 1.0))
             for ob in (m["ob"], m["label"]):
                 ob.hide_render = on <= 0
             if on <= 0:
@@ -389,11 +414,11 @@ class Sky:
             age = (film - m["seen"]) if film is not None else -1
             hello = min(max(age / 6, 0.0), 1.0) * min(max((96 - age) / 24, 0.0), 1.0) if age >= 0 else 0.0
             shown = max(faces, hello)
-            size = FAR * math.radians(.1 + .16 * m["big"]) * (1 + shown * 1.2)
+            size = FAR * math.radians(.16 + .26 * m["big"]) * (1 + shown * 1.4)
             m["ob"].scale = (size, size, size)
             blink = .75 + .25 * math.sin(sweep * 7 + m["i"] * 2.1)             # they blink; people do not
             m["em"].default_value = on * (14 + 30 * m["big"]) * blink * (1 + 2.5 * pulse) * (1 + 3 * hello)
-            text = FAR * math.radians(.42 * (1 + .9 * hello))
+            text = FAR * math.radians(.5 * (1 + 1.1 * hello))
             m["label"].rotation_quaternion = rot
             m["label"].scale = (text, text, text)
             m["label"].location = m["ob"].location - up * (size * .5 + text * 1.2)
@@ -414,9 +439,10 @@ class Sky:
             ob.data.update()
             ob.hide_render = False
 
-    def update(self, f, faces=0.0, front=None, gather=0.0, sweep=0.0, calm=1.0, film=None):
+    def update(self, f, faces=0.0, front=None, gather=0.0, sweep=0.0, calm=1.0, film=None, dance=0.0):
         """World frame f, film frame film; faces 0..1 opens the stars into portraits and names; front is
-        the world position of the canyon's glowing front (streaks end there)."""
+        the world position of the canyon's glowing front (streaks end there); dance 0..1 makes the stars of
+        whoever is at work this year (2026) flash on every beat of the song."""
         from mathutils import Vector
         import bisect
         dg = bpy.context.evaluated_depsgraph_get()
@@ -430,6 +456,8 @@ class Sky:
             # arriving: for its first three seconds of film a star shows who it is, then closes to a
             # point of light; counted on the film's clock, so it reads however fast the years go by
             age = (film - s["seen"]) if film is not None else -1
+            if film is not None and f >= s["born"] and age > -6:   # and fully lit by then, however slow the years
+                on = max(on, min((age + 6) / 6, 1.0))
             hello = min(max(age / 8, 0.0), 1.0) * min(max((72 - age) / 20, 0.0), 1.0) if age >= 0 and on > 0 else 0.0
             every = faces
             faces = max(every, hello * hello * (3 - 2 * hello))
@@ -445,17 +473,21 @@ class Sky:
             # a little later for every next one, so they leave like a flock
             g = min(max(gather * 1.6 - .6 * (self.stars.index(s) / len(self.stars)), 0.0), 1.0)
             g = g * g * (3 - 2 * g)
-            at = [s["home"][k] + (s["apart"][k] - s["home"][k]) * faces for k in range(3)]
+            at = [s["home"][k] + (s["apart"][k] - s["home"][k]) * every for k in range(3)]   # arriving: at home
             s["ob"].location = [at[k] + (s["slot"][k] - at[k]) * g for k in range(3)]
             s["tint"].inputs["Factor"].default_value = .6 * g
             s["ob"].rotation_quaternion = rot
-            ang = (.2 + .4 * s["big"]) * (1 + .6 * pulse)            # degrees across, as a star
+            bounce = 0.0
+            if dance and film is not None and s["now"]:
+                phase = (C.t_of(film) / shots.BEAT) % 1.0
+                bounce = dance * math.exp(-phase * shots.BEAT / .09)
+            ang = (.2 + .4 * s["big"]) * (1 + .6 * pulse + .8 * bounce)   # degrees across, as a star
             ang = ang + (s["port"] * (1 + .15 * max(faces - every, 0.0)) - ang) * faces   # and as a portrait
             size = FAR * math.radians(ang) * (2.6 - 1.6 * faces)      # the quad holds the star's whole glow
             size = size + (s["cell"] / .9 - size) * g                  # in the logo: one cell each
             s["ob"].scale = (size, size, size)
             s["face"].default_value = faces
-            s["level"].default_value = on * (5 + 22 * s["big"]) * (1 + 3 * pulse)
+            s["level"].default_value = on * (5 + 22 * s["big"]) * (1 + 3 * pulse + 4 * bounce)
             # alone in the sky a name can be large; among all the others it takes the room it has
             text = FAR * math.radians(s["text"] * (1 + .3 * max(faces - every, 0.0)))
             s["label"].rotation_quaternion = rot
@@ -463,9 +495,19 @@ class Sky:
             s["label"].location = Vector(s["ob"].location) - up * (size * .5 + text * (.25 + s["shape"][2]))
             s["name"].default_value = 2.2 * faces * on * (1 - g)
             s["label"].hide_render = faces * on * (1 - g) < .02
+            if s["lang"]:   # only while they arrive: in the crowd at the end a face and a name are enough
+                say = hello * hello * (3 - 2 * hello) * on if every < .5 else 0.0
+                small = text * .6
+                foot = (text * s["shape"][1] * .5 if s["picture"]
+                        else text * (.92 * (s["lines"] - 1) + .85))                   # the bottom of the name
+                s["lang"].rotation_quaternion = rot
+                s["lang"].scale = (small, small, small)
+                s["lang"].location = Vector(s["label"].location) - up * (foot + small * .35)
+                s["lang_em"].default_value = 2.0 * say
+                s["lang"].hide_render = say < .02
             faces = every
-        # a first commit: a bright line runs from the newcomer's star down to the front, and stays as a
-        # thread for as long as the star says who it is
+        # a first commit: a bright line runs from the newcomer's star down to the front, and thins to a
+        # thread that is gone in a second or two
         greeting.sort(key=lambda r: r[0])
         for k, ob in enumerate(self.firsts):
             if front is None or k >= len(greeting):
@@ -476,7 +518,7 @@ class Sky:
             a = a + (b - a).normalized() * s["ob"].scale[0] * .55   # from the portrait's edge, not across the face
             head = a + (b - a) * min(age / 9, 1.0)
             side = (b - a).cross(eye - a).normalized()
-            thick = (.0013 * math.exp(-max(age - 9, 0) / 14) + .00035) * hello
+            thick = (.0013 * math.exp(-max(age - 9, 0) / 14) + .00035 * math.exp(-max(age - 9, 0) / 24)) * hello
             w0, w1 = (a - eye).length * thick, (head - eye).length * thick * .5
             ob.data.vertices[0].co, ob.data.vertices[1].co = a - side * w0, a + side * w0
             ob.data.vertices[2].co, ob.data.vertices[3].co = head + side * w1, head - side * w1

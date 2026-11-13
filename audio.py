@@ -1,62 +1,51 @@
 #!/usr/bin/env python3
-"""The soundtrack of the world, generated from the same clock as the picture.
+"""The song of the 2.0 film, the party: a band that grows as the people come, on the picture's own bars.
 
-audio.py [OUT.wav]   (default audio.wav; 48 kHz stereo, SECONDS long)
+audio.py [OUT.wav]   (default audio.wav; 48 kHz stereo, the film's length)
 
-One drone in D that changes chord with the chapters, wind over the canyon
-and crickets and hum in town, and a voice for each part, from their own
-films: the canyon pings for every commit (pitch by author) and rumbles in
-2026, the city blips for every test that lands and sets off fireworks, the
-planets ring a bell for every new class and swell when one is torn off
-another. Every release booms once for all three. The parts the camera is
-on are loudest; a wide shot hears them all.
+One tune in D at 144 beats a minute (shots.BPM), in two halves: A hops, B sings. The film is cut on its bars,
+so every chapter is a stretch of the song:
+
+- the first commit: a music box plays A alone, from the bar the first star lights; a second voice joins when
+  the next two people do
+- 2014 - 2015: a polka band takes it up, tuba and accordion, oom-pah
+- 2016 - 2018: the accordion has the tune, the polka in full
+- 2019: strangers, a ska breakdown, B on a plucked string
+- Weblate: B over a ska beat, the tune passed from instrument to instrument as the languages come in
+- 2021 - 2022: the long wait, B minor, a music box and a ticking hat
+- 2023: v1.4.0, the horns
+- 2024 - 2025: the music box again, over the band played softly
+- 2026: the machines as chiptune; then everyone at once, a tone higher
+- the app: a lighter verse
+- the party: over a long dominant the machines' blips are turned away at the lock, the people's notes climb
+  into it, and on the downbeat it opens: the whole band, a tone up, the fireworks, a heart that beats with the
+  kick drum; it snaps shut on the last chord, and the music box has the last word
+
+Everyone who arrives rings a note of the chord on their eighth note, every machine blips on its sixteenth.
 """
-import random
+import hashlib
+import json
+import math
+import os
 import sys
 import wave
-from datetime import datetime
 
 import numpy as np
 from scipy import signal
 
 import clock as C
 import shots
-from canyon import timeline as CANYON
-from city import timeline as CITY
-from planets import system as S
-from planets import timeline as PLANETS
+from stars import party as PARTY
+from stars.people import people
 
+HERE = os.path.dirname(os.path.abspath(__file__))
 SR = 48000
 SECONDS = shots.FILM_SECONDS
-N = int(SECONDS * SR)
-T = np.arange(N) / SR
-# the world's second at every film frame: sounds of the world play where
-# the film passes their moment going forwards, so a replay sounds again
-WS = np.array([shots.world_sec(C.t_of(f)) for f in range(1, shots.FILM_FRAMES + 2)])
-FT = np.array([C.t_of(f) for f in range(1, shots.FILM_FRAMES + 2)])
-
-
-SHOT = np.array([shots.shot_index(t) for t in FT])
-
-
-def film_times(w):
-    a, b = WS[:-1], WS[1:]
-    i = np.nonzero((a < w) & (b >= w) & (SHOT[:-1] == SHOT[1:]))[0]  # not across a cut
-    return list(FT[i] + (w - a[i]) / (b[i] - a[i]) / C.FPS)
-rng = np.random.default_rng(2014)
-rnd = random.Random(5246)
-
-
-def keyed(keys):
-    """Smooth envelope over the whole film from (film second, value) keys."""
-    grid = np.arange(0, SECONDS + 1, 0.05)
-    return np.interp(T, grid, [C.interp(keys, t) for t in grid])
-
-
-def per_world_second(fn):
-    """An envelope fn(world second), as the film shows the world's clock."""
-    grid = np.arange(0, SECONDS + 1, 0.05)
-    return np.interp(T, grid, [fn(shots.world_sec(t)) for t in grid])
+N = int((SECONDS + 3) * SR)          # room for the tails; cut to the film at the end
+BEAT, BAR = shots.BEAT, shots.BAR
+rng = np.random.default_rng(144)
+OUT = np.zeros((N, 2))
+SEND = np.zeros((N, 2))              # to the room
 
 
 def lowpass(x, hz, order=2):
@@ -64,383 +53,575 @@ def lowpass(x, hz, order=2):
     return signal.lfilter(b, a, x)
 
 
-def bandpass(x, lo, hi, order=2):
-    b, a = signal.butter(order, [lo / (SR / 2), hi / (SR / 2)], btype="band")
+def highpass(x, hz, order=2):
+    b, a = signal.butter(order, hz / (SR / 2), btype="high")
     return signal.lfilter(b, a, x)
 
 
-def hz(midi):
-    return 440.0 * 2 ** ((midi - 69) / 12)
+def bandpass(x, lo, hi, order=2):
+    b, a = signal.butter(order, [lo / (SR / 2), min(hi, SR / 2.1) / (SR / 2)], btype="band")
+    return signal.lfilter(b, a, x)
 
 
-STEMS = {k: np.zeros((N, 2)) for k in ("bed", "canyon", "city", "planets", "all")}
+def hz(m):
+    return 440.0 * 2 ** ((m - 69) / 12)
 
 
-# shots where time races (the fast-forward): the world keeps its sounds to
-# itself there, or every commit and release would go off at once
-QUIET = [(shots.STARTS[i], shots.STARTS[i] + sh["dur"]) for i, sh in enumerate(shots.SHOTS)
-         if sh["opts"].get("quiet")]
+def tt(d):
+    return np.arange(int(d * SR)) / SR
 
 
-def add(stem, t, g, pan=0.5, amp=1.0, world=True):
-    """Mix mono g into a stem at world second t (at every film moment that
-    shows it), or at film second t with world=False; panned 0 .. 1."""
-    if world:
-        for tf in film_times(t):
-            if not any(a <= tf < b for a, b in QUIET):
-                add(stem, tf, g, pan, amp, world=False)
-        return
-    out = STEMS[stem]
-    i = int(t * SR)
-    if i >= N or i + len(g) <= 0:
+def put(t, g, pan=0.5, amp=1.0, wet=0.18):
+    """Mix mono g in at film second t, panned 0 (left) .. 1 (right) at equal power, with some to the room."""
+    i = int(round(t * SR))
+    if i >= N or len(g) == 0:
         return
     if i < 0:
         g, i = g[-i:], 0
     j = min(i + len(g), N)
-    out[i:j, 0] += g[:j - i] * amp * (1 - pan)
-    out[i:j, 1] += g[:j - i] * amp * pan
+    seg = g[:j - i] * amp
+    left, right = math.cos(pan * math.pi / 2), math.sin(pan * math.pi / 2)
+    OUT[i:j, 0] += seg * left
+    OUT[i:j, 1] += seg * right
+    if wet:
+        SEND[i:j, 0] += seg * left * wet
+        SEND[i:j, 1] += seg * right * wet
 
 
-def bell(stem, t, f0, amp, pan=0.5, decay=3.0, world=True):
-    L = int(decay * 2.5 * SR)
-    tt = np.arange(L) / SR
-    g = sum(a * np.sin(2 * np.pi * f0 * p * tt) * np.exp(-tt * (1 + p) / decay)
-            for p, a in ((1, 1), (2.76, 0.45), (5.4, 0.2), (8.9, 0.08)))
-    add(stem, t, g, pan, amp, world)
+def at(bar, beat=0.0):
+    """Film second of a beat of a bar of the song."""
+    return bar * BAR + beat * BEAT
 
 
-def boom(stem, t, amp, base=42, length=2.5, world=True):
-    L = int(length * SR)
-    tb = np.arange(L) / SR
-    fb = base * np.exp(-tb * 0.7) + 30
-    g = np.sin(2 * np.pi * np.cumsum(fb) / SR) * np.exp(-tb * 1.8) * (1 - np.exp(-tb * 200))
-    add(stem, t, g, 0.5, amp, world)
+# ---------------------------------------------------------------- the instruments
+def partials(f, t, parts):
+    """A sum of (frequency ratio, amplitude, decay per second) sines."""
+    out = np.zeros_like(t)
+    for r, a, d in parts:
+        if f * r < SR / 2.3:
+            out += a * np.sin(2 * np.pi * f * r * t + rng.uniform(0, 6.28)) * np.exp(-t * d)
+    return out
 
 
-night = per_world_second(lambda w: 1 - C.dusk(w))
-erupt = per_world_second(C.eruption)
-size = per_world_second(lambda w: min(CITY.total_at(C.date_at(w * C.FPS + 1)) / 1256, 1))
-BOOM = film_times(C.CLIMAX)[0]  # the peak, once, in the wide
-TAIL = keyed([(0, 1), (SECONDS - 5, 1), (SECONDS - 1.5, 0.25), (SECONDS, 0)])  # the end
+def harmonics(f, t, n_max, weight, phase=None):
+    """Harmonics 1..n_max of f (or of a phase track), amplitude weight(n), below Nyquist."""
+    out = np.zeros_like(t)
+    ph = 2 * np.pi * f * t if phase is None else phase
+    p0 = rng.uniform(0, 6.28)
+    for n in range(1, n_max + 1):
+        if f * n > SR / 2.3:
+            break
+        w = weight(n)
+        if np.isscalar(w) and w == 0:
+            continue
+        out += w * np.sin(n * (ph + p0))
+    return out
 
 
-def crowd(times, window):
-    """For each time, how many of the times lie within the window of it."""
-    ts_ = np.sort(np.asarray(times))
-    return {t: int(np.searchsorted(ts_, t + window, "right") - np.searchsorted(ts_, t - window))
-            for t in times}
-
-# ---------------------------------------------------------------- the bed
-bed = STEMS["bed"]
-for ch in range(2):
-    w = rng.standard_normal(N)
-    lfo = 0.6 + 0.4 * np.sin(2 * np.pi * (0.07 + 0.01 * ch) * T + ch) * \
-        np.sin(2 * np.pi * 0.023 * T + 1.3)
-    wind = (lowpass(w, 380) * 2.5 + bandpass(w, 500, 1800) * 0.25) * lfo
-    bed[:, ch] += wind * (0.10 + 0.08 * night) * (1 - 0.5 * erupt) * (1 - 0.5 * size) * TAIL
-
-ST = shots.STARTS
-CREDITS = ST[-1]                 # the lock's scene; its beats are those of stars/padlock.py
-OPEN = CREDITS + 12.3 + 0.8      # the shackle has swung open
-CHORDS = [  # (from film second, MIDI notes)
-    (0, [38, 45, 50, 53]),            # Dm: the first commit
-    (ST[2], [34, 41, 46, 50]),        # Bb: people join
-    (ST[3], [38, 45, 52]),            # Dm9, sparse: the quiet years, a full sky
-    (ST[4], [38, 45, 50, 53]),        # Dm: 2026, the machines
-    (ST[5], [34, 41, 46, 50, 53]),    # Bb: the city
-    (ST[6], [36, 43, 48, 52, 55]),    # C: September
-    (BOOM, [38, 45, 50, 54, 57]),     # D major: the peak
-    (ST[8], [38, 45, 52, 54, 57]),    # Dsus2/6: today
-    (ST[9], [41, 48, 53, 57, 60]),    # F: what it made
-    (CREDITS, [38, 45, 52, 57]),      # D, open fifths: up into the sky
-    (OPEN, [38, 45, 50, 54, 57, 62]),  # D major: it opens
-]
-# crossfades are centred on the change at equal power, so the level holds;
-# the peak's chord comes in on the boom itself. The two detuned voices of
-# every note lean left and right: wide, and still whole in mono.
-drone = np.zeros((N, 2))
-fade = int(2.5 * SR)
-for i, (t0, notes) in enumerate(CHORDS):
-    t1 = CHORDS[i + 1][0] if i + 1 < len(CHORDS) else SECONDS
-    lead = int(0.1 * SR) if t0 in (BOOM, OPEN) else fade
-    a = max(int(t0 * SR) - (0 if t0 in (BOOM, OPEN) else fade // 2), 0)
-    b = min(int(t1 * SR) + fade // 2, N)
-    tt = T[a:b]
-    g = np.ones(b - a)
-    if a:
-        g[:lead] = np.linspace(0, 1, lead) ** 0.5
-    if b < N:
-        g[-fade:] *= np.linspace(1, 0, fade) ** 0.5
-    for n in notes:
-        f = hz(n)
-        for h, amp in ((1, 1.0), (2, 0.35), (3, 0.12)):
-            for det, left in ((-0.6, 0.7), (0.6, 0.3)):
-                v = np.sin(2 * np.pi * (f * h + det) * tt + rng.uniform(0, 6.28)) * amp * g
-                drone[a:b, 0] += v * left
-                drone[a:b, 1] += v * (1 - left)
-drone = lowpass(drone.T, 1400).T / 15
-level = keyed([(0, 0), (2, 0.3), (ST[2], 0.4), (ST[3], 0.45), (ST[3] + 2, 0.3), (ST[4], 0.45), (ST[6], 0.6),
-               (BOOM, 0.9), (ST[8], 0.7), (ST[9], 0.5), (CREDITS, 0.5), (OPEN - 0.1, 0.55), (OPEN, 0.95),
-               (SECONDS - 4, 0.7), (SECONDS, 0)])
-bed += drone * level[:, None]
-
-# ---------------------------------------------------------------- canyon
-# a soft ping for every commit as the front passes it, pitched by author
-PENTA = [62, 64, 66, 69, 71, 74, 76, 78, 81, 83]  # D major pentatonic
-times = []
-for x, a in CANYON.DATA["commits"]:
-    t = C.t_of(CANYON.frame_of_x(x) + rnd.random())
-    if t < 8.0:  # the first commit's own, after its flare
-        t = 8.2 + rnd.uniform(0, 3)
-    times.append((t, a))
-counts = np.zeros(C.SECONDS + 1)
-for t, _ in times:
-    counts[min(int(t), C.SECONDS)] += 1
-L = int(0.35 * SR)
-tg = np.arange(L) / SR
-for t, a in times:
-    note = PENTA[(a * 7 + 3) % len(PENTA)] if a else PENTA[(int(t * 7) % 4) + 2]
-    f = hz(note) * (1 + rnd.uniform(-0.003, 0.003))
-    amp = 0.09 / np.sqrt(max(counts[min(int(t), C.SECONDS)], 1))
-    g = np.sin(2 * np.pi * f * tg) * np.exp(-tg * 14) * (1 - np.exp(-tg * 900))
-    g += 0.3 * np.sin(2 * np.pi * f * 2.01 * tg) * np.exp(-tg * 22)
-    add("canyon", t, g, rnd.uniform(0.15, 0.85), amp)
-
-bell("canyon", C.t_of(shots.FIRST_COMMIT_FLARE), hz(74), 0.22, decay=4.5)
-
-# CVE-2017-18021: the fault cracks open over a tritone that does not belong
-# to D, then v1.2.1 seals it and the tension resolves
-t_cve = C.t_of(CANYON.frame_of_x(CANYON.x_at_ts(datetime.fromisoformat("2017-12-22").timestamp())))
-t_fix = C.t_of(CANYON.frame_of_x(CANYON.x_at_ts(datetime.fromisoformat("2018-01-04").timestamp())))
-L = int(0.9 * SR)
-tt = np.arange(L) / SR
-snap = (rng.random(L) < 0.02 * np.exp(-tt * 6)) * rng.standard_normal(L)
-snap = bandpass(snap, 700, 7000) * 6 + bandpass(rng.standard_normal(L), 150, 900) \
-    * np.exp(-tt * 9) * 0.5
-L2 = int(1.6 * SR)
-t2 = np.arange(L2) / SR
-cluster = sum(np.sin(2 * np.pi * hz(n) * t2 + p) for n, p in ((56, 0), (62, 1.1), (63, 2.3)))
-cluster *= np.minimum(t2 / 0.05, 1) * np.exp(-t2 * 1.8) * 0.05
-add("canyon", t_cve, snap, 0.45, 0.14)
-add("canyon", t_cve - 0.9, snap[::-1], 0.55, 0.06)  # and the strain before it
-add("canyon", t_cve, cluster, 0.5, 1.0)
-bell("canyon", t_fix + 0.1, hz(74), 0.12, decay=3.0)  # v1.2.1 seals it
-bell("canyon", t_fix + 0.12, hz(81), 0.06, decay=3.0)
-
-# the 2026 eruption: rumble and crackle
-rum = lowpass(rng.standard_normal(N), 90, 4) * 6 + 0.4 * np.sin(2 * np.pi * 33 * T)
-rum *= 0.7 + 0.3 * np.sin(2 * np.pi * 0.31 * T) * np.sin(2 * np.pi * 0.13 * T)
-crack = (rng.random(N) < 0.0009).astype(float) * rng.standard_normal(N)
-crack = np.tanh(bandpass(crack, 900, 6000) * 9 / 3) * 3  # no click louder than the boom
-for ch in range(2):
-    STEMS["canyon"][:, ch] += np.roll(crack, ch * 37) * erupt ** 1.5 * 0.08
-# The rumble is the ground under everything, so it does not jump with the
-# cuts as the voices do; it draws back before the peak so the boom has
-# somewhere to come from, and settles after it.
-RUMBLE = rum * erupt * 0.24 * TAIL * keyed([
-    (0, 1.0), (BOOM - 3.0, 1.0), (BOOM - 0.4, 0.3),
-    (BOOM, 1.0), (BOOM + 8.0, 0.6), (SECONDS, 0.6)])
-
-# ---------------------------------------------------------------- city
-for ch in range(2):
-    # crickets until the city drowns them, and its hum as it grows
-    chirp = np.sin(2 * np.pi * (4300 + 180 * ch) * T)
-    gate = (np.sin(2 * np.pi * 21 * T + ch) > 0.2) * \
-        (np.sin(2 * np.pi * (0.43 + 0.07 * ch) * T + 2 * ch) > 0.35)
-    STEMS["city"][:, ch] += lowpass(gate.astype(float), 300) * chirp * 0.012 * night * (1 - 0.6 * size)
-    hum = lowpass(rng.standard_normal(N), 160, 3) * 3 + 0.25 * np.sin(2 * np.pi * (55 + ch * 0.3) * T)
-    STEMS["city"][:, ch] += hum * (0.01 + 0.07 * size) * TAIL
-
-PENTA_T = [62, 64, 66, 69, 71, 74, 76, 78, 81, 83, 86]
-events = CITY.lit_events()
-per_sec = np.zeros(C.SECONDS + 1)
-for f, _, _ in events:
-    per_sec[min(int(C.t_of(f)), C.SECONDS)] += 1
-L = int(0.3 * SR)
-tg = np.arange(L) / SR
-for f, suite, k in events:
-    t = C.t_of(f) + rnd.uniform(0, 1 / C.FPS)
-    si = CITY.SUITES.index(suite)
-    fr = hz(PENTA_T[(si * 3 + k % 3) % len(PENTA_T)]) * (1 + rnd.uniform(-0.002, 0.002))
-    amp = 0.1 / max(per_sec[min(int(t), C.SECONDS)], 1) ** 0.35  # many sound like many
-    g = np.sin(2 * np.pi * fr * tg) * np.exp(-tg * 16) * (1 - np.exp(-tg * 900))
-    g += 0.25 * np.sin(2 * np.pi * fr * 3.0 * tg) * np.exp(-tg * 30)
-    add("city", t, g, 0.5 + 0.35 * np.sin(si * 1.7), amp)
-bell("city", C.t_of(events[0][0]), hz(74), 0.2, decay=4.5)  # the first test
-
-for f0, name in CITY.releases() + CITY.finale():
-    t = C.t_of(f0) + (0 if name == "finale" else rnd.uniform(0, 4) / C.FPS)
-    big = "rc" not in name and "beta" not in name
-    wl = int(0.5 * SR)
-    tw = np.arange(wl) / SR
-    whistle = np.sin(2 * np.pi * np.cumsum(1200 + 1600 * tw / 0.5) / SR) * np.linspace(0, 1, wl) * 0.025
-    Lp = int(1.6 * SR)
-    tp = np.arange(Lp) / SR
-    pop = lowpass(rng.standard_normal(Lp), 900, 2) * np.exp(-tp * 9) * (0.5 if big else 0.3)
-    crk = (rng.random(Lp) < 0.004 * np.exp(-tp * 1.5)) * rng.standard_normal(Lp)
-    crk = np.tanh(bandpass(crk, 1500, 9000) * 2.5 / 0.8) * 0.8
-    pan = rnd.uniform(0.25, 0.75)
-    for tf in film_times(t):  # the whistle belongs to its pop, once per pop
-        if not any(a <= tf < b for a, b in QUIET):
-            add("city", tf - 0.5, whistle, pan, world=False)
-    add("city", t, pop + crk, pan, 0.5)
-
-# ---------------------------------------------------------------- planets
-R = max(S.ORBIT.values())
-STEPS = [50, 52, 54, 57, 59, 62, 64, 66, 69, 71, 74, 76, 78, 81]
-FIRST = C.t_of(shots.FIRST_COMMIT_FLARE)
-BORN = {k: max(C.t_of(PLANETS.BIRTH[k]), FIRST + 0.4) for k in S.ORDER}  # after the first bell
-TOGETHER = crowd(list(BORN.values()), 0.5)
-for k in S.ORDER:
-    t = BORN[k]
-    pan = 0.5 + 0.35 * np.sin(S.PHASE[k])
-    note = STEPS[int((S.ORBIT[k] - 4.2) / (R - 4.2) * (len(STEPS) - 1))]
-    big = min(S.SIZES[-1].get(k, 300) / 1500, 1.0)
-    if k in S.DONOR:
-        # torn off its donor: a swell of filtered noise, then the bell
-        Ls = int(1.2 * SR)
-        ts_ = np.arange(Ls) / SR
-        sw = bandpass(rng.standard_normal(Ls), 300, 2500) * np.sin(np.pi * ts_ / 1.2) ** 2
-        sweep = np.sin(2 * np.pi * np.cumsum(90 + 140 * ts_ / 1.2) / SR) * np.sin(np.pi * ts_ / 1.2) ** 2
-        add("planets", max(t - 0.6, 0), sw * 0.05 + sweep * 0.08, pan)
-    bell("planets", t, hz(note), (0.05 + 0.07 * big) / TOGETHER[t] ** 0.5, pan,
-         decay=2.0 + 2.5 * big)
-
-for k, f in PLANETS.DEATH.items():
-    Lf = int(PLANETS.FALL / C.FPS * SR)
-    tf = np.arange(Lf) / SR
-    fr = 330 * np.exp(-tf * 1.2)
-    g = np.sin(2 * np.pi * np.cumsum(fr) / SR) * np.exp(-tf * 1.0) * (1 - np.exp(-tf * 40))
-    add("planets", C.t_of(f), g, 0.5 + 0.35 * np.sin(S.PHASE[k]), 0.06)
-
-# a faint high shimmer: space
-space = bandpass(rng.standard_normal(N), 5000, 11000)
-for ch in range(2):
-    STEMS["planets"][:, ch] += np.roll(space, ch * 997) * 0.006
-
-# ---------------------------------------------------------------- all three
-# every release: one boom and one bell, heard everywhere
-RELEASED = crowd([C.t_of(f0) for f0, _ in PLANETS.releases()], 0.75)
-for f0, name in PLANETS.releases():
-    t = C.t_of(f0)
-    big = "rc" not in name and "beta" not in name
-    boom("all", t, (0.25 if big else 0.14) / RELEASED[t] ** 0.5)
-    Lb = int(2.5 * SR)
-    tb = np.arange(Lb) / SR
-    add("all", t, bandpass(rng.standard_normal(Lb), 3000, 9000) * np.exp(-tb * 2.5) * 0.15,
-        rnd.uniform(0.4, 0.6), 0.6 if big else 0.3)
-    bell("all", t + 0.02, hz(81 if big else 86), 0.07, decay=2.5)
-
-# September: a riser into the peak, a deep boom under three bells
-rise = keyed([(0, 0), (shots.film(101), 0), (BOOM - 0.05, 1), (BOOM + 0.3, 0), (SECONDS, 0)])
-noise = bandpass(rng.standard_normal(N), 400, 6000)
-for ch in range(2):
-    STEMS["all"][:, ch] += np.roll(noise, ch * 31) * rise ** 2 * 0.09
-boom("all", BOOM, 0.6, base=48, length=3.0, world=False)
-bell("all", BOOM, hz(74), 0.16, 0.45, decay=5, world=False)
-bell("all", BOOM + 0.02, hz(78), 0.1, 0.55, decay=5, world=False)
-bell("all", BOOM + 0.04, hz(81), 0.08, 0.5, decay=5, world=False)
-
-# ---------------------------------------------------------------- the people, the machines, the lock
-import hashlib  # noqa: E402
-import json  # noqa: E402
-import os  # noqa: E402
-
-from stars.people import people  # noqa: E402
-
-FOLK = people()
-MACHINES = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "stars", "machines.json")))
-SCALE = [62, 64, 66, 69, 71, 74, 76, 78, 81, 83]   # D major pentatonic, two octaves
+def rise(t, a):
+    return np.minimum(t / a, 1.0)
 
 
-def arrives(t):
-    """The film second at which the story first reaches unix time t."""
-    return shots.film(C.t_of(C.frame_of_date(t)))
+def gate(t, d, rel):
+    """1 for d seconds, then an exponential release of rel seconds."""
+    return np.where(t < d, 1.0, np.exp(-(t - d) / rel))
 
 
-def blip(f0, length=0.16):
-    """A machine's voice: two square tones, short and dry."""
-    tt = np.arange(int(length * SR)) / SR
-    g = np.sign(np.sin(2 * np.pi * f0 * tt)) * (tt < length / 2) + np.sign(np.sin(2 * np.pi * f0 * 1.5 * tt)) * (tt >= length / 2)
-    return lowpass(g * np.exp(-tt * 14), 5000)
+def musicbox(m, d=0.0):
+    t = tt(1.8)
+    return partials(hz(m), t, [(1, 1, 2.0), (2, .22, 4), (3, .06, 6), (4.18, .14, 9), (6.3, .05, 14)]) * rise(t, .002)
 
 
-# a soft bell for everyone who arrives, a dry blip for every machine
-for n, p in enumerate(FOLK):
-    h = int(hashlib.sha1(p["name"].encode()).hexdigest(), 16)
-    t = shots.greets(C.t_of(C.frame_of_date(p["first"])), p["name"])   # as its star says who it is
-    if t < CREDITS:
-        bell("all", t, hz(SCALE[h % len(SCALE)]), 0.035, 0.2 + 0.6 * (h // 97 % 100) / 100, decay=1.6, world=False)
-for n, (name, m) in enumerate(sorted(MACHINES.items(), key=lambda kv: kv[1]["times"][0])):
-    t = arrives(m["times"][0])
-    if t < CREDITS:
-        add("all", t, blip(hz(86 + n % 5)), 0.3 + 0.4 * (n % 7) / 6, 0.035, world=False)
+def glock(m, d=0.0):
+    t = tt(1.4)
+    return partials(hz(m), t, [(1, 1, 2.4), (2.76, .35, 6), (5.4, .12, 12), (8.9, .05, 20)]) * rise(t, .001)
 
-# the lock. The machines try it: a click each as it hits, and the lock rattles; no.
-tk = np.arange(int(0.12 * SR)) / SR
-click = bandpass(rng.standard_normal(len(tk)), 2500, 7000) * np.exp(-tk * 60)
+
+def pluck(m, d=0.0):
+    """A muted string, short."""
+    t = tt(.5)
+    return partials(hz(m), t, [(1, 1, 9), (2, .6, 14), (3, .35, 20), (4, .2, 28), (5, .1, 36)]) * rise(t, .002)
+
+
+def accordion(m, d):
+    """Three reeds a hair apart (musette), bellows breathing."""
+    f, t = hz(m), tt(d + .1)
+    w = lambda n: n ** -.8 * (1.7 if 3 <= n <= 7 else 1.0)
+    g = sum(harmonics(f * c, t, 16, w) for c in (.9966, 1.0, 1.0034)) / 3
+    return g * rise(t, .025) * gate(t, d, .03) * (1 + .05 * np.sin(2 * np.pi * 5.2 * t)) * .45
+
+
+def horn(m, d, bright=1.0):
+    """Brass: brighter as it blows, a vibrato once the note has settled."""
+    f, t = hz(m), tt(d + .15)
+    env = rise(t, .035) * (1 - .12 * np.minimum(t / .3, 1.0)) * gate(t, d, .04)
+    b = bright * (.3 + .7 * env)
+    vib = 1 + .003 * np.sin(2 * np.pi * 5.5 * t) * np.clip((t - .15) / .2, 0, 1)
+    ph = 2 * np.pi * f * np.cumsum(vib) / SR
+    return harmonics(f, t, 18, lambda n: np.exp(-(n - 1) / (1 + 9 * b)) / n, ph) * env * .55
+
+
+def flute(m, d):
+    f, t = hz(m), tt(d + .12)
+    vib = 1 + .004 * np.sin(2 * np.pi * 5 * t) * np.minimum(t / .3, 1.0)
+    ph = 2 * np.pi * f * np.cumsum(vib) / SR
+    g = np.sin(ph) + .15 * np.sin(2 * ph) + .06 * np.sin(3 * ph)
+    breath = bandpass(rng.standard_normal(len(t)), f * .8, f * 3) * .25
+    return (g + breath) * rise(t, .04) * gate(t, d, .04) * .55
+
+
+def chip(m, d, duty=.25):
+    """A square-ish pulse, as an old games machine would play it."""
+    f, t = hz(m), tt(d)
+    g = harmonics(f, t, 40, lambda n: math.sin(math.pi * n * duty) / n)
+    env = np.ones_like(t)
+    k = min(int(.004 * SR), len(t) // 2)
+    if k:
+        env[:k], env[-k:] = np.linspace(0, 1, k), np.linspace(1, 0, k)
+    return g * env * .45
+
+
+def upright(m, d):
+    f, t = hz(m), tt(d + .06)
+    g = partials(f, t, [(1, 1, 2.5), (2, .55, 4), (3, .3, 6), (4, .14, 9), (5, .08, 12)])
+    thump = lowpass(rng.standard_normal(len(t)) * np.exp(-t * 80), 300) * .6
+    return (g + thump) * rise(t, .004) * gate(t, d, .03)
+
+
+def tuba(m, d):
+    return horn(m, d, bright=.3) * 1.5
+
+
+def synthbass(m, d):
+    f, t = hz(m), tt(d + .03)
+    g = harmonics(f, t, 24, lambda n: (1 / n if n % 2 else .3 / n) * math.exp(-n / 6))
+    return g * rise(t, .003) * np.exp(-t * 3) * gate(t, d, .015)
+
+
+def pad(notes, d, amp=.3):
+    """Soft strings: three detuned saws a note, slow to come and go."""
+    t = tt(d + .8)
+    g = np.zeros_like(t)
+    for m in notes:
+        for c in (.997, 1.0, 1.003):
+            g += harmonics(hz(m) * c, t, 8, lambda n: n ** -1.4)
+    env = np.minimum(t / .45, 1.0) * gate(t, d, .25)
+    return lowpass(g, 2500) * env * amp / (3 * len(notes))
+
+
+def kick(a=1.0):
+    t = tt(.4)
+    ph = 2 * np.pi * np.cumsum(45 + 95 * np.exp(-t * 30)) / SR
+    return (np.sin(ph) * np.exp(-t * 7) + .25 * rng.standard_normal(len(t)) * np.exp(-t * 300)) * a
+
+
+def snare(a=1.0):
+    t = tt(.25)
+    return (bandpass(rng.standard_normal(len(t)), 1200, 7000) * np.exp(-t * 18) * 1.3
+            + np.sin(2 * np.pi * 185 * t) * np.exp(-t * 25) * .5) * a
+
+
+def rim(a=1.0):
+    t = tt(.08)
+    return (bandpass(rng.standard_normal(len(t)), 1500, 4000) * np.exp(-t * 90) * 2
+            + np.sin(2 * np.pi * 820 * t) * np.exp(-t * 70) * .6) * a
+
+
+def hat(a=1.0, opened=False):
+    t = tt(.35 if opened else .06)
+    return highpass(rng.standard_normal(len(t)), 7000) * np.exp(-t * (9 if opened else 70)) * a
+
+
+def crash(a=1.0):
+    t = tt(2.6)
+    return highpass(rng.standard_normal(len(t)), 3500) * np.exp(-t * 1.6) * a * .6
+
+
+def clap(a=1.0):
+    t = tt(.25)
+    env = sum((t >= o) * np.exp(-np.maximum(t - o, 0) * 120) for o in (0, .011, .023))
+    env = env + (t >= .03) * np.exp(-np.maximum(t - .03, 0) * 20) * .6
+    return bandpass(rng.standard_normal(len(t)), 900, 5000) * env * a * .7
+
+
+def tom(m, a=1.0):
+    t = tt(.4)
+    ph = 2 * np.pi * np.cumsum(hz(m) * (1 + .5 * np.exp(-t * 20))) / SR
+    return np.sin(ph) * np.exp(-t * 9) * a
+
+
+def boom(a=1.0, base=48, length=2.5):
+    t = tt(length)
+    fb = base * np.exp(-t * .7) + 30
+    return np.sin(2 * np.pi * np.cumsum(fb) / SR) * np.exp(-t * 1.8) * (1 - np.exp(-t * 200)) * a
+
+
+VOICES = {"musicbox": musicbox, "glock": glock, "pluck": pluck, "accordion": accordion, "horn": horn,
+          "flute": flute, "chip": chip}
+
+# ---------------------------------------------------------------- the tune
+PC = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
+QUALITY = {"": (0, 4, 7), "m": (0, 3, 7), "7": (0, 4, 7, 10), "sus4": (0, 5, 7)}
+SCALE = (2, 4, 6, 7, 9, 11, 1)   # D major
+
+
+def midi(name):
+    """"F#5" -> 78."""
+    pc, i = PC[name[0]], 1
+    if name[1] in "#b":
+        pc, i = pc + (1 if name[1] == "#" else -1), 2
+    return 12 * (int(name[i:]) + 1) + pc
+
+
+def chord(name, key=0):
+    """"F#m" -> (pitch class of the root, intervals), transposed by key semitones."""
+    i = 2 if len(name) > 1 and name[1] in "#b" else 1
+    root = (PC[name[0]] + (1 if name[1:i] == "#" else -1 if name[1:i] == "b" else 0) + key) % 12
+    return root, QUALITY[name[i:]]
+
+
+def voicing(name, key=0, lo=62, hi=75):
+    """The chord's notes, close together between lo and hi."""
+    root, iv = chord(name, key)
+    return sorted(m for m in range(lo, hi + 1) if (m - root) % 12 in iv)[:len(iv)]
+
+
+def bass_note(name, key=0, interval=0, lo=38):
+    root, _ = chord(name, key)
+    return lo + (root + interval - lo) % 12
+
+
+def third_below(m, key=0):
+    """The note two steps down the major scale of the key (a diatonic third below)."""
+    scale = sorted((p + key) % 12 for p in SCALE)
+    m2 = m - 1
+    steps = 0
+    while steps < 2:
+        if m2 % 12 in scale:
+            steps += 1
+            if steps == 2:
+                return m2
+        m2 -= 1
+    return m - 3
+
+
+# (chords of the bar, its melody as eighth notes: a note, "-" to hold it, "." to rest). "G A" is G then A.
+A = [("D", "F#5 F#5 . A5 . F#5 E5 D5"), ("D", "E5 . F#5 . D5 - - ."), ("G", "G5 G5 . B5 . G5 F#5 E5"),
+     ("A", "F#5 . E5 . C#5 - A4 ."), ("D", "F#5 F#5 . A5 . F#5 E5 D5"), ("Bm", "B5 . A5 . F#5 - D5 ."),
+     ("G A", "G5 . F#5 G5 E5 . C#5 E5"), ("D", "D5 - - . A4 . D5 .")]
+B = [("Bm", "D5 - C#5 - B4 - F#4 -"), ("G", "G4 - B4 - D5 - G5 -"), ("D", "F#5 - - E5 D5 - A4 -"),
+     ("A", "C#5 - E5 - A5 - - ."), ("Bm", "B5 - A5 - F#5 - D5 -"), ("G", "G5 - F#5 - E5 - D5 -"),
+     ("Em A", "E5 - G5 - C#5 - E5 -"), ("D", "D5 - - - - - . .")]
+WAIT = [("Bm", "D5 - - - B4 - - -"), ("G", "D5 - - - E5 - D5 -"), ("Bm", "F#5 - - - D5 - - -"),
+        ("A", "E5 - - - C#5 - - -")]
+SIX = [A[i] for i in (0, 1, 2, 3, 6, 7)]   # A, its middle left out: six bars that still come home
+
+
+def notes_of(bar, line, key=0):
+    """[(film second, midi, seconds)] of a bar's melody."""
+    out, toks = [], line.split()
+    for k, tok in enumerate(toks):
+        if tok in "-.":
+            continue
+        n = 1
+        while k + n < len(toks) and toks[k + n] == "-":
+            n += 1
+        out.append((at(bar, k / 2), midi(tok) + key, n * BEAT / 2))
+    return out
+
+
+def halves(name):
+    """[(beat, chord)] of a bar: "G A" is G on beat 0, A on beat 2."""
+    parts = name.split()
+    return [(0, parts[0])] if len(parts) == 1 else [(0, parts[0]), (2, parts[1])]
+
+
+CHORD_AT = {}   # half-bar -> (chord, key): what an arriving note has to fit
+
+
+def chords_for(bar, name, key):
+    for beat, c in halves(name):
+        CHORD_AT[bar * 2 + beat // 2] = (c, key)
+        if len(halves(name)) == 1:
+            CHORD_AT[bar * 2 + 1] = (c, key)
+
+
+# ---------------------------------------------------------------- the band
+def melody(voice, bar, line, key=0, amp=1.0, pan=.5, harmony=None, octave=0):
+    for t, m, d in notes_of(bar, line, key):
+        put(t, VOICES[voice](m + 12 * octave, d), pan, amp)
+        if harmony:
+            put(t, VOICES[harmony](third_below(m, key) + 12 * octave, d), 1 - pan, amp * .6)
+
+
+def comp(style, bar, name, key=0, amp=1.0):
+    for beat, c in halves(name):
+        span = 4 if len(halves(name)) == 1 else 2
+        vo = voicing(c, key)
+        if style == "pah":          # polka: the chord on the off beats, on the accordion
+            for b in range(beat + 1, beat + span, 2):
+                for m in vo:
+                    put(at(bar, b), accordion(m, BEAT * .45), .6, amp * .32)
+        elif style == "skank":      # ska: an organ chop on every and
+            for b in range(beat, beat + span):
+                for m in vo:
+                    put(at(bar, b + .5), organ_chop(m), .38 if b % 2 else .62, amp * .3)
+        elif style == "pad":
+            put(at(bar, beat), pad(vo, span * BEAT), .5, amp)
+        elif style == "hold":       # the accordion holds the chord's top under the tune
+            for m in vo[1:]:
+                put(at(bar, beat), accordion(m, span * BEAT * .95), .7, amp * .12)
+        elif style == "arp":        # the machines: up and down the chord in sixteenths
+            up = [m + 12 for m in vo] + [vo[0] + 24]
+            seq = up + up[-2:0:-1]
+            for k in range(span * 4):
+                put(at(bar, beat + k / 4), chip(seq[k % len(seq)], BEAT / 4 * .8, .125), .3 if k % 2 else .7, amp * .22)
+
+
+def organ_chop(m, d=.11):
+    t = tt(d + .05)
+    f = hz(m)
+    g = sum(a * np.sin(2 * np.pi * f * r * t) for r, a in ((1, 1), (2, .7), (3, .45), (4, .3), (6, .15), (8, .1))
+            if f * r < SR / 2.3)
+    click = rng.standard_normal(len(t)) * np.exp(-t * 900) * .3
+    return (g * rise(t, .003) * gate(t, d, .012) + click) * .5
+
+
+def bass(style, bar, name, key=0, amp=1.0):
+    parts = halves(name)
+    for beat, c in parts:
+        span = 4 if len(parts) == 1 else 2
+        r = bass_note(c, key)
+        if style == "oom":          # polka: the root, then the fifth
+            for k, b in enumerate(range(beat, beat + span, 2)):
+                put(at(bar, b), tuba(r + (7 if k % 2 else 0) - 12 * (k % 2 == 1 and r + 7 > 50), BEAT * .8), .5, amp * .9)
+        elif style == "walk":       # ska: root, fifth, octave, fifth
+            steps = (0, 7, 12, 7)[:span]
+            for k, s in enumerate(steps):
+                put(at(bar, beat + k), upright(r + s, BEAT * .9), .5, amp)
+        elif style == "whole":
+            put(at(bar, beat), upright(r, span * BEAT * .95), .5, amp)
+        elif style == "synth":      # the machines: the root, an octave up on every and
+            for k in range(span * 2):
+                put(at(bar, beat + k / 2), synthbass(r + (12 if k % 2 else 0), BEAT * .4), .5, amp * .8)
+
+
+def drums(style, bar, amp=1.0, fill=False, crash_in=False):
+    if crash_in:
+        put(at(bar), crash(amp), .6, .9)
+    for b in range(4):
+        last = fill and b == 3
+        if style == "brush":
+            if b % 2:
+                put(at(bar, b), snare(.25 * amp), .45, 1.0)
+            else:
+                put(at(bar, b), kick(.5 * amp), .5, 1.0, wet=0)
+        elif style == "polka":
+            put(at(bar, b), (snare(.5 * amp) if b % 2 else kick(.8 * amp)), .45 if b % 2 else .5, 1.0, wet=.1)
+            put(at(bar, b + .5), hat(.25 * amp), .65, 1.0)
+        elif style in ("ska", "full"):
+            if b % 2 == 0:
+                put(at(bar, b), kick(amp), .5, 1.0, wet=0)
+            elif not last:
+                put(at(bar, b), snare(.7 * amp), .45, 1.0, wet=.15)
+                put(at(bar, b), rim(.4 * amp), .45, 1.0, wet=.15)
+            put(at(bar, b), hat(.25 * amp), .66, 1.0)
+            put(at(bar, b + .5), hat(.45 * amp, opened=(b == 3 and not last)), .66, 1.0)
+            if style == "full" and b % 2 == 1:
+                put(at(bar, b + .75), hat(.2 * amp), .7, 1.0)
+        elif style == "light":
+            if b == 0:
+                put(at(bar, b), kick(.6 * amp), .5, 1.0, wet=0)
+            if b % 2:
+                put(at(bar, b), rim(.5 * amp), .42, 1.0)
+            put(at(bar, b + .5), hat(.3 * amp), .66, 1.0)
+        elif style == "tick":       # the long wait: a clock
+            put(at(bar, b), hat(.22 * amp), .7 if b % 2 else .3, 1.0)
+            if b == 0 and bar % 2 == 0:
+                put(at(bar, b), kick(.5 * amp), .5, 1.0, wet=0)
+        elif style == "rim":
+            if b == 0:
+                put(at(bar, b), kick(.6 * amp), .5, 1.0, wet=0)
+            if b % 2:
+                put(at(bar, b), rim(.6 * amp), .42, 1.0)
+            put(at(bar, b + .5), hat(.25 * amp), .66, 1.0)
+        elif style == "machine":    # four on the floor, claps, sixteenths
+            put(at(bar, b), kick(amp), .5, 1.0, wet=0)
+            if b % 2:
+                put(at(bar, b), clap(.7 * amp), .5, 1.0)
+            for s in range(4):
+                put(at(bar, b + s / 4), hat((.35 if s == 2 else .15) * amp), .4 if s % 2 else .6, 1.0, wet=0)
+        if last and style != "tick":   # a fill into the next chapter
+            for s in range(4):
+                put(at(bar, 3 + s / 4), snare((.35 + .15 * s) * amp) if s % 2 == 0 else tom(50 - 3 * s, .6 * amp),
+                    .4 + .07 * s, 1.0)
+
+
+def section(name, bars, key=0, lead=None, harmony=None, octave=0, bass_style=None, comps=(), drum_style=None,
+            amp=1.0, lead_amp=1.0, crash_in=False):
+    """A chapter of the song: its shot's bars, playing bars of the tune. lead is a voice, or one voice per bar."""
+    b0 = round(shots.start(name) / BAR)
+    for k, (c, line) in enumerate(bars):
+        bar = b0 + k
+        chords_for(bar, c, key)
+        voice = lead[k] if isinstance(lead, (list, tuple)) else lead
+        if voice:
+            melody(voice, bar, line, key, .5 * amp * lead_amp, .5, harmony, octave)
+        if bass_style:
+            bass(bass_style, bar, c, key, .55 * amp)
+        for style in comps:
+            comp(style, bar, c, key, amp)
+        if drum_style:
+            drums(drum_style, bar, .8 * amp, fill=(k == len(bars) - 1), crash_in=crash_in and k == 0)
+    return b0
+
+
+# ---------------------------------------------------------------- the chapters
+# the first commit: bar 0 is the bare wall at dusk, a held D; from bar 1 the music box, alone
+b = round(shots.start("first") / BAR)
+chords_for(b, "D", 0)
+put(at(b), pad([50, 57, 62, 66], 5 * BAR, .1), .5, 1.0)
+for k, (c, line) in enumerate(A[:4]):
+    chords_for(b + 1 + k, c, 0)
+    melody("musicbox", b + 1 + k, line, amp=.3)
+    if k >= 2:   # the next evening, two more: a second voice, a third below
+        for t, m, d in notes_of(b + 1 + k, line):
+            put(t, musicbox(third_below(m)), .72, .16)
+section("early", A[4:], lead="musicbox", harmony="musicbox", bass_style="oom", comps=("pah",), drum_style="brush",
+        amp=.6, lead_amp=.8)
+section("builders", SIX, lead="accordion", bass_style="oom", comps=("pah",), drum_style="polka", amp=.85)
+section("strangers", B[:4], lead="pluck", bass_style="walk", drum_style="rim", amp=.7, lead_amp=.9)
+section("weblate", B, lead=["glock", "glock", "accordion", "accordion", "flute", "flute", "horn", "horn"],
+        bass_style="walk", comps=("skank",), drum_style="ska", amp=.9)
+section("wait", WAIT, lead="musicbox", bass_style="whole", comps=("pad",), drum_style="tick", amp=.65, lead_amp=1.2)
+section("1.4", SIX, lead="horn", harmony="horn", bass_style="walk", comps=("skank",), drum_style="ska", amp=1.0,
+        crash_in=True)
+section("stay", B[4:], lead="musicbox", bass_style="walk", comps=("skank",), drum_style="light", amp=.6, lead_amp=1.3)
+section("machines", SIX, lead="chip", bass_style="synth", comps=("arp",), drum_style="machine", amp=.85, lead_amp=.8)
+section("everyone", SIX, key=2, lead="horn", harmony="horn", bass_style="walk", comps=("skank", "arp", "hold"),
+        drum_style="full", amp=1.05, crash_in=True)
+b = round(shots.start("everyone") / BAR)
+for k, (c, line) in enumerate(SIX):   # the machines double the horns an octave up
+    melody("chip", b + k, line, 2, .1, .35, octave=1)
+section("app", B + A[4:], lead=["glock"] * 4 + ["flute"] * 4 + ["glock"] * 4, bass_style="walk", comps=("skank",),
+        drum_style="light", amp=.55)
+
+# ---------------------------------------------------------------- the party
+P0 = round(shots.start("party") / BAR)
+LOCK = PARTY   # the lock's beats
+
+E = 2   # the party is a tone up: in E, its long dominant B
+for k in range(LOCK.OPEN_BAR):
+    for h in range(2):
+        CHORD_AT[(P0 + k) * 2 + h] = ("B" if k < 5 else "B7", 0) if k else ("E", 0)
+# bars 0 - 2: the lock comes; a pedal, the music box remembering the tune, a roll that grows
+put(at(P0), pad([47, 59, 64, 68], 3 * BAR, .3), .5, 1.0)   # E over B
+for k in range(LOCK.OPEN_BAR):
+    put(at(P0 + k), upright(35, BAR * .95), .5, .5)          # B, held under all of it
+for k, (c, line) in enumerate(A[:2]):
+    melody("musicbox", P0 + k, line, E, .3)
+for s in range(16):
+    put(at(P0 + 2, s / 4), snare(.1 + .25 * s / 16), .45, 1.0)
+# bars 3 - 4: the machines try it, a sixteenth apart: a blip as each fires, a cold buzz as the lock says no
+put(at(P0 + 3), pad([47, 59, 64, 66], 2 * BAR, .25), .5, 1.0)  # Bsus4: not yet
+MACHINES = json.load(open(os.path.join(HERE, "stars", "machines.json")))
 for i in range(len(MACHINES)):
-    t = CREDITS + 5.2 + i * 0.12 + 0.4
-    add("all", t - 0.4, blip(hz(88 + i % 4), 0.1), 0.5, 0.02, world=False)
-    add("all", t, click, 0.5, 0.11, world=False)
-    boom("all", t, 0.035, base=70, length=0.5, world=False)
-# the people: a pluck each, the oldest first, climbing; under it a swell that fills as the keyhole does
-order = sorted(range(len(FOLK)), key=lambda i: FOLK[i]["first"])
-for r, i in enumerate(order):
-    u = r / max(len(order) - 1, 1)
-    t = CREDITS + 8.7 + 2.7 * u ** 0.75 + 0.45
-    bell("all", t, hz(SCALE[int(u * 2 * len(SCALE)) % len(SCALE)] + (12 if u > 0.5 else 0)), 0.022,
-         0.25 + 0.5 * (r % 9) / 8, decay=0.9, world=False)
-fill = keyed([(0, 0), (CREDITS + 8.7, 0), (CREDITS + 11.9, 1), (OPEN, 0.2), (OPEN + 1.5, 0), (SECONDS, 0)])
-voices = sum(np.sin(2 * np.pi * hz(n) * T + k) for k, n in enumerate((62, 66, 69, 74)))
-for ch in range(2):
-    STEMS["all"][:, ch] += voices * fill ** 2 * 0.022
-# it lifts (a clunk), swings open (bells), beats (lub-dub), and locks again (a click)
-boom("all", CREDITS + 11.9, 0.22, base=90, length=0.8, world=False)
-add("all", CREDITS + 11.9, click, 0.5, 0.2, world=False)
-for k, n in enumerate((74, 78, 81, 86)):
-    bell("all", OPEN + 0.03 * k, hz(n), 0.13 - 0.02 * k, 0.4 + 0.07 * k, decay=5, world=False)
-boom("all", OPEN, 0.45, base=48, length=3.0, world=False)
-t = OPEN
-while t < CREDITS + 15.0:
-    boom("all", t, 0.3, base=60, length=0.5, world=False)
-    boom("all", t + 0.18, 0.18, base=52, length=0.5, world=False)
-    t += 0.8
-add("all", CREDITS + 15.85, click, 0.5, 0.3, world=False)
-boom("all", CREDITS + 15.85, 0.15, base=110, length=0.4, world=False)
+    t = LOCK.MACHINES + i * LOCK.VOLLEY
+    put(at(P0) + t, chip(83 + (i % 4) * 2, BEAT / 4 * .7), .3 + .4 * (i % 7) / 6, .16)
+    buzz = chip(41, .09, .5) + chip(42, .09, .5)
+    put(at(P0) + t + .4, buzz, .5, .12)
+    put(at(P0) + t + .4, hat(.2), .5, 1.0)
+for k in (3, 4):
+    put(at(P0 + k), kick(.6), .5, 1.0, wet=0)
+# bars 5 - 6: the people, the oldest first, each a note climbing into the keyhole as their streak lands
+put(at(P0 + 5), pad([47, 57, 63, 66, 69], 2 * BAR, .35), .5, 1.0)  # B7
+FOLK = people()
+PENTA_E = [64, 66, 68, 71, 73]
+for r in range(len(FOLK)):
+    u = r / max(len(FOLK) - 1, 1)
+    t = LOCK.PEOPLE + LOCK.SPAN * u ** .75 + .45
+    m = PENTA_E[int(u * 15) % 5] + 12 * (int(u * 15) // 5)
+    put(at(P0) + t, glock(m), .25 + .5 * (r % 9) / 8, .06)
+for s in range(32):   # and a roll into the downbeat
+    put(at(P0 + 6, s / 8), snare(.08 + .5 * (s / 32) ** 2), .45, 1.0)
+# the shackle lifts (a clunk), and on the downbeat it swings open: the band, a tone up, eight bars
+put(at(P0) + LOCK.LIFT, boom(.35, base=90, length=.8), .5, 1.0)
+put(at(P0) + LOCK.LIFT, rim(.8), .5, 1.0)
+drop = P0 + LOCK.OPEN_BAR
+for k, (c, line) in enumerate(A):
+    bar = drop + k
+    chords_for(bar, c, E)
+    melody("horn", bar, line, E, .55, .5, "horn")
+    melody("chip", bar, line, E, .08, .35, octave=1)
+    bass("walk", bar, c, E, .6)
+    comp("skank", bar, c, E, 1.1)
+    comp("hold", bar, c, E, 1.0)
+    drums("full", bar, .9, fill=(k == len(A) - 1), crash_in=(k in (0, 4)))
+for k in range(len(A)):   # the heart beats with the kick: lub on one and three, dub after
+    for b in (0, 2):
+        put(at(drop + k, b) + .18, kick(.45), .5, 1.0, wet=0)
+for k, (t, kind, c, r, rgb) in enumerate(PARTY.schedule()):   # the fireworks: a whistle up, a pop, a crackle
+    tp = at(P0) + t
+    lw = tt(PARTY.RISE)
+    put(tp - PARTY.RISE, np.sin(2 * np.pi * np.cumsum(1500 + 1800 * lw / PARTY.RISE) / SR) * lw / PARTY.RISE * .5,
+        .3 + .4 * ((k * 7) % 5) / 4, .05)
+    lp = tt(1.8)
+    pop = lowpass(rng.standard_normal(len(lp)), 700, 2) * np.exp(-lp * 10)
+    crackle = (rng.random(len(lp)) < .006 * np.exp(-lp * 1.5)) * rng.standard_normal(len(lp))
+    put(tp, pop * 1.5 + np.tanh(bandpass(crackle, 1500, 9000) * 3) * .4, .3 + .4 * ((k * 3) % 5) / 4, .3)
+# it snaps shut on the last chord; the music box has the last word, as it had the first
+shut = at(P0) + LOCK.SHUT
+for m in voicing("D", E, 52, 76) + [40]:
+    put(shut, horn(m, BEAT * 1.5) if m > 45 else tuba(m, BEAT * 1.5), .5, .25)
+for m in voicing("D", E, 64, 76):
+    put(shut, organ_chop(m, .2), .5, .3)
+put(shut, crash(1.0), .55, 1.0)
+put(shut, kick(1.0), .5, 1.0, wet=0)
+put(shut, boom(.5, base=55, length=2.0), .5, 1.0, wet=0)
+put(shut, rim(.9), .5, 1.0)
+CHORD_AT.update({(P0 + LOCK.SHUT_BAR) * 2 + h: ("D", E) for h in range(4)})
+put(shut, pad([52, 59, 64, 68, 71], 2 * BAR, .3), .5, 1.0)
+for t, m, d in notes_of(P0 + LOCK.SHUT_BAR + 1, "D5 - - . A4 . D5 .", E):
+    put(t, musicbox(m), .5, .35)
 
-# ---------------------------------------------------------------- the mix
-# each shot turns up the part it shows; a wide shot hears all three
-FOCUS = {"canyon": (1.0, 0.3, 0.3), "city": (0.3, 1.0, 0.3),
-         "planets": (0.3, 0.3, 1.0), "world": (0.75, 0.75, 0.75)}
-gains = np.zeros((int(SECONDS * 20) + 1, 3))
-for n in range(len(gains)):
-    space_ = shots.SHOTS[shots.shot_index(n / 20)]["space"]
-    space_ = "planets" if ":" in space_ else space_  # follow:<class>, under:<class>
-    gains[n] = FOCUS[space_]
-k = int(0.3 * 20)  # ease over 0.3 s round each cut
-kernel = np.ones(k) / k
-for c in range(3):
-    gains[:, c] = np.convolve(np.pad(gains[:, c], (k // 2, k - k // 2 - 1), mode="edge"),
-                              kernel, mode="valid")
-out = STEMS["bed"] + STEMS["all"]
-for c, name in enumerate(("canyon", "city", "planets")):
-    g = np.interp(T, np.arange(len(gains)) / 20, gains[:, c])
-    out += STEMS[name] * g[:, None]
-    if name == "canyon":
-        out += (RUMBLE * (0.6 + 0.4 * g))[:, None]
+# ---------------------------------------------------------------- who arrives
+# everyone rings a note of the chord on their eighth note, high and bright; the first of all a bell
+for n, p in enumerate(FOLK):
+    t = shots.greets(C.t_of(C.frame_of_date(p["first"])), p["name"])
+    if t >= shots.start("party"):
+        continue
+    h = int(hashlib.sha1(p["name"].encode()).hexdigest(), 16)
+    c, key = CHORD_AT.get(int(t / (BAR / 2)), ("D", 0))
+    tones = voicing(c, key, 79, 92)
+    m = tones[h % len(tones)]
+    if n == 0:
+        put(t, glock(74) * .8 + glock(86) * .5, .5, .3)
+        continue
+    put(t, glock(m), .2 + .6 * (h // 97 % 100) / 100, .14)
+for n, (name, m) in enumerate(sorted(MACHINES.items(), key=lambda kv: kv[1]["times"][0])):
+    t = shots.meets(C.t_of(C.frame_of_date(m["times"][0])))
+    if t >= shots.start("party"):
+        continue
+    c, key = CHORD_AT.get(int(t / (BAR / 2)), ("D", 0))
+    tones = voicing(c, key, 86, 99)
+    put(t, chip(tones[0], BEAT / 4 * .8), .3 + .4 * (n % 7) / 6, .1)
+    put(t + BEAT / 4, chip(tones[-1], BEAT / 4 * .8), .3 + .4 * (n % 7) / 6, .08)
 
-ir_len = int(2.6 * SR)
+# ---------------------------------------------------------------- the room, and the master
+ir_len = int(2.2 * SR)
 ti = np.arange(ir_len) / SR
-wet = np.zeros_like(out)
-hp = signal.butter(2, 120 / (SR / 2), btype="high")  # the lows stay out of the room
+mix = OUT.copy()
 for ch in range(2):
-    ir = lowpass(rng.standard_normal(ir_len) * np.exp(-ti * 3.2), 4800)
-    ir /= np.sqrt(np.sum(ir ** 2))  # unit energy: about +7 dB below 4.8 kHz
-    wet[:, ch] = signal.fftconvolve(signal.lfilter(*hp, out[:, ch]), ir)[:N]
-mix = out * 0.8 + wet * 0.16
-mix *= (np.minimum(T / 0.5, 1) * np.clip((SECONDS - T) / 6.0, 0, 1))[:, None]
-mix = np.tanh(mix / np.max(np.abs(mix)) * 1.4) / np.tanh(1.4) * 0.9
+    ir = lowpass(rng.standard_normal(ir_len) * np.exp(-ti * 3.0), 5000)
+    ir /= np.sqrt(np.sum(ir ** 2))
+    mix[:, ch] += signal.fftconvolve(highpass(SEND[:, ch], 150), ir)[:N] * .5
+mix = highpass(mix.T, 28).T
+L = int(SECONDS * SR)
+mix = mix[:L]
+T = np.arange(L) / SR
+mix *= (np.minimum(T / .3, 1) * np.clip((SECONDS - T) / 1.5, 0, 1))[:, None]
+peak = np.max(np.abs(mix))
+mix = np.tanh(mix / peak * 1.3) / np.tanh(1.3) * .89
 
 path = sys.argv[1] if len(sys.argv) > 1 else "audio.wav"
 with wave.open(path, "wb") as w:
@@ -448,6 +629,5 @@ with wave.open(path, "wb") as w:
     w.setsampwidth(2)
     w.setframerate(SR)
     w.writeframes((mix * 32767).astype("<i2").tobytes())
-print("wrote", path, f"{SECONDS:.1f} s,", len(times), "commit pings,", len(events), "test blips,",
-      len(S.ORDER), "classes,", len(PLANETS.releases()), "releases, peak at",
-      round(BOOM, 2), "s")
+print("wrote", path, f"{SECONDS:.1f} s, {SECONDS / BAR:.0f} bars at {shots.BPM} bpm,", len(FOLK), "people,",
+      len(MACHINES), "machines")

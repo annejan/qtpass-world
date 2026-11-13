@@ -1,4 +1,5 @@
-"""Who the people are: one entry per person, from the canyon's commit log. Plain Python, no bpy.
+"""Who the people are: one entry per person, from the canyon's commit log, with the language a translator
+brought. Plain Python, no bpy.
 
 A machine is not a person: the bots (Henk de Bot and Harrie de Bot among them) are counted by
 count_machines.py and cross the sky as satellites.
@@ -32,8 +33,26 @@ def people():
                 p["face"] = faces[name]["file"]
     # a machine is one under every name its account used ("Henk" is Henk de Bot)
     who = {k: p for k, p in who.items() if not any(b in n.lower() for n in p["names"] for b in BOTS)}
+    langs = json.load(open(os.path.join(HERE, "languages.json"), encoding="utf-8"))
     for p in who.values():
         p["name"] = max(p["names"], key=p["names"].get)  # the name they used most
         p["name"] = re.sub(r"(?<=[a-z])(?=[0-9a-f]{12,}$)(?=.*[0-9])[0-9a-f]+$", "", p["name"])  # Weblate's tail on a user name
         p["times"].sort()
+        p["language"] = language(p, langs)
     return sorted(who.values(), key=lambda p: p["first"])
+
+
+def language(p, langs):
+    """What a translator brought: the language they translated most, and a second one if it comes close.
+    None for whoever mostly wrote code: a translator is someone at least half of whose commits are
+    translations (count_languages.py)."""
+    done, by = 0, {}
+    for n in p["names"]:
+        entry = langs.get(n, {})
+        done += entry.get("translations", 0)
+        for k, v in entry.get("languages", {}).items():
+            by[k] = by.get(k, 0) + v
+    if not by or 2 * done < p["commits"]:   # (the _added entry is no one's name)
+        return None
+    top = sorted(by, key=lambda k: -by[k])
+    return " · ".join(top[:2] if len(top) > 1 and 2 * by[top[1]] >= by[top[0]] else top[:1])

@@ -1,0 +1,619 @@
+{
+ "Adimas Said": {
+  "translations": 1,
+  "languages": {}
+ },
+ "Adolfo Jayme Barrientos": {
+  "translations": 2,
+  "languages": {
+   "Spanish": 2
+  }
+ },
+ "Allan Nordhøy": {
+  "translations": 16,
+  "languages": {
+   "Norwegian Bokmål": 11,
+   "Swedish": 3,
+   "German (Luxembourg)": 1,
+   "German": 1
+  }
+ },
+ "Andi Chandler": {
+  "translations": 7,
+  "languages": {
+   "English (UK)": 3
+  }
+ },
+ "Andrey Mazo": {
+  "translations": 4,
+  "languages": {
+   "Russian": 2
+  }
+ },
+ "Anne Jan Brouwer": {
+  "translations": 912,
+  "languages": {
+   "Lithuanian": 94,
+   "Sinhala": 85,
+   "Latvian": 82,
+   "Turkish": 33,
+   "Slovenian": 25,
+   "German": 23,
+   "Dutch": 22,
+   "Swedish": 21,
+   "Serbian (Cyrillic)": 20,
+   "French": 19,
+   "Ukrainian": 19,
+   "Albanian": 15,
+   "Russian": 14,
+   "Chinese (Simplified)": 13,
+   "Flemish": 13,
+   "Tamil": 12,
+   "English (UK)": 12,
+   "Hungarian": 11,
+   "pa_IN": 10,
+   "Croatian": 10,
+   "Chinese (Traditional)": 9,
+   "English (US)": 9,
+   "French (Luxembourg)": 9,
+   "French (Belgium)": 9,
+   "Arabic (Morocco)": 9,
+   "Czech": 8,
+   "Luxembourgish": 8,
+   "Polish": 7,
+   "Catalan": 7,
+   "Afrikaans": 7,
+   "Finnish": 6,
+   "Portuguese (Portugal)": 6,
+   "Serbian": 5,
+   "Italian": 5,
+   "Norwegian Bokmål": 5,
+   "Portuguese (Brazil)": 5,
+   "Frisian": 5,
+   "German (Luxembourg)": 5,
+   "Welsh": 5,
+   "Galician": 4,
+   "Persian": 4,
+   "Indonesian": 4,
+   "Dutch (Belgium)": 4,
+   "Hebrew": 4,
+   "Estonian": 3,
+   "Bengali": 3,
+   "Japanese": 3,
+   "Greek": 3,
+   "Spanish (Ecuador)": 3,
+   "Danish": 3,
+   "Arabic": 2,
+   "Bulgarian": 2,
+   "Vietnamese": 2,
+   "Swahili": 2,
+   "Hindi": 2,
+   "Urdu": 2,
+   "Thai": 2,
+   "Slovak": 2,
+   "Romanian": 2,
+   "Spanish (Argentina)": 2,
+   "Spanish": 2,
+   "hu": 1,
+   "he": 1,
+   "sq": 1,
+   "Korean": 1,
+   "es_MX": 1
+  }
+ },
+ "Artem": {
+  "translations": 1,
+  "languages": {
+   "Ukrainian": 1
+  }
+ },
+ "Brendan Abolivier": {
+  "translations": 1,
+  "languages": {
+   "French": 1
+  }
+ },
+ "Chris": {
+  "translations": 1,
+  "languages": {
+   "German": 1
+  }
+ },
+ "Christian Eichert": {
+  "translations": 3,
+  "languages": {
+   "Romanian": 3
+  }
+ },
+ "Christian Pfaab": {
+  "translations": 2,
+  "languages": {
+   "German": 2
+  }
+ },
+ "Claudio Maradonna": {
+  "translations": 5,
+  "languages": {}
+ },
+ "Daniel Nylander": {
+  "translations": 1,
+  "languages": {}
+ },
+ "Danjela Hoxha": {
+  "translations": 2,
+  "languages": {
+   "Albanian": 2
+  }
+ },
+ "Dušan Simić": {
+  "translations": 2,
+  "languages": {
+   "Serbian": 2
+  }
+ },
+ "Eric": {
+  "translations": 4,
+  "languages": {
+   "Chinese (Simplified)": 4
+  }
+ },
+ "Erik Quaeghebeur": {
+  "translations": 2,
+  "languages": {
+   "Dutch": 2
+  }
+ },
+ "Eryk Michalak": {
+  "translations": 1,
+  "languages": {
+   "Polish": 1
+  }
+ },
+ "Ettore Atalan": {
+  "translations": 3,
+  "languages": {
+   "German": 1
+  }
+ },
+ "Fawlok": {
+  "translations": 1,
+  "languages": {}
+ },
+ "Frankie McEyes": {
+  "translations": 1,
+  "languages": {
+   "Italian": 1
+  }
+ },
+ "Friedy": {
+  "translations": 4,
+  "languages": {
+   "German": 4
+  }
+ },
+ "Heimen Stoffels": {
+  "translations": 3,
+  "languages": {
+   "Dutch": 3
+  }
+ },
+ "HelaBasa": {
+  "translations": 2,
+  "languages": {
+   "Sinhala": 2
+  }
+ },
+ "J. Lavoie": {
+  "translations": 7,
+  "languages": {
+   "Swedish": 1,
+   "Dutch": 1,
+   "Italian": 1,
+   "French (Luxembourg)": 1,
+   "French": 1,
+   "French (Belgium)": 1,
+   "German (Luxembourg)": 1
+  }
+ },
+ "Janosch Knack": {
+  "translations": 7,
+  "languages": {
+   "German": 1
+  }
+ },
+ "Jens Molgaard": {
+  "translations": 3,
+  "languages": {
+   "Danish": 2
+  }
+ },
+ "Jertzukka": {
+  "translations": 1,
+  "languages": {
+   "Finnish": 1
+  }
+ },
+ "Jonathan Klimt": {
+  "translations": 6,
+  "languages": {
+   "German": 5,
+   "German (Luxembourg)": 1
+  }
+ },
+ "Jérôme Deuchnord": {
+  "translations": 1,
+  "languages": {
+   "French": 1
+  }
+ },
+ "Lars-Magnus Skog": {
+  "translations": 2,
+  "languages": {
+   "Swedish": 2
+  }
+ },
+ "Luigi Toscano": {
+  "translations": 1,
+  "languages": {
+   "Italian": 1
+  }
+ },
+ "Luna Jernberg": {
+  "translations": 2,
+  "languages": {
+   "Swedish": 2
+  }
+ },
+ "Maciej S. Szmigiero": {
+  "translations": 1,
+  "languages": {
+   "German (Luxembourg)": 1,
+   "German": 1
+  }
+ },
+ "Maksym Dilanian": {
+  "translations": 4,
+  "languages": {
+   "Ukrainian": 1
+  }
+ },
+ "Manuela Silva": {
+  "translations": 2,
+  "languages": {
+   "Portuguese (Portugal)": 2
+  }
+ },
+ "MariyaShikunova": {
+  "translations": 8,
+  "languages": {
+   "Russian": 8
+  }
+ },
+ "Mark Collins": {
+  "translations": 2,
+  "languages": {
+   "French": 2
+  }
+ },
+ "Matthaiks": {
+  "translations": 46,
+  "languages": {
+   "Polish": 11
+  }
+ },
+ "Mattias Münster": {
+  "translations": 2,
+  "languages": {
+   "Swedish": 1,
+   "German": 1
+  }
+ },
+ "Melinda": {
+  "translations": 8,
+  "languages": {
+   "Hungarian": 8
+  }
+ },
+ "MelindaK": {
+  "translations": 8,
+  "languages": {
+   "Hungarian": 8
+  }
+ },
+ "Michal Biesiada": {
+  "translations": 2,
+  "languages": {
+   "Polish": 2
+  }
+ },
+ "Michalis": {
+  "translations": 3,
+  "languages": {
+   "Greek": 3
+  }
+ },
+ "Mikael Sörlin": {
+  "translations": 4,
+  "languages": {
+   "Swedish": 4
+  }
+ },
+ "Milan Šalka": {
+  "translations": 1,
+  "languages": {
+   "Slovak": 1
+  }
+ },
+ "Milo Ivir": {
+  "translations": 11,
+  "languages": {
+   "Croatian": 7,
+   "German": 1
+  }
+ },
+ "Nikolay Korotkiy": {
+  "translations": 3,
+  "languages": {
+   "Finnish": 2,
+   "Russian": 1
+  }
+ },
+ "Oğuz Ersen": {
+  "translations": 8,
+  "languages": {
+   "Turkish": 5
+  }
+ },
+ "Pier Gotta Perez": {
+  "translations": 1,
+  "languages": {
+   "Spanish": 1
+  }
+ },
+ "Priit Jõerüüt": {
+  "translations": 21,
+  "languages": {
+   "Estonian": 10
+  }
+ },
+ "Reto Kromer": {
+  "translations": 6,
+  "languages": {
+   "German": 6
+  }
+ },
+ "Rhodri": {
+  "translations": 1,
+  "languages": {
+   "Welsh": 1
+  }
+ },
+ "Ryouki": {
+  "translations": 1,
+  "languages": {
+   "Russian": 1
+  }
+ },
+ "Tim Lee": {
+  "translations": 2,
+  "languages": {
+   "Korean": 2
+  }
+ },
+ "Tomas Rusnak": {
+  "translations": 3,
+  "languages": {
+   "Slovak": 3
+  }
+ },
+ "Whod": {
+  "translations": 4,
+  "languages": {
+   "Bulgarian": 3
+  }
+ },
+ "Xose M": {
+  "translations": 4,
+  "languages": {
+   "Galician": 3,
+   "Spanish": 1
+  }
+ },
+ "Xose M.": {
+  "translations": 2,
+  "languages": {
+   "Galician": 1,
+   "Spanish": 1
+  }
+ },
+ "Xose_M": {
+  "translations": 1,
+  "languages": {
+   "Galician": 1
+  }
+ },
+ "Xosé M": {
+  "translations": 1,
+  "languages": {
+   "Galician": 1
+  }
+ },
+ "bittin1ddc447d824349b2": {
+  "translations": 27,
+  "languages": {
+   "Swedish": 7
+  }
+ },
+ "boppybibbles": {
+  "translations": 1,
+  "languages": {}
+ },
+ "cyb3rgh05t": {
+  "translations": 1,
+  "languages": {
+   "German (Luxembourg)": 1
+  }
+ },
+ "gallegonovato": {
+  "translations": 3,
+  "languages": {
+   "Spanish": 3
+  }
+ },
+ "hrunkaru": {
+  "translations": 2,
+  "languages": {
+   "Estonian": 2
+  }
+ },
+ "iLocIT!": {
+  "translations": 1,
+  "languages": {
+   "German": 1
+  }
+ },
+ "janadol": {
+  "translations": 6,
+  "languages": {
+   "Afrikaans": 6
+  }
+ },
+ "josé m": {
+  "translations": 16,
+  "languages": {
+   "Galician": 5
+  }
+ },
+ "josé m.": {
+  "translations": 2,
+  "languages": {
+   "Galician": 2
+  }
+ },
+ "m.me/brunojoe1995": {
+  "translations": 1,
+  "languages": {
+   "English (US)": 1
+  }
+ },
+ "marklin0913da248e4cdada422a": {
+  "translations": 2,
+  "languages": {
+   "Chinese (Traditional)": 2
+  }
+ },
+ "ssantos": {
+  "translations": 1,
+  "languages": {
+   "Portuguese (Portugal)": 1
+  }
+ },
+ "tezeb": {
+  "translations": 4,
+  "languages": {}
+ },
+ "xyzmarked": {
+  "translations": 1,
+  "languages": {
+   "Polish": 1
+  }
+ },
+ "Ács Zoltán": {
+  "translations": 1,
+  "languages": {
+   "Hungarian": 1
+  }
+ },
+ "Сергей": {
+  "translations": 11,
+  "languages": {
+   "Russian": 8
+  }
+ },
+ "Тарас": {
+  "translations": 4,
+  "languages": {
+   "Ukrainian": 4
+  }
+ },
+ "தமிழ்நேரம்": {
+  "translations": 3,
+  "languages": {
+   "Tamil": 3
+  }
+ },
+ "大王叫我来巡山": {
+  "translations": 28,
+  "languages": {
+   "Chinese (Simplified)": 6
+  }
+ },
+ "_added": {
+  "nl": 1406852863,
+  "de_DE": 1407175554,
+  "hu_HU": 1407176120,
+  "sv_SE": 1408101192,
+  "pl_PL": 1408210760,
+  "es_ES": 1419602463,
+  "gl_ES": 1419602518,
+  "ru_RU": 1428138233,
+  "he_IL": 1438442604,
+  "zh_CN": 1438442604,
+  "ar_MA": 1446061775,
+  "fr_BE": 1450648269,
+  "fr_FR": 1450648269,
+  "de_LU": 1466433593,
+  "fr_LU": 1466433593,
+  "lb_LU": 1466433593,
+  "nl_BE": 1466433593,
+  "en_GB": 1467058190,
+  "el_GR": 1468848988,
+  "cs_CZ": 1472996405,
+  "en_US": 1473061584,
+  "it_IT": 1475501179,
+  "pt_PT": 1487429882,
+  "ca": 1512855089,
+  "nl_NL": 1569501287,
+  "sq_AL": 1570750248,
+  "nb_NO": 1571382400,
+  "tr_TR": 1571855274,
+  "hr": 1579519826,
+  "cy": 1586855842,
+  "af": 1589058638,
+  "fi": 1589058647,
+  "bg": 1592260529,
+  "zh_Hant": 1602506968,
+  "da": 1604596521,
+  "sk": 1606840477,
+  "ja": 1607421795,
+  "uk": 1613668218,
+  "si": 1614479629,
+  "ro": 1658957018,
+  "ko": 1687221624,
+  "sr": 1694284621,
+  "et": 1694341251,
+  "ta": 1738030644,
+  "af_ZA": 1752673676,
+  "sr_Cyrl": 1776387594,
+  "pt_BR": 1776389639,
+  "es_AR": 1776534274,
+  "es_EC": 1776534274,
+  "es_MX": 1776534274,
+  "es_UY": 1776534274,
+  "fy_NL": 1776624135,
+  "id_ID": 1777320516,
+  "lt_LT": 1777320516,
+  "lv_LV": 1777320516,
+  "sl_SI": 1777320516,
+  "fa": 1777509801,
+  "bn": 1777551374,
+  "hi": 1777551374,
+  "sw": 1777551374,
+  "th": 1777551374,
+  "ur": 1777551374,
+  "vi": 1777551374,
+  "pa_IN": 1777652567,
+  "te": 1777654797,
+  "mr": 1777656618
+ }
+}

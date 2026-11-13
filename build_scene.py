@@ -1,6 +1,6 @@
-"""QtPass, one world: the canyon of its history, the city of its tests in
-front of it, and the solar system of its classes in the sky above, all on
-one clock (clock.py).
+"""QtPass 2.0, the party: everyone who made it, as the stars over one world
+(the canyon of its history, the city of its tests in front of it, the solar
+system of its classes), all on one clock (clock.py) and cut to one song.
 
 blender -b --factory-startup -P build_scene.py -- [--stills 300,1100]
         [--anim --start N --end M] [--pct 25] [--samples 16] [--out frames]
@@ -22,6 +22,7 @@ from canyon import scene as canyon  # noqa: E402
 from city import scene as city  # noqa: E402
 from planets import scene as planets  # noqa: E402
 from stars import padlock  # noqa: E402
+from stars import party  # noqa: E402
 from stars import screen  # noqa: E402
 from stars import sky as stars  # noqa: E402
 
@@ -263,6 +264,7 @@ class World:
                                        (math.radians(PLANETS_TILT), 0, 0), PLANETS_SCALE)
         self.sky = stars.Sky(self.camera.ob)
         self.finale = padlock.Finale(self.sky)
+        self.party = party.Party()
         self.screen = screen.Screen()
         # the moon and the canyon's lamps light the ground, not the sky
         keep_off = bpy.data.collections.new("Not the planets")
@@ -287,10 +289,11 @@ class World:
         tc = v["credits"]   # seconds into the credits, or -1
         ease = lambda x: x * x * (3 - 2 * x)
         faces = ease(min(max((tc - 2.5) / 2.5, 0.0), 1.0)) if tc >= 0 else float(os.environ.get("FACES", 0))
-        self.sky.update(w, faces, st, float(os.environ.get("GATHER", 0)), v["sweep"], v["calm"], f)
+        self.sky.update(w, faces, st, float(os.environ.get("GATHER", 0)), v["sweep"], v["calm"], f, v["dance"])
         bpy.context.view_layer.update()
         self.screen.update(v["screen"])
         pulse = self.finale.update(tc, v["cam"])   # each heartbeat lights the world
+        self.party.update(tc)
         bpy.context.scene.view_settings.exposure = v.get("exposure", 0.0) + .7 * pulse
 
 

@@ -3,7 +3,8 @@
 The machines try it first: their cold streaks hit the lock and it shakes its head, as at a wrong password (the
 site's 404 page). Then the people: every star sends one warm streak into the keyhole, the oldest first, and
 stays tied to it by a thread. The keyhole fills with light, the shackle lifts and swings open round its long
-leg, the heart beats free (each beat a pulse of light over the world), and it locks again. Geometry and timing
+leg, the heart beats free (each beat a pulse of light over the world) through the party, and it locks again.
+All of it on the song's bars (shots.BAR). Geometry and timing
 are those of the site's javascripts/unlock.js; the heart is its images/heart.svg.
 """
 import math
@@ -19,9 +20,8 @@ NEAR = FAR * .86               # a little this side of the stars
 SIZE = 2 * NEAR * math.tan(math.radians(LOCK_HALF))  # metres across the logo's square
 K = SIZE / 3230.0              # metres per unit of the logo
 KEYHOLE = (0.0, 290.0)         # the keyhole's round, in logo units (x, y up from the shackle's foot)
-# seconds into the credits
-APPEAR, MACHINES, SHAKE, PEOPLE, LIFT, SWING, CLOSE, LOCK = 1.0, 5.2, 5.6, 8.7, 11.9, 12.3, 15.0, 15.6
-VOLLEY = .12                   # seconds between one machine's try and the next
+# seconds into the party, on the song's bars: see party.py
+from .party import APPEAR, BEAT, CLOSE, HEART, LIFT, LOCK, MACHINES, PEOPLE, SHAKE, SPAN, SWING, VOLLEY  # noqa: E402
 
 
 def ease(a, b, t):
@@ -149,7 +149,7 @@ class Finale:
         self.people = self.lines("Person", warm, len(sky.stars))
         self.machines = self.lines("Machine", cold, len(sky.machines))
         order = sorted(range(len(sky.stars)), key=lambda i: sky.stars[i]["p"]["first"])
-        self.when = {i: PEOPLE + 2.7 * (r / max(len(order) - 1, 1)) ** .75 for r, i in enumerate(order)}
+        self.when = {i: PEOPLE + SPAN * (r / max(len(order) - 1, 1)) ** .75 for r, i in enumerate(order)}
 
     @staticmethod
     def lines(name, mat, n):
@@ -201,7 +201,7 @@ class Finale:
         click = math.sin((tc - LOCK - .25) * 60) * .012 * 3230 if LOCK + .25 < tc < LOCK + .45 else 0.0
         self.shackle.location = (-630, lift + click, -260)   # the whole bar behind the heart: its legs go into it
         self.shackle.rotation_euler = (0, swing * math.pi, 0)
-        pulse = beat(tc, SWING + .8, .8) * opened
+        pulse = beat(tc, HEART, 2 * BEAT) * opened
         self.heart.scale = (3230 * (1 + .06 * pulse), 3230 * (1 + .06 * pulse), 1)
         self.heart_glow.default_value = come * (1.0 + 2.5 * pulse + 1.2 * opened)
         key = self.root.matrix_world @ Vector((KEYHOLE[0], KEYHOLE[1], 60))
