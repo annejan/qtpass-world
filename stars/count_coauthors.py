@@ -13,7 +13,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = sys.argv[1] if len(sys.argv) > 1 else os.path.expanduser("~/Projects/QtPass")
-REV = sys.argv[2] if len(sys.argv) > 2 else "7c478df28"
+REV = sys.argv[2] if len(sys.argv) > 2 else "cdcea91e7"
 NOT_A_PERSON = re.compile(r"bot\b|\[bot\]|^henk$|^nogeenhenk$|weblate|libretranslate|coderabbit|transifex|dependabot|"
                           r"claude|copilot|opencode|codex|gpt|gemini|cursor|aider|qwen|codeant|greptile|kody|"
                           r"anonymous|deleted user|your name|john doe", re.I)

@@ -82,8 +82,8 @@ FPS=6 CRF=26 ./finish.sh renders/frames_preview preview.mp4
 
 The data is regenerated as in each part's own repository; `canyon/prep.py`,
 `city/count_tests.py`, `planets/count_files.py` and the `stars/count_*.py`
-scripts do the counting. All of it is counted at QtPass `7c478df28`
-(13 November 2026); git-of-theseus is run with `--branch 7c478df28`
+scripts do the counting. All of it is counted at QtPass `cdcea91e7`
+(13 November 2026); git-of-theseus is run with `--branch cdcea91e7`
 (or a branch at it).
 
 3280 frames at 24 fps (2:17), 4320x2160 (18:9, 2:1) at 100 %, 2160x1080 at 50 %; `--res` renders another frame (3840x1608 is the scope of the earlier films).

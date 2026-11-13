@@ -20,7 +20,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = sys.argv[1] if len(sys.argv) > 1 else os.path.expanduser("~/Projects/QtPass")
-REV = sys.argv[2] if len(sys.argv) > 2 else "7c478df28"
+REV = sys.argv[2] if len(sys.argv) > 2 else "cdcea91e7"
 BOT = re.compile(r"bot\b|\[bot\]|^henk$|^nogeenhenk$|weblate|libretranslate|coderabbit|transifex|dependabot|fossa|"
                  r"publiccode|translation memory|codeant|greptile|kody|coveralls|codecov|hound|mergestorm|"
                  r"github-advanced-security|github-code-quality", re.I)
