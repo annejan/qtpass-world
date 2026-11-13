@@ -232,7 +232,7 @@ SHOTS = [
         look(6 * BAR, (160, -250, 8), 16, 35, 22)],
         {"dance": 0.7, "exposure": 0.6, "sky": True}),
     # 2026: everyone at once, people and machines; the whole world alight, seen from the east
-    shot("everyone", 6, people_clock(W("2026-06-01"), C.T_END - 0.1, 6, room=0.6), "world", [
+    shot("everyone", 6, people_clock(W("2026-06-01"), C.T_END, 6, room=0.6), "world", [
         look(0.0, (244, -232, 7), 14, 21, 18),
         look(6 * BAR, (226, -250, 15), 18, 23, 18)],
         {"dance": 1.0, "exposure": 0.6, "sky": True, "now": True}),

@@ -19,7 +19,7 @@
   }
  },
  "Andi Chandler": {
-  "translations": 7,
+  "translations": 8,
   "languages": {
    "English (UK)": 3
   }
@@ -31,7 +31,7 @@
   }
  },
  "Anne Jan Brouwer": {
-  "translations": 912,
+  "translations": 914,
   "languages": {
    "Lithuanian": 94,
    "Sinhala": 85,
@@ -267,8 +267,8 @@
  "Maciej S. Szmigiero": {
   "translations": 1,
   "languages": {
-   "German (Luxembourg)": 1,
-   "German": 1
+   "German": 1,
+   "German (Luxembourg)": 1
   }
  },
  "Maksym Dilanian": {
@@ -296,7 +296,7 @@
   }
  },
  "Matthaiks": {
-  "translations": 46,
+  "translations": 47,
   "languages": {
    "Polish": 11
   }
@@ -439,9 +439,9 @@
   }
  },
  "bittin1ddc447d824349b2": {
-  "translations": 27,
+  "translations": 29,
   "languages": {
-   "Swedish": 7
+   "Swedish": 8
   }
  },
  "boppybibbles": {
