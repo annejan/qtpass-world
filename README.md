@@ -37,12 +37,14 @@ chapters:
 The song (`audio.py`) is happy 90s rave at 144 beats a minute, an old racing
 game's menu in mind, and the film is cut on its bars. It grows with the
 people: a muffled pad and a piano riff at the first commit, opening up as they
-come; the kick in 2015; a breakbeat and M1 organ for the strangers of 2019;
-drops for Weblate, 1.4.0 and everyone, the last a tone higher; an acid line
-for the machines; a pause-menu groove for the app; and the last drop on the
-downbeat the lock opens. Everyone who arrives rings a bell of the chord on
-their eighth note. `AUDIO_STEMS=1 python3 audio.py` prints how loud every
-part is in every chapter, for mixing.
+come; the kick in 2015; a flanged breakbeat, wobs and M1 organ for the
+strangers of 2019; drops for Weblate, 1.4.0 and everyone, the last a tone
+higher, with wobs, lasers and an air horn; an acid line for the machines; a
+pause-menu groove for the app; and the last drop on the downbeat the lock
+opens. It ends on one hit of everything at once, as the lock snaps shut.
+Everyone who arrives rings a bell of the chord on their eighth note.
+`AUDIO_STEMS=1 python3 audio.py` prints how loud every part is in every
+chapter, for mixing.
 
 ## Files
 
@@ -68,6 +70,10 @@ python3 audio.py audio.wav
 blender -b --factory-startup -P build_scene.py -- --stills 101,2941 --pct 25
 ./render_chunks.sh 1 3280 25 8 frames            # low-res, resumes after a crash
 ./finish.sh renders/frames qtpass-2.0.mp4
+
+# a quick look: every fourth frame, small, at 6 fps
+blender -b --factory-startup -P build_scene.py -- --pct 12 --samples 4 --anim --step 4 --out frames_preview
+FPS=6 CRF=26 ./finish.sh renders/frames_preview preview.mp4
 ```
 
 The data is regenerated as in each part's own repository; `canyon/prep.py`,
@@ -87,6 +93,8 @@ under which terms, the texts are in `LICENSES/`:
 
 - the code and everything else of this film: MIT (see also `LICENSE`), so
   take it and make your own
+- the film and the song it renders (the MP4 and the WAV): CC BY 4.0; the
+  contributors' faces in it are their own pictures, and stay theirs
 - the Lato fonts in `assets/fonts/`: SIL Open Font License 1.1, by Łukasz
   Dziedzic
 - the QtPass logo: CC0, after

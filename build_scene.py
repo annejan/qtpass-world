@@ -3,7 +3,7 @@
 system of its classes), all on one clock (clock.py) and cut to one song.
 
 blender -b --factory-startup -P build_scene.py -- [--stills 300,1100]
-        [--anim --start N --end M] [--pct 25] [--samples 16] [--out frames]
+        [--anim --start N --end M [--step 4]] [--pct 25] [--samples 16] [--out frames]
 
 The camera follows shots.py; CAM=x,y,z,tx,ty,tz,lens overrides it for
 tests.
@@ -301,7 +301,7 @@ def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     opts = {"pct": 25, "stills": "", "anim": False, "samples": 16,
             "start": 1, "end": shots.FILM_FRAMES, "out": "frames", "save": "",
-            "prefix": "still"}
+            "prefix": "still", "step": 1}
     i = 0
     while i < len(argv):
         k = argv[i].lstrip("-")
@@ -329,7 +329,7 @@ def main():
         render(f, os.path.join(HERE, "renders", f"{opts['prefix']}_{f:04d}.png"))
     if opts["anim"]:
         s.render.image_settings.file_format = "PNG"
-        for f in range(int(opts["start"]), int(opts["end"]) + 1):
+        for f in range(int(opts["start"]), int(opts["end"]) + 1, int(opts["step"])):   # step: every nth, a preview
             render(f, os.path.join(HERE, "renders", opts["out"], f"f_{f:04d}.png"))
 
 

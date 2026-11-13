@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Grade the rendered frames and lay the chapter cards over them.
 #   ./finish.sh renders/frames out.mp4
+# FPS=6 for a preview rendered with --step 4; FADE is the fade to black at the end, in seconds.
 set -euo pipefail
 frames=${1:-renders/frames}
 out=${2:-qtpass-world.mp4}
@@ -9,20 +10,22 @@ here=$(cd "$(dirname "$0")" && pwd)
 read -r width height < <(ffprobe -v error -select_streams v:0 \
   -show_entries stream=width,height -of csv=s=x:p=0 "$frames/f_0001.png" | tr x ' ')
 sigma=$((width / 90))
+fps=${FPS:-24}
+fade=${FADE:-0.6}
 nframes=$(find "$frames" -name 'f_*.png' | wc -l)
-fade_at=$(python3 -c "print(max($nframes / 24 - 2.5, 0))")
+fade_at=$(python3 -c "print(max($nframes / $fps - $fade, 0))")
 audio=${AUDIO:-$here/audio.wav}
 
 cards=$(mktemp -d)
 trap 'rm -rf "$cards"' EXIT
 python3 "$here/cards.py" "$width" "$height" "$cards"
 
-inputs=(-framerate 24 -i "$frames/f_%04d.png")
+inputs=(-framerate "$fps" -pattern_type glob -i "$frames/f_*.png")
 f="[0:v]format=gbrp,split[base][hi];"
 f+="[hi]curves=all='0/0 0.5/0 1/1',gblur=sigma=$sigma[glow];"
 f+="[base][glow]blend=all_mode=screen:all_opacity=0.55,"
 f+="vignette=angle=PI/6,noise=alls=5:allf=t,"
-f+="fade=t=in:st=0:d=1,fade=t=out:st=$fade_at:d=2.5[v0];"
+f+="fade=t=in:st=0:d=1,fade=t=out:st=$fade_at:d=$fade[v0];"
 n=0
 while read -r png t0 dur out_at; do
   n=$((n + 1))
