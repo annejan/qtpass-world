@@ -716,6 +716,8 @@ class Sky:
         t = C.t_of(film) if film is not None else 0.0
         party = (t - shots.start("party")) / shots.BAR
         gone = 1 - min(max((party - 12.4) / .6, 0.0), 1.0)   # out of the end title's way
+        if shots.SHOTS[shots.shot_index(t)]["opts"].get("screen"):
+            gone = 0.0   # and not over the app's screen: drawn over everything, they would be
         pulse = beat["dance"] * beat["kick"] if beat and party >= 0 else 0.0
         hugging = []
         for x in self.distros:
