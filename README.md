@@ -22,7 +22,7 @@ chapters:
 1. 30 July 2014: the first commit, and the next evening two more people
 2. 2014 – 2015: 24 more, v1.0.0
 3. 2016 – 2018: 39 more
-4. 2019: eight strangers, each with a fix
+4. 2019: eight new faces, each with a fix
 5. 2019 – 2020: QtPass opens on Weblate, 30 people and 10 new languages
 6. 2021 – 2022: ten commits from its founder in two years, 14 newcomers
 7. 2023: v1.4.0 at last, and more newcomers than in any other year
@@ -42,7 +42,7 @@ early years, a vocoder robot singing "Q-T-Pass, two point oh", gabber kicks,
 brass, and a cowbell in the pause menu. It grows with the
 people: a muffled pad and a piano riff at the first commit, opening up as they
 come; the kick in 2015; a flanged breakbeat, wobs and M1 organ for the
-strangers of 2019; drops for Weblate, 1.4.0 and everyone, the last a tone
+new faces of 2019; drops for Weblate, 1.4.0 and everyone, the last a tone
 higher, with wobs, lasers and an air horn; an acid line for the machines; a
 pause-menu groove for the app; and the last drop on the downbeat the lock
 opens. It ends on one hit of everything at once, as the lock snaps shut.

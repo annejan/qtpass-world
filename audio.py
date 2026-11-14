@@ -15,7 +15,7 @@ and opens as more of them come:
 - the first commit: a pad and a piano riff, from the bar the first star lights; an arpeggio when two more do
 - 2014 - 2015: the kick and the bass
 - 2016 - 2018: hats, claps, piano stabs; the filter opens all the way
-- 2019: strangers, a breakbeat and organ stabs
+- 2019: new faces, a breakbeat and organ stabs
 - Weblate: the first drop, the anthem on a supersaw lead
 - 2021 - 2022: the long wait, a breakdown, and a riser out of it
 - 2023: v1.4.0, the second drop, a hoover
@@ -779,8 +779,8 @@ for name, chords in (("early", P), ("builders", P + ["G", "A"])):
     if name == "builders":
         build(at(b + 4), at(b + 6), .8)
 
-# 2019: strangers, a breakbeat, the wob and organ stabs, a hoover to say hello
-b = bar_of("strangers")
+# 2019: new faces, a breakbeat, the wob and organ stabs, a hoover to say hello
+b = bar_of("fixes")
 drop_hit(at(b), .7)
 hoover_hit(at(b), "Bm", 0, .8)
 for k, c in enumerate(P):
@@ -1125,7 +1125,7 @@ if os.environ.get("AUDIO_STEMS"):   # how loud each bus is in each chapter, in d
 music = sum(BUS[k] * GAIN[k] for k in ("drums", "bass", "wob", "pads", "lead", "keys", "arps")) + echo * .55
 # the master filter: a room away at the first commit, opening as people come, and shut again for the breaks
 cut_keys = [(0, 500), (shots.start("early"), 1500), (shots.start("builders"), 2600),
-            (shots.start("builders") + 4 * BAR, 5000), (shots.start("strangers") - .05, 18000),
+            (shots.start("builders") + 4 * BAR, 5000), (shots.start("fixes") - .05, 18000),
             (shots.start("wait"), 18000), (shots.start("wait") + .3, 1200), (shots.start("1.4") - .3, 9000),
             (shots.start("1.4"), 18000), (shots.start("stay"), 18000), (shots.start("stay") + .3, 2200),
             (shots.start("machines") - .3, 3500), (shots.start("machines"), 18000), (shots.start("app"), 18000),

@@ -176,7 +176,7 @@ FIRST, SECOND = (C.t_of(C.frame_of_date(p["first"])) for p in FOLK[:2])
 FIRST_COMMIT_FLARE = C.frame_at(FIRST)  # a world frame: the canyon's flare as the first star lights
 A_EARLY = patch("2014-08-01", "2016-01-01")
 A_BUILD = patch("2016-01-01", "2019-01-01")
-A_STRANGE = patch("2019-01-01", "2019-10-20")
+A_FIXES = patch("2019-01-01", "2019-10-20")
 A_WEBLATE = patch("2019-10-20", "2021-01-01")
 A_WAIT = patch("2021-01-01", "2023-01-01")
 A_2023 = patch("2023-01-01", "2024-01-01")
@@ -201,10 +201,10 @@ SHOTS = [
         look(0.0, (52, -190, 5), A_BUILD - 6, 26, 26),
         look(6 * BAR, (92, -214, 22), A_BUILD + 5, 29, 26)],
         {"dance": 0.5, "exposure": 0.6, "sky": True}),
-    # 2019: strangers with a fix each, close up in a dark stretch of sky
-    shot("strangers", 4, people_clock(W("2019-01-01"), W("2019-10-20"), 4), "world", [
-        look(0.0, (100, -262, 12), A_STRANGE - 2, 28, 40),
-        look(4 * BAR, (103, -259, 13), A_STRANGE + 2, 28.5, 40)],
+    # 2019: new faces with a fix each, close up in a dark stretch of sky
+    shot("fixes", 4, people_clock(W("2019-01-01"), W("2019-10-20"), 4), "world", [
+        look(0.0, (100, -262, 12), A_FIXES - 2, 28, 40),
+        look(4 * BAR, (103, -259, 13), A_FIXES + 2, 28.5, 40)],
         {"dance": 0.6, "exposure": 0.7, "sky": True}),
     # October 2019 - 2020: QtPass opens on Weblate; along the plain as the languages come in
     shot("weblate", 8, people_clock(W("2019-10-20"), W("2021-01-01"), 8), "world", [
@@ -261,8 +261,8 @@ def cut(name, *angles):
 
 
 # the drops cut every bar or two: close on the newcomers, low under the wall, the planets, the town, the crowd
-cut("strangers",
-    (2, 3, [look(0, (96, -250, 1.5), A_STRANGE, 27, 18), look(BAR, (98, -251, 1.8), A_STRANGE + 1, 27.5, 18)], False))
+cut("fixes",
+    (2, 3, [look(0, (96, -250, 1.5), A_FIXES, 27, 18), look(BAR, (98, -251, 1.8), A_FIXES + 1, 27.5, 18)], False))
 cut("weblate",
     (2, 4, [look(0, (112, -300, 6), A_WEBLATE - 2, 28, 60), look(2 * BAR, (116, -298, 7), A_WEBLATE + 1, 28, 62)], True),
     (5, 6, [look(0, (100, -262, 1.5), A_WEBLATE, 26, 16), look(BAR, (104, -264, 2.0), A_WEBLATE + 2, 27, 16)], False),
@@ -629,7 +629,7 @@ def stats():
         "people": len(FOLK),
         "evening": sum(1 for p in FOLK[1:] if p["first"] < C.ts("2014-08-01")),
         "early": joined("2014-08-01", "2016-01-01"), "builders": joined("2016-01-01", "2019-01-01"),
-        "strangers": joined("2019-01-01", "2019-10-20"), "weblate": joined("2019-10-20", "2021-01-01"),
+        "fixes": joined("2019-01-01", "2019-10-20"), "weblate": joined("2019-10-20", "2021-01-01"),
         "weblate_languages": sum(1 for u in added.values() if between(u, "2019-10-20", "2021-01-01")),
         "wait": joined("2021-01-01", "2023-01-01"),
         "founder_wait": sum(1 for u in founder["times"] if between(u, "2021-01-01", "2023-01-01")),
@@ -651,7 +651,7 @@ CHAPTERS = {   # the chapter card of every shot of the people: (big line, small 
     "first": ("30 July 2014", "the first commit · the next evening, {evening_word} more people"),
     "early": ("2014 – 2015", "{early} more people · v1.0.0 a year in"),
     "builders": ("2016 – 2018", "{builders} more people"),
-    "strangers": ("2019", "{strangers} strangers, each with a fix"),
+    "fixes": ("2019", "{fixes} new faces, each with a fix"),
     "weblate": ("2019 – 2020", "QtPass opens on Weblate · {weblate} people, {weblate_languages} new languages"),
     "wait": ("2021 – 2022", "{founder_wait} commits from its founder in two years · {wait} newcomers"),
     "1.4": ("2023", "v1.4.0 at last · {in_2023} newcomers, more than any other year"),
