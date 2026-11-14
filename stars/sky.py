@@ -141,6 +141,7 @@ def two_lines(name):
 
 
 LOGO_EL = 34.0   # where in the sky the faces gather into the logo
+NAME_PICTURE = .7   # how tall a name drawn as a picture stands, of a line of Lato: a capital's height
 
 
 def logo_slots(n):
@@ -299,8 +300,10 @@ class Sky:
             shape, strength = (1.0, 1.0, 0.0), e.inputs["Strength"]                  # label: width, height, drop
             if p["name"] in pictures:
                 label, strength, aspect = name_image(pictures[p["name"]])
-                lines, wide = [p["name"]], aspect * .9
-                shape = (wide, .9, .45)
+                # the picture is the glyphs' own height, which is more than Lato's capitals (about .72 of the
+                # line) and CJK glyphs fill their square: a little under a capital's height reads the same size
+                lines, wide = [p["name"]], aspect * NAME_PICTURE
+                shape = (wide, NAME_PICTURE, NAME_PICTURE / 2)
             else:
                 wide = max(len(x) for x in lines) * .5
                 label = bpy.data.objects.new("Name " + p["name"], cu)
