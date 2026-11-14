@@ -110,19 +110,108 @@ def azimuth(rank, n=len(FOLK)):
     return WEST + (EAST - WEST) * rank / max(n - 1, 1)
 
 
+def _rand(key, k):
+    """The k-th of a key's own random numbers, 0..1: the same every time."""
+    return int(hashlib.sha1(f"{key}/{k}".encode()).hexdigest()[:12], 16) / 16 ** 12
+
+
+def _gauss(key, k):
+    return math.sqrt(-2 * math.log(max(_rand(key, k), 1e-9))) * math.cos(math.tau * _rand(key, k + 1))
+
+
+def _places():
+    """Where every star stands, as (az, el) degrees: {name: ...} for the people, {"@login": ...} for who opened
+    an issue. West to east in the order they came (a reporter as far east as the people who came when they
+    first asked), but as a real sky scatters its stars, not on a lattice: a person by a step of the R2 sequence
+    and a shake of their own; who opened an issue in loose clusters, with gaps between, each by their
+    own name round a cluster near their place in the order (thirty clusters along the band, each its own height
+    and spread). Whoever lands on someone else is pushed off them (a person keeps room for their face to open
+    as they arrive), and no more, so the scatter stays a scatter; whoever falls outside the band is mirrored back in, not stacked along its edge. Clear of the far
+    mesas, which reach 13 degrees."""
+    LO, HI, SIDE = 16.0, 45.0, 44.0
+    n_c = 30
+    clusters = []
+    for c in range(n_c):
+        az = WEST * 1.18 + (EAST - WEST) * 1.18 * (c + .5 + .8 * (_rand("cluster", 3 * c) - .5)) / n_c
+        clusters.append((az, LO + 3 + (HI - LO - 6) * _rand("cluster", 3 * c + 1), 3.0 + 4.0 * _rand("cluster", 3 * c + 2)))
+
+    def near(az0, key):
+        """A cluster near az0 (the nearer the likelier) and a spot in it."""
+        ws = [math.exp(-((az0 - c[0]) / 4.5) ** 2) for c in clusters]
+        x, acc = _rand(key, 5) * sum(ws), 0.0
+        for w, c in zip(ws, clusters):
+            acc += w
+            if acc >= x:
+                return c[0] + c[2] * 1.3 * _gauss(key, 6), c[1] + c[2] * _gauss(key, 8)
+        return clusters[-1][0], clusters[-1][1]
+
+    pts = []   # [key, az, el, radius]
+    firsts = [p["first"] for p in FOLK]
+    for r, p in enumerate(FOLK):
+        # a person: who arrive together must stand apart, as their faces open at once: the R2 sequence (the
+        # plastic number's) sends each next one far up or down from the last, and a good shake of their own
+        # breaks its lattice
+        h = int(hashlib.sha1(p["name"].encode()).hexdigest(), 16)
+        az = azimuth(r) + 8 * ((r * .7548777 + (h % 1000) / 9000) % 1.0 - .5) + 2.5 * _gauss(p["name"], 10)
+        el = LO + 1 + (HI - LO - 6) * ((r * .5698403 + (h // 1000 % 1000) / 9000) % 1.0) + 3.0 * _gauss(p["name"], 12)
+        pts.append([p["name"], az, el, 2.0])   # room for a face as it opens
+    try:
+        asked = json.load(open(os.path.join(HERE, "stars", "reporters.json"), encoding="utf-8"))
+    except FileNotFoundError:
+        asked = []
+    for a in asked:
+        r = bisect.bisect_left(firsts, a["first"])
+        az, el = near(azimuth(min(r, len(FOLK) - 1)) * 1.15, a["login"])
+        pts.append(["@" + a["login"], az, el, .6])
+
+    def inside(q):
+        for k, lo, hi in ((1, -SIDE, SIDE), (2, LO, HI)):
+            while not lo <= q[k] <= hi:
+                q[k] = 2 * lo - q[k] if q[k] < lo else 2 * hi - q[k]
+
+    for q in pts:
+        inside(q)
+    for _ in range(12):
+        moved = False
+        for i in range(len(pts)):
+            for j in range(i + 1, len(pts)):
+                a, b = pts[i], pts[j]
+                c = math.cos(math.radians((a[2] + b[2]) / 2))
+                dx, dy = (a[1] - b[1]) * c, a[2] - b[2]
+                d = math.hypot(dx, dy) or 1e-6
+                gap = a[3] + b[3]
+                if d < gap:
+                    push = (gap - d) / 2 / d
+                    a[1] += dx * push / c
+                    a[2] += dy * push
+                    b[1] -= dx * push / c
+                    b[2] -= dy * push
+                    moved = True
+        for q in pts:
+            inside(q)
+        if not moved:
+            break
+    return {k: (az, el) for k, az, el, _ in pts}
+
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+PLACES = _places()
+
+
 def home(rank, name):
-    """(az, el) of a person's star: west to east in order of arrival, and round that a step of the R2 sequence
-    (the plastic number's), so those who arrive together scatter across their stretch of sky instead of
-    standing on one another; clear of the far mesas, which reach 13 degrees."""
-    h = int(hashlib.sha1(name.encode()).hexdigest(), 16)
-    return (azimuth(rank) + 14 * ((rank * .7548777 + (h % 1000) / 9000) % 1.0 - .5),
-            17 + 24 * ((rank * .5698403 + (h // 1000 % 1000) / 9000) % 1.0))
+    """(az, el) of a person's star (see _places)."""
+    return PLACES[name]
+
+
+def asked_home(login):
+    """(az, el) of the star of someone who opened an issue (see _places)."""
+    return PLACES["@" + login]
 
 
 def patch(d0, d1):
     """The middle of the stretch of sky (degrees east of north) of the people who arrive from day d0 to d1."""
-    ranks = [i for i, p in enumerate(FOLK) if C.ts(d0) <= p["first"] < C.ts(d1)]
-    return (azimuth(ranks[0]) + azimuth(ranks[-1])) / 2 if ranks else 0.0
+    azs = sorted(PLACES[p["name"]][0] for p in FOLK if C.ts(d0) <= p["first"] < C.ts(d1))
+    return (azs[len(azs) // 10] + azs[-1 - len(azs) // 10]) / 2 if azs else 0.0   # (the stray tenth either side aside)
 
 
 def W(day):

@@ -35,21 +35,14 @@ TOWN = (shots.CITY_AT[0], shots.CITY_AT[1] + 10, 30.0)   # where the lasers come
 
 
 def place(p, rank, n):
-    """Direction of a person's star: west to east in order of arrival, and round that a step of the R2
-    sequence (the plastic number's), so those who arrive together scatter across their stretch of sky instead
-    of standing on one another. The whole sky of people stays within what the wide shots see, clear of the far
-    mesas (which reach 13 degrees)."""
+    """Direction of a person's star: west to east in order of arrival, scattered like a real sky's
+    (shots._places)."""
     return dome(*shots.home(rank, p["name"]))
 
 
 def asked(rank, n, login):
-    """Direction of the star of someone who opened an issue: west to east in the order they asked, like the
-    others, and up and down the same sky by the R2 sequence, a little wider than the stars of the commits."""
-    x = (.5 + rank * .7548776662) % 1.0
-    y = (.5 + rank * .5698402910) % 1.0
-    h = int(hashlib.sha1(login.encode()).hexdigest()[:6], 16) / 0xFFFFFF
-    az = -40 + 80 * (rank + .5) / n + (x - .5) * 160 / n * 3
-    return dome(min(max(az + (h - .5) * 2, -42), 42), 15 + 31 * y)
+    """Direction of the star of someone who opened an issue (shots._places)."""
+    return dome(*shots.asked_home(login))
 
 
 ASKED_PORT = 1.25   # degrees across, a reporter's face in the crowd (a committer's is 2.3 to 4.4)
