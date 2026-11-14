@@ -1030,12 +1030,16 @@ for k, (t, kind, c, r, rgb) in enumerate(PARTY.schedule()):   # the fireworks: a
 shut = at(P0) + LOCK.SHUT
 mark(P0 + LOCK.SHUT_BAR, "D", E)
 mark(P0 + LOCK.SHUT_BAR + 1, "D", E)
-# the chord rings on as the room closes in on it: two bars, the filter shutting
-ring = supersaw(voicing("D", E, 52, 76), 2 * BAR, cut=9000, r=.8)
-closing = 250 + 8750 * np.exp(-np.arange(len(ring)) / SR / .9)
+# the chord rings on to the end of the film as the room closes in on it, the filter slowly shutting
+out_len = at(P0 + shots.OUT_BAR) - shut
+ring = supersaw(voicing("D", E, 52, 76), out_len, cut=9000, r=.8)
+rt = np.arange(len(ring)) / SR
+closing = 250 + 8750 * np.exp(-rt / 1.8)
 for ch in range(2):
-    ring[:, ch] = sweep(ring[:, ch], closing, .9, 256)
+    ring[:, ch] = sweep(ring[:, ch], closing, .9, 256) * np.exp(-rt / 5.0)
 put("pads", shut, ring, amp=.6, wet=.6)
+for k, m in enumerate(voicing("D", E, 64, 84)):   # and two bars on, the chord once more, softly, on bells
+    put("bells", shut + 2 * BAR + k * BEAT / 4, bell(m, 4.0), .3 + .4 * (k % 2), .25, wet=.8, echo=.3)
 hoover_hit(shut, "D", E, 1.2)
 throw(shut, hoover(root_note("D", E, 45) + 12, BEAT * 1.6), .3)   # and the hoover and the horn echo away
 throw(shut, blast(.55), .1)
@@ -1147,7 +1151,8 @@ mix = highpass(mix, 25)
 L = int(SECONDS * SR)
 mix = mix[:L]
 Tl = T[:L]
-mix *= (np.minimum(Tl / .2, 1) * np.clip((SECONDS - Tl) / .3, 0, 1))[:, None]
+FADE = 2.5   # the fade to black at the end (finish.sh's FADE)
+mix *= (np.minimum(Tl / .2, 1) * np.sin(np.pi / 2 * np.clip((SECONDS - Tl) / FADE, 0, 1)) ** 2)[:, None]
 # the master: a glue compressor on the whole (stereo linked, 3:1 above where the loud parts sit), then a
 # look-ahead limiter to just under full scale
 

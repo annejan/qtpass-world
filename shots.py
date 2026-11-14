@@ -78,6 +78,7 @@ BPM = 144
 BEAT = 60.0 / BPM
 BAR = 4 * BEAT
 OPEN_BAR, SHUT_BAR = 7, 15   # bars into the party: the lock swings open, and snaps shut (stars/party.py)
+OUT_BAR = SHUT_BAR + 6       # and the film ends: six bars for the gold to rain down, the chord to ring out, and the fade
 
 
 def on_grid(t, per_beat=2):
@@ -242,12 +243,12 @@ SHOTS = [
         (12 * BAR, (112, -305, 30), (115, -150, 44), 30, 0)],
         {"dance": 0.15, "exposure": 0.6, "releases": False, "quiet": True, "screen": True}),
     # the party: up into the sky, where the stars are the people who made it; the lock opens for them
-    shot("party", 17, [(0.0, 179.9), (17 * BAR, 179.98)], "world", [
+    shot("party", OUT_BAR, [(0.0, 179.9), (OUT_BAR * BAR, 179.98)], "world", [
         (0.0, (140, -290, 125), (115, 160, 104), 24, 0),
         (4.0, (130, -300, 60), (115, 1500, 900), 19, 0),
         (11.0, (118, -300, 30), (115, 1966, 1340), 17, 0),
-        (15 * BAR, (117, -302, 29.3), (115, 1966, 1337), 17, 0),
-        (17 * BAR, (117, -322, 25), (115, 1966, 1326), 15.5, 0)],   # and after the last hit, a step back
+        (SHUT_BAR * BAR, (117, -302, 29.3), (115, 1966, 1337), 17, 0),
+        (OUT_BAR * BAR, (117, -330, 23.5), (115, 1966, 1322), 15.0, 0)],   # and after the last hit, a slow step back
         {"exposure": 0.7, "credits": True, "dance": [(0.0, 0.0), (OPEN_BAR * BAR, 1.0)]}),
 ]
 NAMED = {sh["name"]: i for i, sh in enumerate(SHOTS)}
@@ -676,7 +677,8 @@ def cards():
         out.append((round(STARTS[i] + 0.4, 2), round(end, 2),
                     "foot" if SHOTS[i]["opts"].get("sky") else "lower", big.format(**s), small.format(**s)))
     party = start("party")   # the name, for the last bars of the party and the last hit
-    out.append((round(party + 13 * BAR, 2), round(FILM_SECONDS, 2), "low", "QtPass 2.0",
+    # it stays to the end, and goes to black with the picture (finish.sh): its own fade-out falls after the film
+    out.append((round(party + 13 * BAR, 2), round(FILM_SECONDS + 1, 2), "low", "QtPass 2.0",
                 f"{s['people']} people · {s['commits']:,} commits · {s['locales']} locales\n"
                 "a GUI for pass, the standard Unix password manager · qtpass.org"))
     return sorted(out)

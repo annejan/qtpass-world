@@ -106,11 +106,11 @@ class Party:
 
     @staticmethod
     def life(kind):
-        return LIFE * {"willow": 1.4, "finale": 2.4}.get(kind, 1.0)
+        return LIFE * {"willow": 1.4, "finale": 3.4}.get(kind, 1.0)
 
     def sparks(self, tau, kind, c, r, d):
         """Where a burst's sparks are tau seconds after it goes off, and how bright (0..1)."""
-        k, fall = {"willow": (2.6, 1.1), "finale": (2.2, .45)}.get(kind, (1.6, .55))
+        k, fall = {"willow": (2.6, 1.1), "finale": (2.2, .1)}.get(kind, (1.6, .55))
         p = c + d * r * (1 - math.exp(-k * tau))
         p[:, 2] -= .5 * r * fall * tau * tau
         return p, max(1 - tau / self.life(kind), 0.0) ** 1.5

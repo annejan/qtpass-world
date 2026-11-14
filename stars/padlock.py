@@ -208,8 +208,10 @@ class Finale:
                         .08 if s["h"] % 2 else -.08)
         fill = hit / max(len(self.people), 1)
         left = 1 - ease(CLOSE, LOCK + .5, tc)
-        self.key_glow.default_value = (10 * fill + 14 * pulse) * left
-        g = 3230 * (.1 + .16 * fill + .1 * pulse)
+        # once it is open the keyhole has done its work: it settles to an ember, and beats softly with the heart
+        settle = 1 - .6 * opened
+        self.key_glow.default_value = (10 * fill * settle + 4 * pulse) * left
+        g = 3230 * (.1 + .16 * fill * settle + .04 * pulse)
         self.glow.scale = (g, g, 1)
-        self.halo_glow.default_value = (1.2 * opened + 2.5 * pulse) * left
+        self.halo_glow.default_value = (.8 * opened + 1.5 * pulse) * left
         return pulse
