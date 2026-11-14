@@ -1,5 +1,5 @@
 {
- "_about": "Who sponsor QtPass's maintainer on GitHub Sponsors (.github/FUNDING.yml: github: annejan) and show it publicly: one entry per person, all their accounts. Queried 2026-11-14 with includePrivate: false, so a private sponsor is not here; no amounts. A sponsor seen only by the maintainer's own account is listed once the maintainer says so (Mendel Mobach did).",
+ "_about": "Who sponsor QtPass's maintainer on GitHub Sponsors (.github/FUNDING.yml: github: annejan) and show it publicly: one entry per person, all their accounts. Queried 2026-11-14 with includePrivate: false, so a private sponsor is not here; no amounts. A sponsor seen only by the maintainer's own account is listed once the maintainer says so (Mendel Mobach did). 'shown' is the name the film uses where it is not the one in 'name' (whose name is not public yet).",
  "donors": [
   {
    "name": "Dennis van Zuijlekom",
@@ -25,7 +25,8 @@
    "name": "Mendel Mobach",
    "logins": [
     "meneerhenk"
-   ]
+   ],
+   "shown": "meneer henk"
   }
  ],
  "pending": []
