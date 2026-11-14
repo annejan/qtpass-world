@@ -12,6 +12,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # GitHub accounts that are one person: a name and a nickname, each with an account of its own. Each still has
 # its own star (both are how they came); the titles count them once ("person")
 SAME = {"mblumenfrucht": "realitygaps"}
+# the name a star shows, where it is not the one its person committed under most (by account): zx2c4 committed
+# as "jason", and is known as zx2c4
+SHOWN = {"zx2c4": "zx2c4"}
+# and a word under the name as they arrive, where a translator's language goes, for whom it says the most
+NOTES = {"zx2c4": "made pass"}
 # names without a GitHub account that one address (one Weblate account) used: one account, so one star
 ALIAS = {"Eric": "大王叫我来巡山", "Xose M": "Xose M."}
 BOTS = ("weblate", "dependabot", "libretranslate", "coderabbit", "transifex", "fossabot", "bot]", "john doe",
@@ -41,12 +46,15 @@ def people():
     langs = json.load(open(os.path.join(HERE, "languages.json"), encoding="utf-8"))
     for p in who.values():
         p["name"] = max(p["names"], key=p["names"].get)  # the name they used most
+        account = next((faces[n]["id"] for n in p["names"] if n in faces), None)
+        p["name"] = SHOWN.get(account, p["name"])
         # and the picture of the name they used most that has one
         p["face"] = next((faces[n]["file"] for n in sorted(p["names"], key=lambda n: -p["names"][n])
                           if n in faces and faces[n]["face"]), None)
         p["name"] = re.sub(r"(?<=[a-z])(?=[0-9a-f]{12,}$)(?=.*[0-9])[0-9a-f]+$", "", p["name"])  # Weblate's tail on a user name
         p["times"].sort()
-        p["language"] = language(p, langs)
+        account = next((faces[n]["id"] for n in p["names"] if n in faces), None)
+        p["language"] = NOTES.get(account) or language(p, langs)
     return sorted(who.values(), key=lambda p: p["first"])
 
 

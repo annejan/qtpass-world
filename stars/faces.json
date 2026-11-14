@@ -748,5 +748,11 @@
   "id": "8355a77c5c",
   "face": true,
   "source": "gravatar"
+ },
+ "jason": {
+  "file": "avatars/zx2c4.jpg",
+  "id": "zx2c4",
+  "face": true,
+  "source": "github"
  }
 }

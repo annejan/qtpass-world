@@ -396,7 +396,8 @@ class Sky:
                                "lines": len(lines), "picture": p["name"] in pictures,
                                "now": any(datetime.fromtimestamp(u).year == 2026 for u in p["times"]),
                                "h": int(hashlib.sha1(p["name"].encode()).hexdigest()[:8], 16),
-                               "frames": sorted(C.frame_of_date(t) for t in p["times"])})
+                               "frames": sorted(C.frame_of_date(t) for t in p["times"]),
+                               "cve": p["name"] == shots.CVE["by"]})
         # who opened an issue: small pale stars among them, a small face each at the end
         reporters = json.load(open(os.path.join(HERE, "reporters.json"), encoding="utf-8"))
         self.asked = []
@@ -783,9 +784,6 @@ class Sky:
             # a little beyond the others, so the names and faces of the commits stand in front of them
             at = [a["home"][k] + (a["apart"][k] - a["home"][k]) * faces for k in range(3)]
             at = [at[k] + (a["grid"][k] - at[k]) * self.lattice for k in range(3)]
-            if a["r"]["login"] == shots.CVE["by"] and film is not None:   # who reported it: lit up as it is fixed
-                u = C.t_of(film) - shots.cve_at() - shots.BEAT
-                flare = max(flare, math.exp(-abs(u) / .35) * 3)
             a["ob"].location = [CENTRE[k] + (at[k] - CENTRE[k]) * BEHIND for k in range(3)]
             a["ob"].rotation_quaternion = rot
             ang = .13 * (1 + .8 * flare + .4 * twinkle)
@@ -795,11 +793,6 @@ class Sky:
             a["ob"].scale = (size, size, size)
             a["face"].default_value = faces
             a["level"].default_value = on * 3.5 * (1 + 4 * flare + 2 * twinkle)
-            if a["r"]["login"] == shots.CVE["by"] and flare > 1:   # and for a moment, his face
-                show = min((flare - 1) / 1.2, 1.0)
-                big = FAR * BEHIND * math.radians(2.4)
-                a["ob"].scale = [max(x, big * show) for x in a["ob"].scale]
-                a["face"].default_value = max(faces, show)
 
     def update_lasers(self, beat, eye):
         """A laser for every pew of the song: from the party in town up to the satellite on the side the pew is
@@ -849,6 +842,10 @@ class Sky:
             hello = min(max(age / 8, 0.0), 1.0) * min(max((72 - age) / 20, 0.0), 1.0) if age >= 0 and on > 0 else 0.0
             every = faces
             faces = max(every, hello * hello * (3 - 2 * hello))
+            cve = 0.0
+            if s["cve"] and film is not None and on > 0:   # who reported the CVE: his face, for a moment, as it is fixed
+                cve = min(math.exp(-abs(C.t_of(film) - shots.cve_at() - shots.BEAT) / .35) * 1.6, 1.0)
+                faces = max(faces, cve)
             if hello > 0 and every < .5:
                 greeting.append((age, hello, s))
             i = bisect.bisect_right(s["frames"], f)
@@ -887,7 +884,7 @@ class Sky:
             s["name"].default_value = 2.2 * faces * on * (1 - g)
             s["label"].hide_render = faces * on * (1 - g) < .02
             if s["lang"]:   # only while they arrive: in the crowd at the end a face and a name are enough
-                say = hello * hello * (3 - 2 * hello) * on if every < .5 else 0.0
+                say = max(hello * hello * (3 - 2 * hello), cve) * on if every < .5 else 0.0
                 small = text * .6
                 foot = (text * s["shape"][1] * .5 if s["picture"]
                         else text * (.92 * (s["lines"] - 1) + .85))                   # the bottom of the name
