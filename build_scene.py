@@ -523,7 +523,7 @@ class World:
         bpy.context.view_layer.update()
         self.screen.update(v["screen"])
         pulse = self.finale.update(tc, v["cam"])   # each heartbeat lights the world
-        self.party.update(tc)
+        self.party.update(tc, v["cam"])
         bpy.context.scene.view_settings.exposure = v.get("exposure", 0.0) + .7 * pulse
         # the drops light the sky itself, and the moon floods the wall and the plain; the kicks pump it a little
         b = v["beat"]
