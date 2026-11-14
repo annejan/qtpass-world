@@ -49,8 +49,8 @@ def schedule():
         if n % 3 == 2 or not big:   # low, beside the title, behind the mesas' rim
             az = rnd.choice((-1, 1)) * rnd.uniform(25, 44)
             el = rnd.uniform(13, 19)
-        else:                       # high, above the faces
-            az = rnd.uniform(-40, 40)
+        else:                       # high, above the faces, and to one side of the lock: not over it, or its
+            az = rnd.choice((-1, 1)) * rnd.uniform(20, 40)   # sparks would fall across the shackle as it swings
             el = rnd.uniform(45, 51)
         a, e = math.radians(az), math.radians(el)
         c = (shots.SKY_CENTRE[0] + NEAR * math.sin(a) * math.cos(e), shots.SKY_CENTRE[1] + NEAR * math.cos(a) * math.cos(e),
@@ -159,7 +159,7 @@ class Party:
         """Where a burst's sparks are tau seconds after it goes off, and how bright (0..1)."""
         if kind in self.HOLD:   # out from the shell to their place in the drawing, a moment there, then down
             hold = self.HOLD[kind]
-            k, fall = {"letters": (4.5, .05), "heart": (3.5, .22)}[kind]
+            k, fall = {"letters": (4.5, .025), "heart": (3.5, .22)}[kind]   # the name drips, but stays over the lock
             p = c + d * r * (1 - math.exp(-k * tau))
             drop = max(tau - hold, 0.0)
             p[:, 2] -= .5 * r * fall * drop * drop * jit
