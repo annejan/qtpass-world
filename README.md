@@ -20,7 +20,7 @@ be worth more than months of giving): a thin gold ring, and "sponsor" under
 their name as they arrive. And the platforms that took QtPass in, from
 macOS on its second day to Debian, Arch and Alpine, stand on the skyline in
 the order they did, each its own logo: on the day, QtPass flies up to it from
-the rock and it hugs it, two arms of light closing round it, with an
+the rock and it lights up, one thin ring in its colour rippling out, with an
 orchestra hit (and for Debian a rave whistle).
 
 The film runs on the people's clock: the years go by as fast as people

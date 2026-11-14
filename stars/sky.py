@@ -73,8 +73,8 @@ def text_label(name, body, rgb):
     return ob, e.inputs["Strength"]
 
 
-def halo_material(name):
-    """A thin gold ring that glows (for a quad): the material and its strength."""
+def halo_material(name, rgb=None, thin=.035):
+    """A thin ring that glows (for a quad), gold unless rgb: the material and its strength."""
     m = bpy.data.materials.new(name)
     m.surface_render_method = "BLENDED"
     nt = m.node_tree
@@ -92,11 +92,11 @@ def halo_material(name):
     ab = node(nt, "ShaderNodeMath", (-200, 0), operation="ABSOLUTE")
     nt.links.new(d.outputs[0], ab.inputs[0])
     band = node(nt, "ShaderNodeMapRange", (-50, 0))
-    band.inputs["From Min"].default_value, band.inputs["From Max"].default_value = 0.0, .035
+    band.inputs["From Min"].default_value, band.inputs["From Max"].default_value = 0.0, thin
     band.inputs["To Min"].default_value, band.inputs["To Max"].default_value = 1.0, 0.0
     nt.links.new(ab.outputs[0], band.inputs["Value"])
     em = node(nt, "ShaderNodeEmission", (300, -150))
-    em.inputs["Color"].default_value = (*GOLD, 1)
+    em.inputs["Color"].default_value = (*(rgb or GOLD), 1)
     tr = node(nt, "ShaderNodeBsdfTransparent", (300, 100))
     mix = node(nt, "ShaderNodeMixShader", (600, 0))
     nt.links.new(band.outputs["Result"], mix.inputs["Fac"])
@@ -669,7 +669,7 @@ class Sky:
         horizon, and at the party it beats with the kick. Greeted after everyone, so no one's greeting moves."""
         data = json.load(open(os.path.join(HERE, "distros.json"), encoding="utf-8"))
         plats = sorted(data["platforms"], key=lambda p: p["date"])
-        self.hugs = swoosh.ribbons("Hug", swoosh.material("Hug", 3.0, .55), 9)
+        self.hugs = swoosh.ribbons("Hug", swoosh.material("Hug", 3.0, .55), 4)
         out = []
         for i, p in enumerate(plats):
             az = -40 + 80 * (i + .5) / len(plats)
@@ -702,8 +702,12 @@ class Sky:
                 label, name_em = text_label("Platform " + p["name"], p["name"], (.92, .95, 1))
             born = C.frame_of_date(C.ts(p["date"]))
             seen = shots.greets(C.t_of(born), "#" + p["name"]) * C.FPS + 1
+            rm, ring_level = halo_material("Welcome " + p["name"], rgb, .018)
+            ring = quad("Welcome " + p["name"], rm)
+            ring.hide_render = True
             out.append({"p": p, "at": dome(az, el), "rgb": rgb, "ob": ob, "aspect": aspect, "strength": strength,
-                        "label": label, "name": name_em, "born": born, "seen": seen})
+                        "label": label, "name": name_em, "born": born, "seen": seen, "ring": ring,
+                        "ring_level": ring_level})
         return out
 
     def update_distros(self, f, rot, up, eye, beat, film, front):
@@ -743,22 +747,25 @@ class Sky:
                 x["name"].default_value = 2.2 * say * (1 + .6 * pulse)
                 x["label"].hide_render = say < .02
                 on_top(x["label"], eye)
-            if front is not None and 0 <= age < 42 and on > .01:
+            ring = x["ring"]
+            u = (age - 9) / 22   # (as the streak arrives)
+            ring.hide_render = not (0 <= u < 1 and on > .01)
+            if not ring.hide_render:
+                rr = FAR * math.radians(LOGO_WIDE * .5) * (1 + .8 * u)
+                ring.location = x["at"]
+                ring.rotation_quaternion = rot
+                ring.scale = (rr * 2, rr * 2, rr * 2)   # (a thin line: the ring is a twentieth of the quad)
+                x["ring_level"].default_value = 1.2 * (1 - u) ** 2
+                on_top(ring, eye)
+            if front is not None and 0 <= age < 30 and on > .01:
                 hugging.append((age, x))
         k = 0
-        for age, x in sorted(hugging, key=lambda r: r[0])[:len(self.hugs) // 3]:
-            centre = Vector(x["at"])
-            r = FAR * math.radians(LOGO_WIDE * .62)
+        for age, x in sorted(hugging, key=lambda r: r[0])[:len(self.hugs)]:
             # QtPass goes to it: a warm streak from the rock up to the logo
-            swoosh.draw(self.hugs[k], landing(front, eye), centre - up * r, eye, min(age / 10, 1.0),
+            r = FAR * math.radians(LOGO_WIDE * .5)
+            swoosh.draw(self.hugs[k], landing(front, eye), Vector(x["at"]) - up * r, eye, min(age / 10, 1.0),
                         min(max((age - 6) / 12, 0.0), 1.0), .0011, (1, .86, .6), .9, .08, over=True)
             k += 1
-            # and it is hugged: two arms in the platform's colour close round the logo from below, meet over it
-            hug = min(max((age - 8) / 12, 0.0), 1.0)
-            for side in (1, -1):
-                swoosh.draw(self.hugs[k], centre - up * r, centre + up * r, eye, hug, min(max((age - 26) / 16, 0.0), 1.0),
-                            .0016, x["rgb"], 1.0, .5 * side, over=True)
-                k += 1
         for ob in self.hugs[k:]:
             ob.hide_render = True
 
