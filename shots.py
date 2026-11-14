@@ -185,7 +185,7 @@ A_STAY = patch("2024-01-01", "2026-01-01")
 A_2026 = patch("2026-01-01", "2027-01-01")
 
 SHOTS = [
-    # 30 July 2014: one star over the bare wall, the first commit a flare at its foot; the next evening, two more
+    # 30 July 2014: one star over the bare wall, the first commit a flare at its foot; the next evening, the first collaborator
     # (its star lights on the first note of the tune, the downbeat of bar 1; the next two on that of bar 3)
     shot("first", 5, [(0.0, 6.9), (BAR - 0.05, FIRST), (3 * BAR - 0.05, SECOND), (5 * BAR, SECOND + 0.04)],
          "world", [
@@ -643,13 +643,14 @@ def stats():
         "machine_commits_2026": len(marked),
     })
     st["back_2026"] = st["active_2026"] - st["new_2026"]
-    st["evening_word"] = ["one", "two", "three", "four"][st["evening"] - 1] if st["evening"] <= 4 else str(st["evening"])
+    st["evening_who"] = ("the first collaborator" if st["evening"] == 1 else
+                         f"{['two', 'three', 'four'][st['evening'] - 2] if st['evening'] <= 4 else st['evening']} more people")
     assert st["busiest"], "the 2023 card says no other year brought more newcomers"
     return st
 
 
 CHAPTERS = {   # the chapter card of every shot of the people: (big line, small line), filled from stats()
-    "first": ("30 July 2014", "the first commit · the next evening, {evening_word} more people"),
+    "first": ("30 July 2014", "the first commit · the next evening, {evening_who}"),
     "early": ("2014 – 2015", "{early} more people · v1.0.0 a year in"),
     "builders": ("2016 – 2018", "{builders} more people"),
     "fixes": ("2019", "{fixes} new faces, each with a fix"),

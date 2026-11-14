@@ -12,7 +12,7 @@ line, flangers, lasers, a siren and an air horn, and everything panned about.
 The film is cut on its bars, and the track grows with the people. It starts muffled, as if from the next room,
 and opens as more of them come:
 
-- the first commit: a pad and a piano riff, from the bar the first star lights; an arpeggio when two more do
+- the first commit: a pad and a piano riff, from the bar the first star lights; an arpeggio when the first collaborator comes
 - 2014 - 2015: the kick and the bass
 - 2016 - 2018: hats, claps, piano stabs; the filter opens all the way
 - 2019: new faces, a breakbeat and organ stabs
@@ -753,7 +753,7 @@ for k, c in enumerate(P):
     mark(bar, c, 0)
     pads(bar, c, 0, .4, 2500)
     riff(bar, c, 0, .45, voice="piano")
-    if k >= 2:   # the next evening, two more: the arpeggio, and the sequencer starts under it
+    if k >= 2:   # the next evening, the first collaborator: the arpeggio, and the sequencer starts under it
         arp(bar, c, 0, .4, 2000)
         moroder(bar, c, 0, .5, 700)
 put("fx", at(b + 1), boom(.3, base=60, length=1.5), .5, 1.0)

@@ -1,7 +1,7 @@
 # QtPass 2.0, the party
 
 A film about who made [QtPass](https://qtpass.org), for its 2.0 release: all
-160 people who wrote, fixed or translated it, and the machines that joined
+159 people who wrote, fixed or translated it, and the machines that joined
 them in 2026, cut to a song of its own.
 
 Every person is a star over one world: the canyon of QtPass's history
@@ -19,7 +19,7 @@ arrive, so the seven years from 2019, quiet in the code, are as full in the
 film as they were in the sky (84 newcomers, 51 of them translators). The
 chapters:
 
-1. 30 July 2014: the first commit, and the next evening two more people
+1. 30 July 2014: the first commit, and the next evening the first collaborator
 2. 2014 – 2015: 24 more, v1.0.0
 3. 2016 – 2018: 39 more
 4. 2019: eight new faces, each with a fix
@@ -88,7 +88,7 @@ scripts do the counting. All of it is counted at QtPass `cdcea91e7`
 (13 November 2026); git-of-theseus is run with `--branch cdcea91e7`
 (or a branch at it).
 
-3280 frames at 24 fps (2:17), 4320x2160 (18:9, 2:1) at 100 %, 2160x1080 at 50 %; `--res` renders another frame (3840x1608 is the scope of the earlier films).
+3440 frames at 24 fps (2:23), 4320x2160 (18:9, 2:1) at 100 %, 2160x1080 at 50 %; `--res` renders another frame (3840x1608 is the scope of the earlier films).
 
 Needs Blender 5.1, Python 3 with numpy, scipy, Pillow and matplotlib, and ffmpeg.
 The Lato fonts come with it, in `assets/fonts/`.
