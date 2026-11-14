@@ -12,6 +12,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # GitHub accounts that are one person: a name and a nickname, each with an account of its own. Each still has
 # its own star (both are how they came); the titles count them once ("person")
 SAME = {"mblumenfrucht": "realitygaps"}
+# names without a GitHub account that one address (one Weblate account) used: one account, so one star
+ALIAS = {"Eric": "大王叫我来巡山", "Xose M": "Xose M."}
 BOTS = ("weblate", "dependabot", "libretranslate", "coderabbit", "transifex", "fossabot", "bot]", "john doe",
         "your name", "anonymous", "publiccode", "translation memory", "de bot")
 
@@ -27,7 +29,7 @@ def people():
     for path in logs:
         for line in open(path, encoding="utf-8"):
             t, name = line.rstrip("\n").split("\t")
-            key = faces.get(name, {}).get("id") or "name:" + name
+            key = faces.get(name, {}).get("id") or "name:" + ALIAS.get(name, name)
             p = who.setdefault(key, {"name": name, "names": {}, "commits": 0, "first": float(t), "face": None, "times": [],
                                      "person": SAME.get(key, key)})
             p["names"][name] = p["names"].get(name, 0) + 1

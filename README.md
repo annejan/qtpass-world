@@ -1,7 +1,7 @@
 # QtPass 2.0, the party
 
 A film about who made [QtPass](https://qtpass.org), for its 2.0 release: all
-159 people who wrote, fixed or translated it, and the machines that joined
+157 people who wrote, fixed or translated it, and the machines that joined
 them in 2026, cut to a song of its own.
 
 Every person is a star over one world: the canyon of QtPass's history
@@ -20,13 +20,13 @@ film as they were in the sky (84 newcomers, 51 of them translators). The
 chapters:
 
 1. 30 July 2014: the first commit, and the next evening the first collaborator
-2. 2014 – 2015: 24 more, v1.0.0
+2. 2014 – 2015: 23 more, v1.0.0
 3. 2016 – 2018: 39 more
 4. 2019: eight new faces, each with a fix
 5. 2019 – 2020: QtPass opens on Weblate, 30 people and 10 new languages
 6. 2021 – 2022: ten commits from its founder in two years, 14 newcomers
 7. 2023: v1.4.0 at last, and more newcomers than in any other year
-8. 2024 – 2025: eight more; 11 of the 84 are still here in 2026
+8. 2024 – 2025: eight more; 12 of the 84 are still here in 2026
 9. 2026: the machines arrive
 10. 2026: everyone at once
 11. what it made: QtPass 2.0 itself, on a screen over the plain
