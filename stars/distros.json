@@ -1,0 +1,22 @@
+{
+ "_about": "Where QtPass could be installed from, and since when: the first commit or upload of a package (or the first binary release) per platform, from each one's own history. Gathered 2026-11-14 by hand from the sources listed; Repology (https://repology.org/project/qtpass) lists 40-odd repositories in all, these are the first of each family.",
+ "platforms": [
+  {"name": "macOS", "date": "2014-07-31", "what": "it runs on a Mac from its second day", "source": "QtPass commit 'meh Mac', 2014-07-31"},
+  {"name": "macOS & Windows", "date": "2015-05-06", "what": "v0.8.1, the first release, with a .dmg and an .exe", "source": "https://github.com/IJHack/QtPass/releases/tag/v0.8.1"},
+  {"name": "Homebrew", "date": "2015-05-28", "what": "cask, v0.8.2", "source": "Homebrew/homebrew-cask, Casks/qtpass.rb, 'Add QtPass.app v0.8.2'"},
+  {"name": "NixOS", "date": "2015-06-25", "what": "nixpkgs, 0.8.4", "source": "NixOS/nixpkgs, pkgs/applications/misc/qtpass, 'qtpass: init at 0.8.4'"},
+  {"name": "openSUSE", "date": "2015-07-21", "what": "Factory, 0.8.5.1", "source": "src.opensuse.org/pool/qtpass, 'Accepting request 317497 from home:ecsos'"},
+  {"name": "Chocolatey", "date": "2015-09-07", "what": "1.0.1", "source": "community.chocolatey.org API, qtpass 1.0.1 published"},
+  {"name": "Debian", "date": "2015-10-26", "what": "unstable, 1.0.1-1", "source": "snapshot.debian.org, qtpass 1.0.1-1 first seen 2015-10-26"},
+  {"name": "Ubuntu", "date": "2015-10-26", "what": "xenial (16.04), 1.0.1-1", "source": "Launchpad, ubuntu primary archive, qtpass 1.0.1-1"},
+  {"name": "Gentoo", "date": "2016-01-04", "what": "app-admin/qtpass", "source": "gentoo/gentoo, 'app-admin/qtpass: New ebuild'"},
+  {"name": "Fedora", "date": "2016-04-25", "what": "first srpm", "source": "src.fedoraproject.org/rpms/qtpass, 'Import srpm'"},
+  {"name": "FreeBSD", "date": "2016-05-29", "what": "sysutils/qtpass", "source": "freebsd/freebsd-ports, 'New port: sysutils/qtpass'"},
+  {"name": "Arch Linux", "date": "2016-09-16", "what": "community (from the AUR)", "source": "gitlab.archlinux.org/archlinux/packaging/packages/qtpass, initial commit"},
+  {"name": "Slackware", "date": "2017-03-12", "what": "SlackBuilds, desktop/qtpass", "source": "SlackBuildsOrg/slackbuilds, 'desktop/qtpass: Added'"},
+  {"name": "OpenBSD", "date": "2020-09-14", "what": "security/qtpass", "source": "openbsd/ports, 'Import qtpass'"},
+  {"name": "Alpine", "date": "2021-02-21", "what": "testing/qtpass", "source": "alpinelinux/aports, 'testing/qtpass: new aport'"},
+  {"name": "winget", "date": "2022-01-20", "what": "IJHack.QtPass 1.3.2", "source": "microsoft/winget-pkgs, manifests/i/IJHack/QtPass"},
+  {"name": "MacPorts", "date": "2023-09-28", "what": "aqua/QtPass", "source": "macports/macports-ports, 'QtPass: new port'"}
+ ]
+}
