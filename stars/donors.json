@@ -1,11 +1,32 @@
 {
- "_about": "Who sponsor QtPass's maintainer on GitHub Sponsors (.github/FUNDING.yml: github: annejan) and show it publicly: one entry per person, all their accounts. Queried 2026-11-14 with includePrivate: false, so a private sponsor is not here; no amounts. 'pending' are names seen that may be private: not shown until the maintainer says so.",
+ "_about": "Who sponsor QtPass's maintainer on GitHub Sponsors (.github/FUNDING.yml: github: annejan) and show it publicly: one entry per person, all their accounts. Queried 2026-11-14 with includePrivate: false, so a private sponsor is not here; no amounts. A sponsor seen only by the maintainer's own account is listed once the maintainer says so (Mendel Mobach did).",
  "donors": [
-  {"name": "Dennis van Zuijlekom", "logins": ["dvanzuijlekom", "vzcs-nl"], "also": "vzcs.nl"},
-  {"name": "Fred G", "logins": ["fredg02"]},
-  {"name": "Rob", "logins": ["elborro"]}
+  {
+   "name": "Dennis van Zuijlekom",
+   "logins": [
+    "dvanzuijlekom",
+    "vzcs-nl"
+   ],
+   "also": "vzcs.nl"
+  },
+  {
+   "name": "Fred G",
+   "logins": [
+    "fredg02"
+   ]
+  },
+  {
+   "name": "Rob",
+   "logins": [
+    "elborro"
+   ]
+  },
+  {
+   "name": "Mendel Mobach",
+   "logins": [
+    "meneerhenk"
+   ]
+  }
  ],
- "pending": [
-  {"login": "meneerhenk", "why": "a current sponsor in the list the maintainer's own account sees, but not among the public sponsorships"}
- ]
+ "pending": []
 }
