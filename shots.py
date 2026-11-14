@@ -618,17 +618,24 @@ def stats():
     here = os.path.dirname(os.path.abspath(__file__))
     year = lambda u: datetime.fromtimestamp(u).year
     between = lambda u, d0, d1: C.ts(d0) <= u < C.ts(d1)
-    joined = lambda d0, d1: sum(1 for p in FOLK if between(p["first"], d0, d1))
+    # the titles count people, not stars: two accounts of one person are one (stars/people.py's SAME)
+    one = {}
+    for p in FOLK:
+        q = one.setdefault(p["person"], {"first": p["first"], "times": []})
+        q["first"] = min(q["first"], p["first"])
+        q["times"] = sorted(q["times"] + p["times"])
+    FOLK_ = sorted(one.values(), key=lambda p: p["first"])
+    joined = lambda d0, d1: sum(1 for p in FOLK_ if between(p["first"], d0, d1))
     machines = json.load(open(os.path.join(here, "stars", "machines.json")))
     added = json.load(open(os.path.join(here, "stars", "languages.json")))["_added"]
     marked = {u for m in machines.values() for u in m["commits"] if year(u) == 2026}
-    founder = FOLK[0]
-    since = [p for p in FOLK if between(p["first"], "2019-01-01", "2026-01-01")]
-    busy = {y: sum(1 for p in FOLK if year(p["first"]) == y) for y in range(2014, 2027)}
+    founder = FOLK_[0]
+    since = [p for p in FOLK_ if between(p["first"], "2019-01-01", "2026-01-01")]
+    busy = {y: sum(1 for p in FOLK_ if year(p["first"]) == y) for y in range(2014, 2027)}
     st = dict(CANYON.STATS)
     st.update({
-        "people": len(FOLK),
-        "evening": sum(1 for p in FOLK[1:] if p["first"] < C.ts("2014-08-01")),
+        "people": len(FOLK_),
+        "evening": sum(1 for p in FOLK_[1:] if p["first"] < C.ts("2014-08-01")),
         "early": joined("2014-08-01", "2016-01-01"), "builders": joined("2016-01-01", "2019-01-01"),
         "fixes": joined("2019-01-01", "2019-10-20"), "weblate": joined("2019-10-20", "2021-01-01"),
         "weblate_languages": sum(1 for u in added.values() if between(u, "2019-10-20", "2021-01-01")),
@@ -637,7 +644,7 @@ def stats():
         "in_2023": busy[2023], "busiest": max(busy, key=busy.get) == 2023,
         "stay": joined("2024-01-01", "2026-01-01"), "since": len(since),
         "still": sum(1 for p in since if any(year(u) == 2026 for u in p["times"])),
-        "new_2026": busy[2026], "active_2026": sum(1 for p in FOLK if any(year(u) == 2026 for u in p["times"])),
+        "new_2026": busy[2026], "active_2026": sum(1 for p in FOLK_ if any(year(u) == 2026 for u in p["times"])),
         "machines": len(machines),
         "machines_2026": sum(1 for m in machines.values() if year(m["times"][0]) == 2026),
         "machine_commits_2026": len(marked),

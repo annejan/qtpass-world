@@ -9,14 +9,16 @@ import os
 import re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-# GitHub accounts that are one person: a name and a nickname, each with an account of its own
+# GitHub accounts that are one person: a name and a nickname, each with an account of its own. Each still has
+# its own star (both are how they came); the titles count them once ("person")
 SAME = {"mblumenfrucht": "realitygaps"}
 BOTS = ("weblate", "dependabot", "libretranslate", "coderabbit", "transifex", "fossabot", "bot]", "john doe",
         "your name", "anonymous", "publiccode", "translation memory", "de bot")
 
 
 def people():
-    """One entry per person: names merged by account, commits and first commit from the canyon's log."""
+    """One entry per account (or name, without one): names merged by account, commits and first commit from
+    the canyon's log; "person" is the same for accounts that are one person (SAME)."""
     faces = json.load(open(os.path.join(HERE, "faces.json")))
     who = {}
     root = os.path.dirname(HERE)
@@ -26,8 +28,8 @@ def people():
         for line in open(path, encoding="utf-8"):
             t, name = line.rstrip("\n").split("\t")
             key = faces.get(name, {}).get("id") or "name:" + name
-            key = SAME.get(key, key)
-            p = who.setdefault(key, {"name": name, "names": {}, "commits": 0, "first": float(t), "face": None, "times": []})
+            p = who.setdefault(key, {"name": name, "names": {}, "commits": 0, "first": float(t), "face": None, "times": [],
+                                     "person": SAME.get(key, key)})
             p["names"][name] = p["names"].get(name, 0) + 1
             p["commits"] += 1
             p["first"] = min(p["first"], float(t))

@@ -1188,5 +1188,5 @@ with wave.open(path, "wb") as w:
     w.setsampwidth(2)
     w.setframerate(SR)
     w.writeframes((mix * 32767).astype("<i2").tobytes())
-print("wrote", path, f"{SECONDS:.1f} s, {SECONDS / BAR:.0f} bars at {shots.BPM} bpm,", len(FOLK), "people,",
+print("wrote", path, f"{SECONDS:.1f} s, {SECONDS / BAR:.0f} bars at {shots.BPM} bpm,", len(FOLK), "stars (people and their accounts),",
       len(MACHINES), "machines")
