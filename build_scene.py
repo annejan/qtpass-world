@@ -82,12 +82,12 @@ def setup_world():
     nt.links.new(tc.outputs["Generated"], vor.inputs["Vector"])
     pt = node(nt, "ShaderNodeMapRange", (-450, -300))
     pt.inputs["From Min"].default_value = 0.0
-    pt.inputs["From Max"].default_value = 0.09
+    pt.inputs["From Max"].default_value = 0.13
     pt.inputs["To Min"].default_value = 1.0
     pt.inputs["To Max"].default_value = 0.0
     nt.links.new(vor.outputs["Distance"], pt.inputs["Value"])
     bright = node(nt, "ShaderNodeMath", (-280, -300), operation="POWER")
-    bright.inputs[1].default_value = 6.0
+    bright.inputs[1].default_value = 4.0
     nt.links.new(pt.outputs["Result"], bright.inputs[0])
     tw = node(nt, "ShaderNodeMath", (-120, -360), operation="MULTIPLY")
     nt.links.new(bright.outputs["Value"], tw.inputs[0])
@@ -107,7 +107,7 @@ def setup_world():
     nt.links.new(star.outputs["Value"], lv.inputs[0])
     nt.links.new(star_level.outputs[0], lv.inputs[1])
     lv2 = node(nt, "ShaderNodeMath", (380, -450), operation="MULTIPLY")
-    lv2.inputs[1].default_value = 30.0
+    lv2.inputs[1].default_value = 90.0
     nt.links.new(lv.outputs["Value"], lv2.inputs[0])
     # the night: a deep blue floor under everything
     night = node(nt, "ShaderNodeMix", (380, 150), data_type="RGBA", blend_type="ADD")
@@ -164,11 +164,11 @@ def setup_world():
     fine.inputs["Scale"].default_value = 600.0   # (finer, and they are under a pixel: a haze, not stars)
     nt.links.new(tc.outputs["Generated"], fine.inputs["Vector"])
     fine_pt = node(nt, "ShaderNodeMapRange", (-480, -2500))
-    fine_pt.inputs["From Min"].default_value, fine_pt.inputs["From Max"].default_value = 0.0, 0.08
+    fine_pt.inputs["From Min"].default_value, fine_pt.inputs["From Max"].default_value = 0.0, 0.12
     fine_pt.inputs["To Min"].default_value, fine_pt.inputs["To Max"].default_value = 1.0, 0.0
     nt.links.new(fine.outputs["Distance"], fine_pt.inputs["Value"])
     fine_b = node(nt, "ShaderNodeMath", (-320, -2500), operation="POWER")
-    fine_b.inputs[1].default_value = 3.0
+    fine_b.inputs[1].default_value = 2.5
     nt.links.new(fine_pt.outputs["Result"], fine_b.inputs[0])
     fine_v = node(nt, "ShaderNodeMath", (-160, -2500), operation="MULTIPLY")
     nt.links.new(fine_b.outputs[0], fine_v.inputs[0])
@@ -199,11 +199,55 @@ def setup_world():
     nt.links.new(glow_mw2.outputs[0], mw_soft_k.inputs[0])
     nt.links.new(mw_soft_k.outputs[0], mw_col.inputs["Scale"])
     fine_k = node(nt, "ShaderNodeMath", (300, -2450), operation="MULTIPLY")
-    fine_k.inputs[1].default_value = 10.0
+    fine_k.inputs[1].default_value = 25.0
     nt.links.new(fine_s.outputs[0], fine_k.inputs[0])
+    # and the stars a real night has: a few bright ones and more middling ones, a star in only some of the
+    # cells, each its own brightness, over the dust; so the sky is full where the people's stars are not
+    layers = [fine_k.outputs[0]]
+    for k, (scale, radius, keep, gain) in enumerate(((160.0, .16, .25, 6.0), (60.0, .07, .3, 14.0))):
+        y = -2800 - 260 * k
+        vo = node(nt, "ShaderNodeTexVoronoi", (-650, y))
+        vo.inputs["Scale"].default_value = scale
+        nt.links.new(tc.outputs["Generated"], vo.inputs["Vector"])
+        dot = node(nt, "ShaderNodeMapRange", (-480, y))
+        dot.inputs["From Min"].default_value, dot.inputs["From Max"].default_value = 0.0, radius
+        dot.inputs["To Min"].default_value, dot.inputs["To Max"].default_value = 1.0, 0.0
+        nt.links.new(vo.outputs["Distance"], dot.inputs["Value"])
+        sharp = node(nt, "ShaderNodeMath", (-320, y), operation="POWER")
+        sharp.inputs[1].default_value = 2.0
+        nt.links.new(dot.outputs["Result"], sharp.inputs[0])
+        rnd = node(nt, "ShaderNodeSeparateColor", (-480, y - 120))
+        nt.links.new(vo.outputs["Color"], rnd.inputs[0])
+        lit = node(nt, "ShaderNodeMath", (-320, y - 120), operation="LESS_THAN")
+        lit.inputs[1].default_value = keep
+        nt.links.new(rnd.outputs["Red"], lit.inputs[0])
+        how = node(nt, "ShaderNodeMath", (-160, y - 120), operation="MULTIPLY_ADD")   # .25 .. 1 of the gain
+        nt.links.new(rnd.outputs["Green"], how.inputs[0])
+        how.inputs[1].default_value = .75 * gain
+        how.inputs[2].default_value = .25 * gain
+        one = node(nt, "ShaderNodeMath", (-160, y), operation="MULTIPLY")
+        nt.links.new(sharp.outputs[0], one.inputs[0])
+        nt.links.new(lit.outputs[0], one.inputs[1])
+        both_ = node(nt, "ShaderNodeMath", (0, y), operation="MULTIPLY")
+        nt.links.new(one.outputs[0], both_.inputs[0])
+        nt.links.new(how.outputs[0], both_.inputs[1])
+        hue_ = node(nt, "ShaderNodeMix", (150, y), data_type="RGBA")    # blue-white to warm
+        hue_.inputs["A"].default_value = (.75, .85, 1.0, 1)
+        hue_.inputs["B"].default_value = (1.0, .88, .72, 1)
+        nt.links.new(rnd.outputs["Blue"], hue_.inputs["Factor"])
+        col_ = node(nt, "ShaderNodeVectorMath", (300, y), operation="SCALE")
+        nt.links.new(hue_.outputs["Result"], col_.inputs[0])
+        nt.links.new(both_.outputs[0], col_.inputs["Scale"])
+        layers.append(col_.outputs[0])
+    stars_sum = layers[0]
+    for out_ in layers[1:]:
+        add_ = node(nt, "ShaderNodeVectorMath", (450, -2700), operation="ADD")
+        nt.links.new(stars_sum, add_.inputs[0])
+        nt.links.new(out_, add_.inputs[1])
+        stars_sum = add_.outputs[0]
     mw_all = node(nt, "ShaderNodeVectorMath", (450, -2200), operation="ADD")
     nt.links.new(mw_col.outputs[0], mw_all.inputs[0])
-    nt.links.new(fine_k.outputs[0], mw_all.inputs[1])
+    nt.links.new(stars_sum, mw_all.inputs[1])
     mw_fade = node(nt, "ShaderNodeVectorMath", (600, -2200), operation="SCALE")   # with the stars: dusk and dawn
     nt.links.new(mw_all.outputs[0], mw_fade.inputs[0])
     nt.links.new(star_level.outputs[0], mw_fade.inputs["Scale"])
