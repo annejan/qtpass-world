@@ -31,7 +31,7 @@ HEART = SWING + 2 * BEAT       # the first beat of the freed heart, then one eve
 NEAR = shots.SKY_FAR * .8           # metres: this side of the stars
 LIFE = 2.6                          # seconds a burst burns
 RISE = .45                          # seconds a shell climbs before it bursts
-DIM = {"letters": .35, "heart": .55}   # how bright a drawing's sparks burn, of a burst's
+DIM = {"letters": 1.5, "heart": 1.8}   # how bright a drawing's sparks burn, of a burst's
 # how long a spark's streak is, seconds of its path behind it: a willow's and a chrysanthemum's long and gold
 TRAIL = {"peony": .11, "chrysanthemum": .34, "willow": .8, "palm": .5, "strobe": .04, "crackle": .08,
          "letters": .07, "heart": .12}
