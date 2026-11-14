@@ -28,7 +28,7 @@ f="[0:v]format=gbrp,split[base][hi];"
 f+="[hi]curves=all='0/0 0.5/0 1/1',gblur=sigma=$sigma[glow];"
 f+="[base][glow]blend=all_mode=screen:all_opacity=0.55,"
 f+="vignette=angle=PI/6,noise=alls=5:allf=t,"
-f+="fade=t=in:st=0:d=1[v0];"
+f+="fade=t=in:st=0:d=0.25[v0];"   # the cold open comes in hard
 n=0
 while read -r png t0 dur out_at; do
   # from START on: a card already up is there from the first frame, one already gone is left out

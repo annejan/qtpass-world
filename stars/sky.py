@@ -53,6 +53,30 @@ def asked(rank, n, login):
 
 
 ASKED_PORT = 1.25   # degrees across, a reporter's face in the crowd (a committer's is 2.3 to 4.4)
+WAVES = (13, 14)    # bars into the party in which a stadium wave runs through the crowd: west to east, and back
+
+
+def landing(front, eye):
+    """Where a swoosh to the rock ends: a few metres this side of its glowing front."""
+    from mathutils import Vector
+    b, e = Vector(front), Vector(eye)
+    return b + (e - b).normalized() * min(10.0, .03 * (e - b).length)
+
+
+def wave(at, film):
+    """How far up the wave lifts a face at at (a point on the dome) at film frame film: 0..1. In each bar of
+    WAVES a crest crosses the crowd from one side to the other, the next bar back."""
+    if film is None:
+        return 0.0
+    t = (C.t_of(film) - shots.start("party")) / shots.BAR
+    k = next((n for n, b in enumerate(WAVES) if b <= t < b + 1), None)
+    if k is None:
+        return 0.0
+    u = t - WAVES[k]
+    v = [at[i] - CENTRE[i] for i in range(3)]
+    x = (math.degrees(math.atan2(v[0], v[1])) / 48 + 1) / 2   # 0 at the west end of the crowd, 1 at the east
+    crest = -.15 + 1.3 * u if k % 2 == 0 else 1.15 - 1.3 * u
+    return math.exp(-((x - crest) / .09) ** 2)
 BEHIND = 1.03       # and how much further away than the dome they stand
 
 
@@ -467,10 +491,11 @@ class Sky:
                 ob.hide_render = True
                 continue
             since, m = recent[k]
-            swoosh.draw(ob, m["ob"].location, front, eye, min(since / 6 + .2, 1.0), min(max(since / 6 - .25, 0.0), 1.0),
-                        .0008, (.55, .9, 1.0), .8, .14 if m["i"] % 2 else -.14)
+            swoosh.draw(ob, m["ob"].location, landing(front, eye), eye, min(since / 6 + .2, 1.0),
+                        min(max(since / 6 - .25, 0.0), 1.0), .0008, (.55, .9, 1.0), .8,
+                        .14 if m["i"] % 2 else -.14, over=True)
 
-    def update_asked(self, f, faces, rot, beat):
+    def update_asked(self, f, faces, rot, beat, film=None):
         """Who opened an issue: a small pale star from the day they first asked (a flicker as it lights), that
         twinkles with the others; with the credits it opens into a small face in the crowd."""
         for a in self.asked:
@@ -487,6 +512,7 @@ class Sky:
             a["ob"].rotation_quaternion = rot
             ang = .13 * (1 + .8 * flare + .4 * twinkle)
             ang = ang + (ASKED_PORT - ang) * faces
+            ang *= 1 + .45 * wave(a["apart"], film) * faces
             size = FAR * BEHIND * math.radians(ang) * (2.6 - 1.6 * faces)
             a["ob"].scale = (size, size, size)
             a["face"].default_value = faces
@@ -558,7 +584,10 @@ class Sky:
             if beat and (s["h"] + beat["hat_n"]) % 3 == 0:
                 bounce = max(bounce, .35 * beat["dance"] * beat["hat"])
             ang = (.2 + .4 * s["big"]) * (1 + .6 * pulse + .4 * bounce)   # degrees across, as a star
-            ang = ang + (s["port"] * (1 + .15 * max(faces - every, 0.0)) - ang) * faces   # and as a portrait
+            # arriving it pops: a little past its size and back, like a ball landing; in the crowd, the wave
+            pop = .28 * math.exp(-max(age - 8, 0.0) / 5) * min(max(age / 8, 0.0), 1.0) if 0 <= age < 40 else 0.0
+            ang = ang + (s["port"] * (1 + .15 * max(faces - every, 0.0) + pop) - ang) * faces   # and as a portrait
+            ang *= 1 + .45 * wave(s["apart"], film) * every
             size = FAR * math.radians(ang) * (2.6 - 1.6 * faces)      # the quad holds the star's whole glow
             size = size + (s["cell"] / .9 - size) * g                  # in the logo: one cell each
             s["ob"].scale = (size, size, size)
@@ -589,12 +618,13 @@ class Sky:
                 ob.hide_render = True
                 continue
             age, hello, s = greeting[k]
-            a, b = Vector(s["ob"].location), Vector(front)
+            a, b = Vector(s["ob"].location), landing(front, eye)
             a = a + (b - a).normalized() * s["ob"].scale[0] * .55   # from the portrait's edge, not across the face
             warm = [c * .7 + w * .3 for c, w in zip(s["rgb"], (1, .9, .75))]
+            # over everything: the mesas between the sky and the rock do not hide it
             swoosh.draw(ob, a, b, eye, min(age / 10, 1.0), min(max((age - 5) / 14, 0.0), 1.0), .0016, warm, 1.0,
-                        .18 if s["h"] % 2 else -.18)
-        self.update_asked(f, faces, rot, beat)
+                        .18 if s["h"] % 2 else -.18, over=True)
+        self.update_asked(f, faces, rot, beat, film)
         self.update_lasers(beat, eye)
         recent.sort(key=lambda r: r[0])
         for k, ob in enumerate(self.streaks):
@@ -602,5 +632,5 @@ class Sky:
                 ob.hide_render = True
                 continue
             since, s = recent[k]   # runs down in half a second, and its tail after it
-            swoosh.draw(ob, s["ob"].location, front, eye, min(since / 10 + .15, 1.0), min(max(since / 10 - .3, 0.0), 1.0),
-                        .0009, s["rgb"], .7, .14 if s["h"] % 2 else -.14)
+            swoosh.draw(ob, s["ob"].location, landing(front, eye), eye, min(since / 10 + .15, 1.0),
+                        min(max(since / 10 - .3, 0.0), 1.0), .0009, s["rgb"], .7, .14 if s["h"] % 2 else -.14, over=True)

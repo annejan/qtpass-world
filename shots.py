@@ -184,7 +184,15 @@ A_2023 = patch("2023-01-01", "2024-01-01")
 A_STAY = patch("2024-01-01", "2026-01-01")
 A_2026 = patch("2026-01-01", "2027-01-01")
 
+COLD_AT = OPEN_BAR * BAR - .55   # the cold open: seconds into the party it shows, from just before the lock opens
+
 SHOTS = [
+    # cold open: a moment of the party before it all began, the lock springing open on the drop as the camera
+    # pushes in; then a hard cut to the quiet of the first commit
+    shot("cold", 2, [(0.0, 179.9), (2 * BAR, 179.9)], "world", [
+        look(0.0, (118, -300, 30), 0, 35.0, 30),
+        look(2 * BAR, (118, -297, 30.5), 0, 36.5, 41)],
+        {"exposure": 0.7, "credits_at": COLD_AT, "dance": 1.0}),
     # 30 July 2014: one star over the bare wall, the first commit a flare at its foot; the next evening, the first collaborator
     # (its star lights on the first note of the tune, the downbeat of bar 1; the next two on that of bar 3)
     shot("first", 5, [(0.0, 6.9), (BAR - 0.05, FIRST), (3 * BAR - 0.05, SECOND), (5 * BAR, SECOND + 0.04)],
@@ -276,6 +284,12 @@ cut("everyone",
     (2, 3, [(0, (150, -175, 22), (196, -62, 22), 24, 0), (BAR, (158, -170, 24), (196, -62, 24), 24, 0)], False),
     (3, 4, [look(0, (150, -262, 4), 18, 42, 20), look(BAR, (152, -260, 4.5), 22, 43, 20)], False),
     (4, 5, [look(0, (230, -240, 8), A_2026, 28, 55), look(BAR, (229, -241, 8.5), A_2026 + 1, 28, 56)], True))
+# the app: a cut at each new capture on the screen: close on the new password dialog, low and aside with the town
+# and the eruption behind it, close on the profiles, and wide again for the last of it
+cut("app",
+    (3, 6, [(0, (115, -232, 42.5), (115, -150, 44), 30, 0), (3 * BAR, (115, -223, 43.5), (115, -150, 44), 31, 0)], False),
+    (6, 8, [(0, (44, -238, 14), (108, -150, 40), 27, 0), (2 * BAR, (54, -244, 16), (108, -150, 41), 27, 0)], False),
+    (9, 11, [(0, (127, -224, 41), (111, -150, 45), 34, 0), (2 * BAR, (122, -231, 42), (111, -150, 45), 33, 0)], False))
 cut("party",
     (9, 10, [look(0, (118, -300, 30), -27, 31, 36), look(BAR, (118, -299, 30.5), -26, 31.5, 37)], False),
     (10, 11, [look(0, (118, -300, 30), 27, 31, 36), look(BAR, (118, -299, 30.5), 26, 31.5, 37)], False),
@@ -291,7 +305,7 @@ FILM_FRAMES = int(round(FILM_SECONDS * FPS))
 def start(name):
     """The film second at which the named shot starts."""
     return STARTS[NAMED[name]]
-OPEN_END = 0.0   # this cut does not run time back first
+OPEN_END = STARTS[NAMED["first"]]   # the story starts after the cold open (which shows its end)
 
 
 def _hermite(ts, vs, t):
@@ -407,7 +421,7 @@ def greets(w, who):
     not show the sky, early in the next shot that does, one after the other. who is any key for the person: asked again, it gets the same answer."""
     if who in _LATER:
         return _LATER[who]
-    t = 0.0 if w <= world_sec(0.0) else film(w)   # there before the story starts: at its start
+    t = OPEN_END if w <= world_sec(OPEN_END) else film(w)   # there before the story starts: at its start
     i = shot_index(t + 0.5)
     if not SHOTS[i]["opts"].get("sky"):
         nxt = next((j for j in range(i + 1, len(SHOTS)) if SHOTS[j]["opts"].get("sky")), None)
@@ -592,7 +606,7 @@ def camera(frame):
         "releases": opts.get("releases", True),
         "shot": i,
         "world": wf,
-        "credits": dt if opts.get("credits") else -1.0,
+        "credits": dt if opts.get("credits") else opts["credits_at"] + dt if "credits_at" in opts else -1.0,
         "screen": dt if opts.get("screen") else -1.0,
         "beat": {"dance": d, "kick": kick, "hit": hit, "hat": math.exp(-hat_age / .07), "hat_n": hat_n, "lasers": lasers,
                  "now": bool(opts.get("now"))},
@@ -624,13 +638,14 @@ MOODS = {
     "app":      ((.006, .008, .020), (.12, .09, .12), .4, 0.0),    # the screen's the light
     "party":    ((.006, .012, .040), (.40, .10, .32), .85, 0.0),   # pink
 }
+MOODS["cold"] = MOODS["party"]
 
 
 def mood(t):
     """The light of the era at film second t: {night, horizon, glow, aurora}; a cut takes a beat to settle."""
     i = shot_index(t)
     m = MOODS[SHOTS[i]["name"]]
-    k = min((t - STARTS[i]) / BEAT, 1.0) if i else 1.0
+    k = min((t - STARTS[i]) / BEAT, 1.0) if i and SHOTS[i - 1]["name"] != "cold" else 1.0   # (out of it: a smash cut)
     if k < 1:
         p = MOODS[SHOTS[i - 1]["name"]]
         k = k * k * (3 - 2 * k)

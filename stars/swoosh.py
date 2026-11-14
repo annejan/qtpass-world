@@ -53,10 +53,15 @@ def ribbons(name, mat, n):
     return out
 
 
-def draw(ob, a, b, eye, head, tail, width, rgb, alpha=1.0, bow=.16):
+OVER = 25.0   # metres from the eye a swoosh drawn over everything is laid at
+
+
+def draw(ob, a, b, eye, head, tail, width, rgb, alpha=1.0, bow=.16, over=False):
     """Show the stretch from tail to head (0 at a, 1 at b) of the curve from a to b, bowing sideways by bow of
     its length; width is the head's half-width as a fraction of its distance from the eye (so it is as thin on
-    screen near as far), the tail a point. The alpha fades in from the tail."""
+    screen near as far), the tail a point. The alpha fades in from the tail. over: draw it over everything (the
+    mesas do not hide it): each point is brought along its line of sight to OVER metres from the eye, where it
+    looks just the same."""
     if head <= tail + 1e-4 or alpha <= .01:
         ob.hide_render = True
         return
@@ -77,6 +82,8 @@ def draw(ob, a, b, eye, head, tail, width, rgb, alpha=1.0, bow=.16):
         across = across.normalized() if across.length > 1e-9 else Vector((0, 0, 1))
         w = (p - eye).length * width * s ** .7
         for q in (p - across * w, p + across * w):
+            if over:
+                q = eye + (q - eye) * (OVER / max((q - eye).length, 1e-6))
             co.extend(q)
         glow.extend((*rgb, alpha * s ** 1.6) * 2)
     me = ob.data
