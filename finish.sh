@@ -8,7 +8,7 @@ frames=${1:-renders/frames}
 out=${2:-qtpass-world.mp4}
 crf=${CRF:-18}
 here=$(cd "$(dirname "$0")" && pwd)
-first=$(find "$frames" -name 'f_*.png' | sort | head -1)
+first=$(find "$frames" -name 'f_*.png' | sort | sed -n 1p)   # (head would end the pipe early: pipefail)
 read -r width height < <(ffprobe -v error -select_streams v:0 \
   -show_entries stream=width,height -of csv=s=x:p=0 "$first" | tr x ' ')
 sigma=$((width / 90))
