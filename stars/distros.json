@@ -1,5 +1,5 @@
 {
- "_about": "Where QtPass could be installed from, and since when: the first commit or upload of a package (or the first binary release) per platform, from each one's own history. Gathered 2026-11-14 by hand from the sources listed; Repology (https://repology.org/project/qtpass) lists 40-odd repositories in all, these are the first of each family. macOS and Windows are one entry each (their package managers inside), and marked free: false: getting in there means paying a walled garden, no party. The two the 2.0 release still needs there, a notarized app (IJHack/QtPass#1542) and a signed installer (#1643), are listed under 'for_2_0', dated once done.",
+ "_about": "Where QtPass could be installed from, and since when: the first commit or upload of a package (or the first binary release) per platform, from each one's own history. Gathered 2026-11-14 by hand from the sources listed; Repology (https://repology.org/project/qtpass) lists 40-odd repositories in all, these are the first of each family. macOS and Windows are one entry each (their package managers inside), and marked free: false: getting in there means paying a walled garden, no party. The two the 2.0 release still needs there, a notarized app (IJHack/QtPass#1542) and a signed installer (#1643), are listed under 'for_2_0', dated once done. Each logo is the platform's own, from its own site or artwork repository (logo_source), cropped, and a white or black one drawn in the platform's colour; the logos stay their makers' (as trademarks too): the film shows them to name the platform. Slackware's site refuses scripts: no logo.",
  "platforms": [
   {
    "name": "macOS",
@@ -20,70 +20,110 @@
    "date": "2015-05-30",
    "what": "qtpass-0.8.3",
    "source": "void-linux/void-packages, 'New package: qtpass-0.8.3'",
-   "free": true
+   "free": true,
+   "logo": "logos/void.png",
+   "logo_source": "https://voidlinux.org/assets/img/void_bg.png",
+   "wordmark": false,
+   "colour": null
   },
   {
    "name": "NixOS",
    "date": "2015-06-25",
    "what": "nixpkgs, 0.8.4",
    "source": "NixOS/nixpkgs, pkgs/applications/misc/qtpass, 'qtpass: init at 0.8.4'",
-   "free": true
+   "free": true,
+   "logo": "logos/nixos.png",
+   "logo_source": "https://github.com/NixOS/nixos-artwork/blob/master/logo/nix-snowflake-white.svg",
+   "wordmark": false,
+   "colour": "#7EBAE4"
   },
   {
    "name": "openSUSE",
    "date": "2015-07-21",
    "what": "Factory, 0.8.5.1",
    "source": "src.opensuse.org/pool/qtpass, 'Accepting request 317497 from home:ecsos'",
-   "free": true
+   "free": true,
+   "logo": "logos/opensuse.png",
+   "logo_source": "https://github.com/openSUSE/artwork/blob/master/logos/official/geeko-monochrome.svg",
+   "wordmark": false,
+   "colour": "#73BA25"
   },
   {
    "name": "Solus",
    "date": "2015-08-17",
    "what": "initial package",
    "source": "getsolus/packages, 'qtpass: You shall not pass! ... initial commit'",
-   "free": true
+   "free": true,
+   "logo": "logos/solus.png",
+   "logo_source": "https://github.com/getsolus/artwork/blob/master/icons/scalable/start-here-solus-mono.svg",
+   "wordmark": false,
+   "colour": "#5294E2"
   },
   {
    "name": "Debian",
    "date": "2015-10-26",
    "what": "unstable, 1.0.1-1",
    "source": "snapshot.debian.org, qtpass 1.0.1-1 first seen 2015-10-26",
-   "free": true
+   "free": true,
+   "logo": "logos/debian.png",
+   "logo_source": "https://www.debian.org/logos/openlogo-nd.svg",
+   "wordmark": false,
+   "colour": "#E2134F"
   },
   {
    "name": "Ubuntu",
    "date": "2015-10-26",
    "what": "xenial (16.04), 1.0.1-1",
    "source": "Launchpad, ubuntu primary archive, qtpass 1.0.1-1",
-   "free": true
+   "free": true,
+   "logo": "logos/ubuntu.png",
+   "logo_source": "https://assets.ubuntu.com/v1/82818827-CoF_white.svg",
+   "wordmark": false,
+   "colour": "#E95420"
   },
   {
    "name": "Gentoo",
    "date": "2016-01-04",
    "what": "app-admin/qtpass",
    "source": "gentoo/gentoo, 'app-admin/qtpass: New ebuild'",
-   "free": true
+   "free": true,
+   "logo": "logos/gentoo.png",
+   "logo_source": "https://www.gentoo.org/assets/img/logo/gentoo-signet.svg",
+   "wordmark": false,
+   "colour": null
   },
   {
    "name": "Fedora",
    "date": "2016-04-25",
    "what": "first srpm",
    "source": "src.fedoraproject.org/rpms/qtpass, 'Import srpm'",
-   "free": true
+   "free": true,
+   "logo": "logos/fedora.png",
+   "logo_source": "https://fedoraproject.org/assets/images/logos/fedora-logo-white-official.svg",
+   "wordmark": true,
+   "colour": null
   },
   {
    "name": "FreeBSD",
    "date": "2016-05-29",
    "what": "sysutils/qtpass",
    "source": "freebsd/freebsd-ports, 'New port: sysutils/qtpass'",
-   "free": true
+   "free": true,
+   "logo": "logos/freebsd.png",
+   "logo_source": "https://www.freebsd.org/images/FreeBSD-monochromatic.svg",
+   "wordmark": true,
+   "colour": "#EB0028"
   },
   {
    "name": "Arch Linux",
    "date": "2016-09-16",
    "what": "community (from the AUR)",
    "source": "gitlab.archlinux.org/archlinux/packaging/packages/qtpass, initial commit",
-   "free": true
+   "free": true,
+   "logo": "logos/arch-linux.png",
+   "logo_source": "https://archlinux.org/static/logos/archlinux-logo-light-scalable.svg",
+   "wordmark": true,
+   "colour": null
   },
   {
    "name": "Slackware",
@@ -97,28 +137,44 @@
    "date": "2017-06-04",
    "what": "cauldron",
    "source": "svn.mageia.org packages/cauldron/qtpass r1106518",
-   "free": true
+   "free": true,
+   "logo": "logos/mageia.png",
+   "logo_source": "https://www.mageia.org/g/media/logo/mageia-2013.svg",
+   "wordmark": true,
+   "colour": "#2397D4"
   },
   {
    "name": "Guix",
    "date": "2019-06-20",
    "what": "gnu: Add qtpass.",
    "source": "GNU Guix, commit 'gnu: Add qtpass.'",
-   "free": true
+   "free": true,
+   "logo": "logos/guix.png",
+   "logo_source": "https://guix.gnu.org/themes/initial/img/icon.svg",
+   "wordmark": false,
+   "colour": null
   },
   {
    "name": "OpenBSD",
    "date": "2020-09-14",
    "what": "security/qtpass",
    "source": "openbsd/ports, 'Import qtpass'",
-   "free": true
+   "free": true,
+   "logo": "logos/openbsd.png",
+   "logo_source": "https://www.openbsd.org/images/openbsd-logo.gif",
+   "wordmark": true,
+   "colour": null
   },
   {
    "name": "Alpine",
    "date": "2021-02-21",
    "what": "testing/qtpass",
    "source": "alpinelinux/aports, 'testing/qtpass: new aport'",
-   "free": true
+   "free": true,
+   "logo": "logos/alpine.png",
+   "logo_source": "https://alpinelinux.org/alpinelinux-logo.svg",
+   "wordmark": true,
+   "colour": "#4DA6DC"
   }
  ],
  "for_2_0": [
