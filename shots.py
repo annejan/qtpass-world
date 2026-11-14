@@ -646,6 +646,7 @@ def stats():
         "still": sum(1 for p in since if any(year(u) == 2026 for u in p["times"])),
         "new_2026": busy[2026], "active_2026": sum(1 for p in FOLK_ if any(year(u) == 2026 for u in p["times"])),
         "machines": len(machines),
+        "asked": len(json.load(open(os.path.join(here, "stars", "reporters.json"), encoding="utf-8"))),
         "machines_2026": sum(1 for m in machines.values() if year(m["times"][0]) == 2026),
         "machine_commits_2026": len(marked),
     })
@@ -691,7 +692,8 @@ def cards():
     party = start("party")   # the name, for the last bars of the party and the last hit
     # it stays to the end, and goes to black with the picture (finish.sh): its own fade-out falls after the film
     out.append((round(party + 13 * BAR, 2), round(FILM_SECONDS + 1, 2), "low", "QtPass 2.0",
-                f"{s['people']} people · {s['commits']:,} commits · {s['locales']} locales\n"
+                f"{s['people']} people · {s['asked']} more who opened an issue · {s['commits']:,} commits · "
+                f"{s['locales']} locales\n"
                 "a GUI for pass, the standard Unix password manager · qtpass.org"))
     return sorted(out)
 

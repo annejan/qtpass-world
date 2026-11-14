@@ -1,8 +1,8 @@
 # QtPass 2.0, the party
 
 A film about who made [QtPass](https://qtpass.org), for its 2.0 release: all
-157 people who wrote, fixed or translated it, and the machines that joined
-them in 2026, cut to a song of its own.
+157 people who wrote, fixed or translated it, the 207 more who opened an issue,
+and the machines that joined them in 2026, cut to a song of its own.
 
 Every person is a star over one world: the canyon of QtPass's history
 ([qtpass-strata](https://github.com/annejan/qtpass-strata)), the city of its
@@ -12,7 +12,9 @@ all on one clock. The stars fill the sky from west to east in the order the
 people came, each with the same room. As someone arrives, their star opens for
 a moment into their face and name, with the language they brought if they came
 to translate, and a line runs from it to the rock their first commit is in.
-The machines are satellites, square and cold.
+The machines are satellites, square and cold. Who opened an issue (a bug
+found, a wish, a question) is a star too: a small, pale one, lit on the day
+they first asked, and a small face in the crowd at the end.
 
 The film runs on the people's clock: the years go by as fast as people
 arrive, so the seven years from 2019, quiet in the code, are as full in the
@@ -59,7 +61,8 @@ chapter, for mixing.
   log), `count_coauthors.py`, `count_machines.py` and `count_languages.py`
   (counted from QtPass), `fetch_faces.py` (each name's GitHub account and
   picture) and `fetch_more_faces.py` (pictures from Gravatar and Libravatar
-  for who has none on GitHub), `sky.py` (the stars and satellites), `padlock.py`
+  for who has none on GitHub), `count_reporters.py` (who opened an issue and
+  has no commit), `sky.py` (the stars and satellites), `padlock.py`
   (the lock), `party.py` (the lock's beats and the fireworks), `screen.py`
   (the app)
 - `canyon/`, `city/`, `planets/`: the world, from their own films

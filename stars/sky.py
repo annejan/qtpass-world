@@ -6,6 +6,9 @@ west, the newest in the east, each with the same room). Arriving, it opens
 for a moment into a face and a name, and a translator's language under it.
 When a commit lands, a streak runs from its author's star down to the
 glowing front. At the end the stars open into faces and names: the credits.
+
+Who opened an issue (count_reporters.py) is a star too: a small pale one, lit on the day they first asked, among
+the others; at the end it opens into a small face in the crowd, without a name.
 """
 import colorsys
 import hashlib
@@ -37,6 +40,20 @@ def place(p, rank, n):
     of standing on one another. The whole sky of people stays within what the wide shots see, clear of the far
     mesas (which reach 13 degrees)."""
     return dome(*shots.home(rank, p["name"]))
+
+
+def asked(rank, n, login):
+    """Direction of the star of someone who opened an issue: west to east in the order they asked, like the
+    others, and up and down the same sky by the R2 sequence, a little wider than the stars of the commits."""
+    x = (.5 + rank * .7548776662) % 1.0
+    y = (.5 + rank * .5698402910) % 1.0
+    h = int(hashlib.sha1(login.encode()).hexdigest()[:6], 16) / 0xFFFFFF
+    az = -40 + 80 * (rank + .5) / n + (x - .5) * 160 / n * 3
+    return dome(min(max(az + (h - .5) * 2, -42), 42), 15 + 31 * y)
+
+
+ASKED_PORT = 1.25   # degrees across, a reporter's face in the crowd (a committer's is 2.3 to 4.4)
+BEHIND = 1.03       # and how much further away than the dome they stand
 
 
 LOCK_EL = 31.0     # where the padlock of the ending hangs, degrees up (its shackle's foot)
@@ -294,9 +311,23 @@ class Sky:
                                "now": any(datetime.fromtimestamp(u).year == 2026 for u in p["times"]),
                                "h": int(hashlib.sha1(p["name"].encode()).hexdigest()[:8], 16),
                                "frames": sorted(C.frame_of_date(t) for t in p["times"])})
+        # who opened an issue: small pale stars among them, a small face each at the end
+        reporters = json.load(open(os.path.join(HERE, "reporters.json"), encoding="utf-8"))
+        self.asked = []
+        for i, r in enumerate(reporters):
+            h = int(hashlib.sha1(r["login"].encode()).hexdigest()[:8], 16)
+            rgb = colorsys.hsv_to_rgb(.58 + .08 * (h % 1000) / 1000, .22, 1.0)
+            mat, face, level, _ = star_material("Asked " + r["login"], rgb, r["face"])
+            ob = quad("Asked " + r["login"], mat)
+            ob.location = asked(i, len(reporters), r["login"])
+            ob.hide_render = True
+            self.asked.append({"r": r, "ob": ob, "face": face, "level": level, "h": h,
+                               "born": C.frame_of_date(r["first"]), "room": FAR * math.radians(ASKED_PORT / 2 + .12)})
         # where each star stands: as a star, as a portrait (spread apart), and in the logo
-        homes = [tuple(s["ob"].location) for s in self.stars]
-        apart = spread(homes, [s["room"] for s in self.stars])
+        homes = [tuple(s["ob"].location) for s in self.stars] + [tuple(a["ob"].location) for a in self.asked]
+        apart = spread(homes, [s["room"] for s in self.stars] + [a["room"] for a in self.asked])
+        for i, a in enumerate(self.asked):
+            a["home"], a["apart"] = homes[len(self.stars) + i], apart[len(self.stars) + i]
         order = sorted(range(len(self.stars)), key=lambda i: -self.stars[i]["p"]["commits"])
         slots = logo_slots(len(self.stars))
         for i, s in enumerate(self.stars):
@@ -439,6 +470,28 @@ class Sky:
             swoosh.draw(ob, m["ob"].location, front, eye, min(since / 6 + .2, 1.0), min(max(since / 6 - .25, 0.0), 1.0),
                         .0008, (.55, .9, 1.0), .8, .14 if m["i"] % 2 else -.14)
 
+    def update_asked(self, f, faces, rot, beat):
+        """Who opened an issue: a small pale star from the day they first asked (a flicker as it lights), that
+        twinkles with the others; with the credits it opens into a small face in the crowd."""
+        for a in self.asked:
+            since = f - a["born"]
+            on = min(max(since / 24, 0.0), 1.0)
+            a["ob"].hide_render = on <= 0
+            if on <= 0:
+                continue
+            flare = math.exp(-since / 10)
+            twinkle = .35 * beat["dance"] * beat["hat"] if beat and (a["h"] + beat["hat_n"]) % 3 == 0 else 0.0
+            # a little beyond the others, so the names and faces of the commits stand in front of them
+            at = [a["home"][k] + (a["apart"][k] - a["home"][k]) * faces for k in range(3)]
+            a["ob"].location = [CENTRE[k] + (at[k] - CENTRE[k]) * BEHIND for k in range(3)]
+            a["ob"].rotation_quaternion = rot
+            ang = .13 * (1 + .8 * flare + .4 * twinkle)
+            ang = ang + (ASKED_PORT - ang) * faces
+            size = FAR * BEHIND * math.radians(ang) * (2.6 - 1.6 * faces)
+            a["ob"].scale = (size, size, size)
+            a["face"].default_value = faces
+            a["level"].default_value = on * 3.5 * (1 + 4 * flare + 2 * twinkle)
+
     def update_lasers(self, beat, eye):
         """A laser for every pew of the song: from the party in town up to the satellite on the side the pew is
         panned to, quick, then gone."""
@@ -541,6 +594,7 @@ class Sky:
             warm = [c * .7 + w * .3 for c, w in zip(s["rgb"], (1, .9, .75))]
             swoosh.draw(ob, a, b, eye, min(age / 10, 1.0), min(max((age - 5) / 14, 0.0), 1.0), .0016, warm, 1.0,
                         .18 if s["h"] % 2 else -.18)
+        self.update_asked(f, faces, rot, beat)
         self.update_lasers(beat, eye)
         recent.sort(key=lambda r: r[0])
         for k, ob in enumerate(self.streaks):
