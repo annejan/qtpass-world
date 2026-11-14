@@ -56,6 +56,14 @@ ASKED_PORT = 1.25   # degrees across, a reporter's face in the crowd (a committe
 WAVES = (13, 14)    # bars into the party in which a stadium wave runs through the crowd: west to east, and back
 
 
+def on_top(ob, eye):
+    """Bring a label along its line of sight to swoosh.OVER metres from the eye, scaled down to match: it looks
+    just the same, and is drawn over everything."""
+    k = swoosh.OVER / max((ob.location - eye).length, 1e-6)
+    ob.location = eye + (ob.location - eye) * k
+    ob.scale = [x * k for x in ob.scale]
+
+
 def landing(front, eye):
     """Where a swoosh to the rock ends: a few metres this side of its glowing front."""
     from mathutils import Vector
@@ -486,6 +494,7 @@ class Sky:
             m["label"].rotation_quaternion = rot
             m["label"].scale = (text, text, text)
             m["label"].location = m["ob"].location - up * (size * .5 + text * 1.2)
+            on_top(m["label"], eye)
             m["lname"].default_value = 2.0 * shown * on
             m["label"].hide_render = shown * on < .02
         recent.sort(key=lambda r: r[0])
@@ -613,6 +622,9 @@ class Sky:
                 s["lang"].location = Vector(s["label"].location) - up * (foot + small * .35)
                 s["lang_em"].default_value = 2.0 * say
                 s["lang"].hide_render = say < .02
+            on_top(s["label"], eye)   # a name over everything, as a swoosh is: no mesa or face hides it
+            if s["lang"]:
+                on_top(s["lang"], eye)
             faces = every
         # a first commit: a swoosh flies from the newcomer's star down into the rock, in their colour, and is gone
         greeting.sort(key=lambda r: r[0])
