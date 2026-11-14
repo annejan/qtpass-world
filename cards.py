@@ -2,7 +2,7 @@
 """Draw the title and chapter cards as transparent PNGs for finish.sh.
 
 cards.py WIDTH HEIGHT OUTDIR  -> OUTDIR/card_NN.png + OUTDIR/cards.txt
-(cards.txt: one "file start duration fade-out-at" line per card, seconds)
+(cards.txt: one "file start duration fade-out-at fade-in fade-out" line per card, seconds)
 """
 import os
 import sys
@@ -23,11 +23,15 @@ import shots  # noqa: E402
 CARDS = shots.cards()
 
 
-def tracked(draw, xy, text, font, tracking):
+ALERT = (255, 62, 86, 255)   # the CVE's red
+ALERT_FACE = f"{LATO}/Lato-Bold.ttf"
+
+
+def tracked(draw, xy, text, font, tracking, ink=INK):
     """Draw text with extra letter spacing; return its width."""
     x, y = xy
     for ch in text:
-        draw.text((x, y), ch, font=font, fill=INK)
+        draw.text((x, y), ch, font=font, fill=ink)
         x += draw.textlength(ch, font=font) + tracking
     return x - xy[0] - tracking
 
@@ -42,6 +46,16 @@ def card(w, h, layout, big, small):
     the sky above it is the logo). A newline in the small line starts another."""
     img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
+    if layout == "alert":   # the CVE: red, mid-frame, split like a glitch (a cyan ghost beside it)
+        bsize, ssize = int(h * .11), int(h * .036)
+        bf, sf = ImageFont.truetype(ALERT_FACE, bsize), ImageFont.truetype(SMALL_FACE, ssize)
+        bt, st = bsize * .04, ssize * .1
+        bx, by = (w - width_of(d, big, bf, bt)) / 2, int(h * .36)
+        tracked(d, (bx - w * .004, by), big, bf, bt, (60, 230, 255, 150))
+        tracked(d, (bx, by), big, bf, bt, ALERT)
+        sx = (w - width_of(d, small, sf, st)) / 2
+        tracked(d, (sx, by + int(bsize * 1.3)), small, sf, st, (255, 190, 196, 255))
+        return img
     centre = layout in ("centre", "low")
     low = layout == "low"
     bsize = int(h * (0.075 if not centre else 0.10 if low else 0.12))
@@ -104,7 +118,8 @@ def main():
     for i, (t0, t1, layout, big, small) in enumerate(translated(CARDS)):
         path = f"{out}/card_{i:02d}.png"
         card(w, h, layout, big, small).save(path)
-        lines.append(f"{path} {t0} {t1 - t0:g} {t1 - t0 - 0.9:g}")
+        fin, fout = (0.04, 0.2) if layout == "alert" else (0.9, 0.9)   # the CVE comes and goes in frames
+        lines.append(f"{path} {t0} {t1 - t0:g} {t1 - t0 - fout:g} {fin:g} {fout:g}")
     open(f"{out}/cards.txt", "w").write("\n".join(lines) + "\n")
 
 

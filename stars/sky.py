@@ -421,6 +421,21 @@ class Sky:
         for i, d in enumerate(self.donors):
             d["home"] = d["apart"] = homes[len(self.stars) + len(self.asked) + i]
             d["apart"] = apart[len(self.stars) + len(self.asked) + i]
+        # the lattice the sky falls into for the CVE's few frames: every star on a grid, in the order they stand
+        every_star = homes   # (people, then who asked, then the donors: as below)
+        cols = int(math.ceil(math.sqrt(len(every_star) * 80 / 28)))
+        rows = int(math.ceil(len(every_star) / cols))
+        def az_el(p):
+            v = [p[k] - CENTRE[k] for k in range(3)]
+            return math.degrees(math.atan2(v[0], v[1])), math.degrees(math.atan2(v[2], math.hypot(v[0], v[1])))
+        by_az = sorted(range(len(every_star)), key=lambda i: az_el(every_star[i])[0])
+        grid = [None] * len(every_star)
+        for c in range(cols):
+            col = sorted(by_az[c * rows:(c + 1) * rows], key=lambda i: -az_el(every_star[i])[1])
+            for r, i in enumerate(col):
+                grid[i] = dome(-40 + 80 * (c + .5) / cols, 44 - 28 * (r + .5) / rows)
+        for i, x in enumerate(self.stars + self.asked + self.donors):
+            x["grid"] = grid[i]
         order = sorted(range(len(self.stars)), key=lambda i: -self.stars[i]["p"]["commits"])
         slots = logo_slots(len(self.stars))
         for i, s in enumerate(self.stars):
@@ -611,6 +626,7 @@ class Sky:
             hello = min(max(age / 8, 0.0), 1.0) * min(max((72 - age) / 20, 0.0), 1.0) if age >= 0 else 0.0
             faces = max(every, hello * hello * (3 - 2 * hello))
             at = [d["home"][k] + (d["apart"][k] - d["home"][k]) * every for k in range(3)]
+            at = [at[k] + (d["grid"][k] - at[k]) * self.lattice for k in range(3)]
             d["ob"].location = at
             d["ob"].rotation_quaternion = rot
             twinkle = .35 * beat["dance"] * beat["hat"] if beat and (d["h"] + beat["hat_n"]) % 3 == 0 else 0.0
@@ -759,6 +775,10 @@ class Sky:
             twinkle = .35 * beat["dance"] * beat["hat"] if beat and (a["h"] + beat["hat_n"]) % 3 == 0 else 0.0
             # a little beyond the others, so the names and faces of the commits stand in front of them
             at = [a["home"][k] + (a["apart"][k] - a["home"][k]) * faces for k in range(3)]
+            at = [at[k] + (a["grid"][k] - at[k]) * self.lattice for k in range(3)]
+            if a["r"]["login"] == shots.CVE["by"] and film is not None:   # who reported it: lit up as it is fixed
+                u = C.t_of(film) - shots.cve_at() - shots.BEAT
+                flare = max(flare, math.exp(-abs(u) / .35) * 3)
             a["ob"].location = [CENTRE[k] + (at[k] - CENTRE[k]) * BEHIND for k in range(3)]
             a["ob"].rotation_quaternion = rot
             ang = .13 * (1 + .8 * flare + .4 * twinkle)
@@ -768,6 +788,11 @@ class Sky:
             a["ob"].scale = (size, size, size)
             a["face"].default_value = faces
             a["level"].default_value = on * 3.5 * (1 + 4 * flare + 2 * twinkle)
+            if a["r"]["login"] == shots.CVE["by"] and flare > 1:   # and for a moment, his face
+                show = min((flare - 1) / 1.2, 1.0)
+                big = FAR * BEHIND * math.radians(2.4)
+                a["ob"].scale = [max(x, big * show) for x in a["ob"].scale]
+                a["face"].default_value = max(faces, show)
 
     def update_lasers(self, beat, eye):
         """A laser for every pew of the song: from the party in town up to the satellite on the side the pew is
@@ -803,6 +828,8 @@ class Sky:
         mw = self.cam.evaluated_get(dg).matrix_world
         rot, eye = mw.to_quaternion(), mw.translation
         up, right = rot @ Vector((0, 1, 0)), rot @ Vector((1, 0, 0))
+        lattice = shots.glitch(C.t_of(film)) if film is not None else 0.0
+        self.lattice = lattice
         self.update_machines(f, sweep, faces, gather, front, rot, up, eye, film)
         recent, greeting = [], []
         for s in self.stars:
@@ -828,6 +855,7 @@ class Sky:
             g = min(max(gather * 1.6 - .6 * (self.stars.index(s) / len(self.stars)), 0.0), 1.0)
             g = g * g * (3 - 2 * g)
             at = [s["home"][k] + (s["apart"][k] - s["home"][k]) * every for k in range(3)]   # arriving: at home
+            at = [at[k] + (s["grid"][k] - at[k]) * lattice for k in range(3)]                # (the CVE: a grid)
             s["ob"].location = [at[k] + (s["slot"][k] - at[k]) * g for k in range(3)]
             s["tint"].inputs["Factor"].default_value = .6 * g
             s["ob"].rotation_quaternion = rot

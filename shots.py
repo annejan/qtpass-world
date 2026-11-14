@@ -768,6 +768,30 @@ def mood(t):
     return {"night": m[0], "horizon": m[1], "glow": m[2], "aurora": m[3]}
 
 
+# CVE-2017-18021: before 1.2.1 the password generator QtPass had built in could make predictable passwords.
+# Jason A. Donenfeld (zx2c4, who made pass) reported it on 22 December 2017 (#338), it was fixed on 2 January
+# 2018 with his help (#342), released in 1.2.1 on the 4th. The film shows it in a few frames, on the beat of the fix
+CVE = {"id": "CVE-2017-18021", "by": "zx2c4", "fixed": "1.2.1", "fix": "2018-01-02",
+       "what": "predictable passwords"}
+
+
+def cve_at():
+    """The film second the fix lands: on the beat."""
+    return round(film(C.t_of(C.frame_of_date(C.ts(CVE["fix"])))) / BEAT) * BEAT
+
+
+def glitch(t):
+    """0..1: how far the sky has fallen into a lattice at film second t (the passwords were predictable): it snaps
+    in at once, holds a beat, and the fix scatters it back over half a beat."""
+    t0 = cve_at()
+    if t < t0 - 1 / FPS or t > t0 + 1.5 * BEAT:
+        return 0.0
+    if t < t0 + BEAT:
+        return min(max((t - t0 + 1 / FPS) * FPS / 2, 0.0), 1.0)
+    u = (t - t0 - BEAT) / (.5 * BEAT)
+    return 1 - u * u * (3 - 2 * u)
+
+
 def stats():
     """The numbers the titles quote, from the data sets."""
     import json
@@ -848,6 +872,9 @@ def cards():
     out += [(round(app + a + 0.3, 2), round(app + b - 0.3, 2), "lower", "QtPass 2.0", small) for a, b, small in (
         (0.0, 5.0, "the first-run wizard"), (5.0, 10.0, "the new password dialog"),
         (10.0, 14.0, "a menu bar"), (14.0, 19.0, "profiles"))]
+    t0 = cve_at()   # the CVE, red, for as long as the sky is a lattice and a little after
+    out.append((round(t0, 2), round(t0 + .75 * BAR, 2), "alert", CVE["id"],
+                f"{CVE['what']} · reported by {CVE['by']} · fixed in {CVE['fixed']}"))
     party = start("party")   # the name, for the last bars of the party and the last hit
     # it stays to the end, and goes to black with the picture (finish.sh): its own fade-out falls after the film
     out.append((round(party + 13 * BAR, 2), round(FILM_SECONDS + 1, 2), "low", "QtPass 2.0",

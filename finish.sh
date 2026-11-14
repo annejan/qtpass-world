@@ -30,15 +30,16 @@ f+="[base][glow]blend=all_mode=screen:all_opacity=0.55,"
 f+="vignette=angle=PI/6,noise=alls=5:allf=t,"
 f+="fade=t=in:st=0:d=1[v0];"
 n=0
-while read -r png t0 dur out_at; do
+while read -r png t0 dur out_at fin fout; do
   # from START on: a card already up is there from the first frame, one already gone is left out
-  read -r t0 dur out_at fin < <(awk -v t="$t0" -v d="$dur" -v o="$out_at" -v s="$start" \
-    'BEGIN { t -= s; fin = 0.9; if (t < 0) { d += t; o += t; t = 0; fin = 0.01 } printf "%g %g %g %g\n", t, d, o, fin }')
+  read -r t0 dur out_at fin < <(awk -v t="$t0" -v d="$dur" -v o="$out_at" -v s="$start" -v f="${fin:-0.9}" \
+    'BEGIN { t -= s; fin = f; if (t < 0) { d += t; o += t; t = 0; fin = 0.01 } printf "%g %g %g %g\n", t, d, o, fin }')
+  fout=${fout:-0.9}
   awk -v d="$dur" 'BEGIN { exit !(d <= 0) }' && continue
   n=$((n + 1))
   inputs+=(-loop 1 -framerate 24 -t "$dur" -i "$png")
   f+="[$n:v]format=rgba,fade=t=in:st=0:d=$fin:alpha=1,"
-  f+="fade=t=out:st=$out_at:d=0.9:alpha=1,setpts=PTS+$t0/TB[c$n];"
+  f+="fade=t=out:st=$out_at:d=$fout:alpha=1,setpts=PTS+$t0/TB[c$n];"
   f+="[v$((n - 1))][c$n]overlay=eof_action=pass:format=gbrp[v$n];"
 done < "$cards/cards.txt"
 f+="[v$n]fade=t=out:st=$fade_at:d=$fade,format=yuv420p[v]"   # the last card goes to black with the picture

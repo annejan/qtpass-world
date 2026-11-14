@@ -1186,6 +1186,15 @@ for ch in range(2):
     ir /= np.sqrt(np.sum(ir ** 2))
     mix[:, ch] += signal.fftconvolve(highpass(SEND[:, ch], 250), ir)[:N] * .25
 mix = highpass(mix, 25)
+# the CVE's few frames (shots.glitch): the song catches like a scratched disc, a sixteenth over and over, crushed
+# to a few bits, for the beat the sky is a lattice; the fix lets it run on
+c0 = int(shots.cve_at() * SR)
+n16 = int(BEAT / 4 * SR)
+piece = mix[c0:c0 + n16].copy()
+crushed = np.round(np.repeat(piece[::6], 6, axis=0)[:n16] * 12) / 12            # sample-and-hold, and 4-odd bits
+loop = np.concatenate([crushed * (1 - .12 * k) for k in range(4)])
+edge = np.minimum(1, np.minimum(np.arange(len(loop)), len(loop) - 1 - np.arange(len(loop))) / (.004 * SR))
+mix[c0:c0 + len(loop)] = loop * edge[:, None] + mix[c0:c0 + len(loop)] * (1 - edge[:, None]) * 0
 L = int(SECONDS * SR)
 mix = mix[:L]
 Tl = T[:L]

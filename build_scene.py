@@ -531,7 +531,9 @@ class World:
         self.sky_glow.default_value = 0.25 * (1 + 4 * flash * (1 - .65 * C.dawn(w / FPS)))   # less into a dawn sky
         m = shots.mood(C.t_of(f))   # and every era its own colour
         MOOD["night"].default_value = (*[c * 1.8 for c in m["night"]], 1)   # a blue hour, not a black one
-        MOOD["horizon"].default_value = (*[c * m["glow"] for c in m["horizon"]], 1)
+        alarm = shots.glitch(C.t_of(f))   # the CVE's few frames: an alarm-red sky
+        MOOD["horizon"].default_value = (*[c * m["glow"] * (1 - alarm) + r * 1.4 * alarm
+                                           for c, r in zip(m["horizon"], (1.0, .06, .1))], 1)
         MOOD["aurora"].default_value = m["aurora"]
         for k, sock in enumerate(MOOD["drift"]):
             sock.default_value = C.t_of(f) * (.06, .15)[k]
