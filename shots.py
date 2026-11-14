@@ -122,8 +122,8 @@ def _gauss(key, k):
 def _places():
     """Where every star stands, as (az, el) degrees: {name: ...} for the people, {"@login": ...} for who opened
     an issue. West to east in the order they came (a reporter as far east as the people who came when they
-    first asked), but as a real sky scatters its stars, not on a lattice: a person by a step of the R2 sequence
-    and a shake of their own; who opened an issue in loose clusters, with gaps between, each by their
+    first asked), but as a real sky scatters its stars, not on a lattice: a person at the best of a few
+    random spots, the one furthest from who arrived just before them; who opened an issue in loose clusters, with gaps between, each by their
     own name round a cluster near their place in the order (thirty clusters along the band, each its own height
     and spread). Whoever lands on someone else is pushed off them (a person keeps room for their face to open
     as they arrive), and no more, so the scatter stays a scatter; whoever falls outside the band is mirrored back in, not stacked along its edge. Clear of the far
@@ -147,14 +147,20 @@ def _places():
 
     pts = []   # [key, az, el, radius]
     firsts = [p["first"] for p in FOLK]
+    recent = []   # the last few people placed: who arrive together must stand apart, as their faces open at once
     for r, p in enumerate(FOLK):
-        # a person: who arrive together must stand apart, as their faces open at once: the R2 sequence (the
-        # plastic number's) sends each next one far up or down from the last, and a good shake of their own
-        # breaks its lattice
-        h = int(hashlib.sha1(p["name"].encode()).hexdigest(), 16)
-        az = azimuth(r) + 8 * ((r * .7548777 + (h % 1000) / 9000) % 1.0 - .5) + 2.5 * _gauss(p["name"], 10)
-        el = LO + 1 + (HI - LO - 6) * ((r * .5698403 + (h // 1000 % 1000) / 9000) % 1.0) + 3.0 * _gauss(p["name"], 12)
-        pts.append([p["name"], az, el, 2.0])   # room for a face as it opens
+        # the best of a handful of spots at random round their place in the order (each by their own name):
+        # the one furthest from those who arrived just before. Apart, and no lattice
+        best = None
+        for k in range(14):
+            az = azimuth(r) + 4.0 * _gauss(p["name"], 20 + 3 * k)
+            el = LO + 1 + (HI - LO - 2) * _rand(p["name"], 22 + 3 * k)
+            gap = min([math.hypot((az - a) * math.cos(math.radians(el)), el - e) for a, e in recent]
+                      + [2 * (el - LO), 2 * (HI - el)])   # (the edges count as neighbours, or they line up along them)
+            if best is None or gap > best[0]:
+                best = (gap, az, el)
+        recent = (recent + [best[1:]])[-10:]
+        pts.append([p["name"], best[1], best[2], 2.0])   # room for a face as it opens
     try:
         asked = json.load(open(os.path.join(HERE, "stars", "reporters.json"), encoding="utf-8"))
     except FileNotFoundError:
