@@ -609,6 +609,36 @@ def middles():
 
 # ---------------------------------------------------------------- titles
 
+# every era its own light: the night's floor, a glow along the horizon (its colour and how strong), an aurora
+MOODS = {
+    "first":    ((.006, .010, .026), (.55, .20, .07), 1.0, 0.0),   # dusk: the sun just down in the west
+    "early":    ((.006, .010, .028), (.35, .10, .22), .7, 0.0),    # violet, the light going
+    "builders": ((.007, .008, .032), (.10, .05, .30), .6, 0.0),    # indigo night
+    "fixes":    ((.005, .012, .024), (.03, .20, .22), .55, 0.0),   # teal, strangers no more
+    "weblate":  ((.004, .012, .022), (.04, .25, .14), .45, 1.0),   # the languages: an aurora
+    "wait":     ((.011, .012, .016), (.08, .09, .11), .7, 0.0),    # cold and grey, the long wait
+    "1.4":      ((.008, .008, .022), (.55, .12, .20), .9, 0.0),    # warm again: v1.4.0
+    "stay":     ((.005, .011, .022), (.05, .16, .24), .5, 0.0),    # still here
+    "machines": ((.004, .012, .026), (.03, .28, .42), .8, 0.0),    # cold machine cyan
+    "everyone": ((.008, .008, .022), (.60, .20, .06), 1.0, .35),   # the eruption's orange, the aurora back
+    "app":      ((.006, .008, .020), (.12, .09, .12), .4, 0.0),    # the screen's the light
+    "party":    ((.006, .012, .040), (.40, .10, .32), .85, 0.0),   # pink
+}
+
+
+def mood(t):
+    """The light of the era at film second t: {night, horizon, glow, aurora}; a cut takes a beat to settle."""
+    i = shot_index(t)
+    m = MOODS[SHOTS[i]["name"]]
+    k = min((t - STARTS[i]) / BEAT, 1.0) if i else 1.0
+    if k < 1:
+        p = MOODS[SHOTS[i - 1]["name"]]
+        k = k * k * (3 - 2 * k)
+        m = tuple(tuple(a + (b - a) * k for a, b in zip(x, y)) if isinstance(x, tuple) else x + (y - x) * k
+                  for x, y in zip(p, m))
+    return {"night": m[0], "horizon": m[1], "glow": m[2], "aurora": m[3]}
+
+
 def stats():
     """The numbers the titles quote, from the data sets."""
     import json
