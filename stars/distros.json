@@ -6,14 +6,16 @@
    "date": "2014-07-31",
    "free": false,
    "what": "it runs on a Mac from its second day; a .dmg in the first release (2015-05-06), Homebrew from 2015-05-28, MacPorts from 2023-09-28",
-   "source": "QtPass commit 'meh Mac' 2014-07-31; releases/tag/v0.8.1; Homebrew/homebrew-cask 'Add QtPass.app v0.8.2'; macports/macports-ports 'QtPass: new port'"
+   "source": "QtPass commit 'meh Mac' 2014-07-31; releases/tag/v0.8.1; Homebrew/homebrew-cask 'Add QtPass.app v0.8.2'; macports/macports-ports 'QtPass: new port'",
+   "colour": "#DDE6F0"
   },
   {
    "name": "Windows",
    "date": "2015-05-06",
    "free": false,
    "what": "an .exe in the first release; Chocolatey from 2015-09-07, winget from 2022-01-20",
-   "source": "releases/tag/v0.8.1; community.chocolatey.org qtpass 1.0.1; microsoft/winget-pkgs IJHack.QtPass 1.3.2"
+   "source": "releases/tag/v0.8.1; community.chocolatey.org qtpass 1.0.1; microsoft/winget-pkgs IJHack.QtPass 1.3.2",
+   "colour": "#DDE6F0"
   },
   {
    "name": "Void",
@@ -24,7 +26,7 @@
    "logo": "logos/void.png",
    "logo_source": "https://voidlinux.org/assets/img/void_bg.png",
    "wordmark": false,
-   "colour": null
+   "colour": "#5FB37F"
   },
   {
    "name": "NixOS",
@@ -90,7 +92,7 @@
    "logo": "logos/gentoo.png",
    "logo_source": "https://www.gentoo.org/assets/img/logo/gentoo-signet.svg",
    "wordmark": false,
-   "colour": null
+   "colour": "#9D8FE0"
   },
   {
    "name": "Fedora",
@@ -101,7 +103,7 @@
    "logo": "logos/fedora.png",
    "logo_source": "https://fedoraproject.org/assets/images/logos/fedora-logo-white-official.svg",
    "wordmark": true,
-   "colour": null
+   "colour": "#51A2DA"
   },
   {
    "name": "FreeBSD",
@@ -123,14 +125,15 @@
    "logo": "logos/arch-linux.png",
    "logo_source": "https://archlinux.org/static/logos/archlinux-logo-light-scalable.svg",
    "wordmark": true,
-   "colour": null
+   "colour": "#1BB3FF"
   },
   {
    "name": "Slackware",
    "date": "2017-03-12",
    "what": "SlackBuilds, desktop/qtpass",
    "source": "SlackBuildsOrg/slackbuilds, 'desktop/qtpass: Added'",
-   "free": true
+   "free": true,
+   "colour": "#DDE6F0"
   },
   {
    "name": "Mageia",
@@ -152,7 +155,7 @@
    "logo": "logos/guix.png",
    "logo_source": "https://guix.gnu.org/themes/initial/img/icon.svg",
    "wordmark": false,
-   "colour": null
+   "colour": "#FFA816"
   },
   {
    "name": "OpenBSD",
@@ -163,7 +166,7 @@
    "logo": "logos/openbsd.png",
    "logo_source": "https://www.openbsd.org/images/openbsd-logo.gif",
    "wordmark": true,
-   "colour": null
+   "colour": "#F2CA30"
   },
   {
    "name": "Alpine",

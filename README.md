@@ -17,7 +17,11 @@ found, a wish, a question) is a star too: a small, pale one, lit on the day
 they first asked, and a small face in the crowd at the end. Who sponsor it
 are among them, from the day they began, no bigger than anyone (a comment can
 be worth more than months of giving): a thin gold ring, and "sponsor" under
-their name as they arrive.
+their name as they arrive. And the platforms that took QtPass in, from
+macOS on its second day to Debian, Arch and Alpine, stand on the skyline in
+the order they did, each its own logo: on the day, QtPass flies up to it from
+the rock and it hugs it, two arms of light closing round it, with an
+orchestra hit (and for Debian a rave whistle).
 
 The film runs on the people's clock: the years go by as fast as people
 arrive, so the seven years from 2019, quiet in the code, are as full in the
@@ -65,7 +69,8 @@ chapter, for mixing.
   (counted from QtPass), `fetch_faces.py` (each name's GitHub account and
   picture) and `fetch_more_faces.py` (pictures from Gravatar and Libravatar
   for who has none on GitHub), `count_reporters.py` (who opened an issue and
-  has no commit), `donors.json` (who sponsor it, since when), `sky.py` (the
+  has no commit), `donors.json` (who sponsor it, since when), `distros.json` and `logos/`
+  (where it can be installed from, since when), `sky.py` (the
   stars and satellites), `padlock.py`
   (the lock), `party.py` (the lock's beats and the fireworks), `screen.py`
   (the app)

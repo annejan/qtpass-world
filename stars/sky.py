@@ -46,6 +46,8 @@ def asked(rank, n, login):
 
 
 ASKED_PORT = 1.25   # degrees across, a reporter's face in the crowd (a committer's is 2.3 to 4.4)
+SKYLINE = 12.0      # degrees up, where the platforms' logos stand: just over the far mesas, under the stars
+LOGO_WIDE = 4.2     # degrees across, at most, a logo on the skyline
 DONOR_PORT = 2.6    # and a donor's: as anyone's (giving is one way of many to make it, not a bigger one)
 GOLD, GOLD_TEXT = (1.0, .76, .3), (1.0, .82, .45)
 
@@ -469,6 +471,7 @@ class Sky:
             lm.node_tree.nodes["Mix Shader"].inputs["Fac"].default_value = .8
             self.lasers += pool(f"Laser {k}", lm, 1)
         self.machines = self.build_machines()
+        self.distros = self.build_distros()
 
     def build_machines(self):
         """The bots and the AI models: not stars but satellites, square and cold, crossing the sky in
@@ -642,6 +645,107 @@ class Sky:
             on_top(d["label"], eye)
             on_top(d["tag"], eye)
 
+    def build_distros(self):
+        """Where QtPass can be installed from (distros.json): each platform's logo (or, without one, its name)
+        on the skyline, west to east in the order they took it in, just over the mesas. On the day a platform
+        took QtPass in it lights up and hugs it: its logo swells, its name under it, and two arms of light in
+        its colour reach round either side down to the rock; then it stays, a small logo glowing on the
+        horizon, and at the party it beats with the kick. Greeted after everyone, so no one's greeting moves."""
+        data = json.load(open(os.path.join(HERE, "distros.json"), encoding="utf-8"))
+        plats = sorted(data["platforms"], key=lambda p: p["date"])
+        self.hugs = swoosh.ribbons("Hug", swoosh.material("Hug", 3.0, .55), 9)
+        out = []
+        for i, p in enumerate(plats):
+            az = -40 + 80 * (i + .5) / len(plats)
+            el = SKYLINE + 1.1 * ((i * 7) % 3 - 1)
+            rgb = tuple(int(p["colour"][k:k + 2], 16) / 255 for k in (1, 3, 5))
+            ob = aspect = strength = None
+            if p.get("logo"):
+                img = bpy.data.images.load(os.path.join(HERE, p["logo"]), check_existing=True)
+                aspect = img.size[0] / img.size[1]
+                m = bpy.data.materials.new("Logo " + p["name"])
+                m.surface_render_method = "BLENDED"
+                nt = m.node_tree
+                nt.nodes.clear()
+                o = node(nt, "ShaderNodeOutputMaterial", (600, 0))
+                tex = node(nt, "ShaderNodeTexImage", (-200, 0))
+                tex.image = img
+                em = node(nt, "ShaderNodeEmission", (200, -100))
+                nt.links.new(tex.outputs["Color"], em.inputs["Color"])
+                tr = node(nt, "ShaderNodeBsdfTransparent", (200, 100))
+                mx = node(nt, "ShaderNodeMixShader", (400, 0))
+                nt.links.new(tex.outputs["Alpha"], mx.inputs["Fac"])
+                nt.links.new(tr.outputs[0], mx.inputs[1])
+                nt.links.new(em.outputs[0], mx.inputs[2])
+                nt.links.new(mx.outputs[0], o.inputs[0])
+                ob = quad("Logo " + p["name"], m)
+                ob.hide_render = True
+                strength = em.inputs["Strength"]
+            label = name_em = None
+            if not p.get("wordmark"):
+                label, name_em = text_label("Platform " + p["name"], p["name"], (.92, .95, 1))
+            born = C.frame_of_date(C.ts(p["date"]))
+            seen = shots.greets(C.t_of(born), "#" + p["name"]) * C.FPS + 1
+            out.append({"p": p, "at": dome(az, el), "rgb": rgb, "ob": ob, "aspect": aspect, "strength": strength,
+                        "label": label, "name": name_em, "born": born, "seen": seen})
+        return out
+
+    def update_distros(self, f, rot, up, eye, beat, film, front):
+        from mathutils import Vector
+        t = C.t_of(film) if film is not None else 0.0
+        party = (t - shots.start("party")) / shots.BAR
+        gone = 1 - min(max((party - 12.4) / .6, 0.0), 1.0)   # out of the end title's way
+        pulse = beat["dance"] * beat["kick"] if beat and party >= 0 else 0.0
+        hugging = []
+        for x in self.distros:
+            age = (film - x["seen"]) if film is not None else -1
+            on = min(max((f - x["born"]) / 24, 0.0), 1.0)
+            if film is not None and f >= x["born"] and age > -6:
+                on = max(on, min((age + 6) / 6, 1.0))
+            on *= gone
+            hello = min(max(age / 6, 0.0), 1.0) * min(max((60 - age) / 18, 0.0), 1.0) if age >= 0 else 0.0
+            flare = math.exp(-age / 10) if age >= 0 else 0.0
+            tall = 1.4 * (1 + .9 * hello + .3 * flare) * (1 + .12 * pulse)          # degrees
+            if x["ob"] is not None:
+                x["ob"].hide_render = on <= .01
+                wide = min(tall * x["aspect"], LOGO_WIDE * (1 + .9 * hello))
+                h = wide / x["aspect"]
+                x["ob"].location = x["at"]
+                x["ob"].rotation_quaternion = rot
+                x["ob"].scale = (FAR * math.radians(wide), FAR * math.radians(h), 1)
+                x["strength"].default_value = on * (.8 + 2.5 * flare + 1.4 * hello) * (1 + .6 * pulse)
+                on_top(x["ob"], eye)
+                bottom = Vector(x["at"]) - up * FAR * math.radians(h) * .55
+            else:
+                bottom = Vector(x["at"])
+            if x["label"] is not None:   # its name: under its logo as it hugs; on its own, without one, always
+                say = (hello if x["ob"] is not None else max(hello, .55)) * on
+                text = FAR * math.radians(.62 * (1 + .5 * hello if x["ob"] is None else 1))
+                x["label"].rotation_quaternion = rot
+                x["label"].scale = (text, text, text)
+                x["label"].location = bottom - up * text * .15
+                x["name"].default_value = 2.2 * say * (1 + .6 * pulse)
+                x["label"].hide_render = say < .02
+                on_top(x["label"], eye)
+            if front is not None and 0 <= age < 42 and on > .01:
+                hugging.append((age, x))
+        k = 0
+        for age, x in sorted(hugging, key=lambda r: r[0])[:len(self.hugs) // 3]:
+            centre = Vector(x["at"])
+            r = FAR * math.radians(LOGO_WIDE * .62)
+            # QtPass goes to it: a warm streak from the rock up to the logo
+            swoosh.draw(self.hugs[k], landing(front, eye), centre - up * r, eye, min(age / 10, 1.0),
+                        min(max((age - 6) / 12, 0.0), 1.0), .0011, (1, .86, .6), .9, .08, over=True)
+            k += 1
+            # and it is hugged: two arms in the platform's colour close round the logo from below, meet over it
+            hug = min(max((age - 8) / 12, 0.0), 1.0)
+            for side in (1, -1):
+                swoosh.draw(self.hugs[k], centre - up * r, centre + up * r, eye, hug, min(max((age - 26) / 16, 0.0), 1.0),
+                            .0016, x["rgb"], 1.0, .5 * side, over=True)
+                k += 1
+        for ob in self.hugs[k:]:
+            ob.hide_render = True
+
     def update_asked(self, f, faces, rot, beat, film=None):
         """Who opened an issue: a small pale star from the day they first asked (a flicker as it lights), that
         twinkles with the others; with the credits it opens into a small face in the crowd."""
@@ -776,6 +880,7 @@ class Sky:
                         .18 if s["h"] % 2 else -.18, over=True)
         self.update_asked(f, faces, rot, beat, film)
         self.update_donors(f, faces, rot, up, eye, beat, film)
+        self.update_distros(f, rot, up, eye, beat, film, front)
         self.update_lasers(beat, eye)
         recent.sort(key=lambda r: r[0])
         for k, ob in enumerate(self.streaks):

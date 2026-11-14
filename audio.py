@@ -711,6 +711,26 @@ def airhorn(t, amp=1.0):
         put("fx", t + o, blast(d), .5, .12 * amp, wet=.3, echo=.15)
 
 
+def orch_hit(t, name, key, amp=1.0):
+    """The orchestra hit of every hip house and rave record (Stravinsky's, by way of a Fairlight): brass and
+    strings and a timpani, a chord all at once, and gone."""
+    g = tt(.5)
+    body = sum(saw(hz(m + det), g) for m in voicing(name, key, 55, 79) for det in (-.07, .07))
+    body = lowpass(body, 3200) * np.exp(-g / .13) * rise(g, .004)
+    hit = lowpass(rng.standard_normal(len(g)), 2600) * np.exp(-g / .025) * .7
+    timp = sine(hz(root_note(name, key, 33)), g) * np.exp(-g / .22) * 1.3
+    put("fx", t, np.tanh((body * .3 + hit + timp) * 1.3), .5, .2 * amp, wet=.35, echo=.12)
+
+
+def whistle(t, amp=1.0):
+    """The rave whistle: two blasts, trilling with the pea inside it."""
+    for o, d in ((0, .15), (.21, .34)):
+        g = tt(d + .03)
+        f = 2900 + 140 * np.sin(2 * np.pi * 31 * g)
+        w = np.sin(2 * np.pi * np.cumsum(f) / SR) + .12 * bandpass(rng.standard_normal(len(g)), 2400, 4200)
+        put("fx", t + o, w * rise(g, .012) * gate(g, d, .025), .7, .06 * amp, wet=.3)
+
+
 def throw(t, g, amp, repeats=8, fb=.55):
     """A dub throw: g again and again a dotted eighth apart, left and right, darker and softer each time."""
     for k in range(1, repeats + 1):
@@ -1077,6 +1097,16 @@ for d in shots.DONORS:   # a donor rings as anyone arriving does (greeted after 
     c, key = CHORD_AT.get(int(t / (BAR / 2)), ("D", 0))
     tones = voicing(c, key, 79, 92)
     put("bells", t, bell(tones[h % len(tones)]), .2 + .6 * (h // 97 % 100) / 100, .13, echo=.3)
+# a platform taking QtPass in (stars/distros.json) is a hug, and a hug is an orchestra hit; Debian's a whistle too
+for plat in sorted(json.load(open(os.path.join(HERE, "stars", "distros.json"), encoding="utf-8"))["platforms"],
+                   key=lambda p: p["date"]):
+    t = shots.greets(C.t_of(C.frame_of_date(C.ts(plat["date"]))), "#" + plat["name"])
+    if t >= shots.start("party"):
+        continue
+    c, key = CHORD_AT.get(int(t / (BAR / 2)), ("D", 0))
+    orch_hit(t, c, key)
+    if plat["name"] == "Debian":
+        whistle(t + BEAT)
 for n, (name, m) in enumerate(sorted(MACHINES.items(), key=lambda kv: kv[1]["times"][0])):
     t = shots.meets(C.t_of(C.frame_of_date(m["times"][0])))
     if t >= shots.start("party"):
