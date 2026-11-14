@@ -185,9 +185,10 @@
   "face": false
  },
  "Chris": {
-  "file": "avatars/cs8898.jpg",
+  "file": "avatars/cs8898-gravatar.jpg",
   "id": "cs8898",
-  "face": false
+  "face": true,
+  "source": "gravatar"
  },
  "publiccode-pr-bot": {
   "file": "avatars/publiccode-pr-bot.jpg",
@@ -245,9 +246,10 @@
   "face": true
  },
  "Milo Ivir": {
-  "file": "avatars/milotype.jpg",
+  "file": "avatars/milotype-gravatar.jpg",
   "id": "milotype",
-  "face": false
+  "face": true,
+  "source": "gravatar"
  },
  "shemeshg": {
   "file": "avatars/shemeshg.jpg",
@@ -317,7 +319,8 @@
  "Roman Büchler": {
   "file": "avatars/buepro.jpg",
   "id": "buepro",
-  "face": false
+  "face": true,
+  "source": "github"
  },
  "cc1": {
   "file": "avatars/axuscc.jpg",
@@ -460,9 +463,10 @@
   "face": true
  },
  "Niklas Hambüchen": {
-  "file": "avatars/nh2.jpg",
+  "file": "avatars/nh2-gravatar.jpg",
   "id": "nh2",
-  "face": false
+  "face": true,
+  "source": "gravatar"
  },
  "Manuela Silva": {
   "file": "avatars/mansil.jpg",
@@ -550,14 +554,16 @@
   "face": true
  },
  "Daniel Estanyol": {
-  "file": "avatars/destanyol.jpg",
+  "file": "avatars/destanyol-gravatar.jpg",
   "id": "destanyol",
-  "face": false
+  "face": true,
+  "source": "gravatar"
  },
  "Dani Estanyol": {
-  "file": "avatars/destanyol.jpg",
+  "file": "avatars/destanyol-gravatar.jpg",
   "id": "destanyol",
-  "face": false
+  "face": true,
+  "source": "gravatar"
  },
  "Herbert Graeber": {
   "file": "avatars/hgraeber.jpg",
@@ -718,5 +724,29 @@
   "file": "avatars/fa6145847c.jpg",
   "id": "fa6145847c",
   "face": true
+ },
+ "Kasper Souren": {
+  "file": "avatars/4284b0b5ec.jpg",
+  "id": "4284b0b5ec",
+  "face": false,
+  "source": "gravatar"
+ },
+ "linuxqc": {
+  "file": "avatars/2f69712e17.jpg",
+  "id": "2f69712e17",
+  "face": false,
+  "source": "gravatar"
+ },
+ "Karl Grzeszczak": {
+  "file": "avatars/4907773987.jpg",
+  "id": "4907773987",
+  "face": true,
+  "source": "gravatar"
+ },
+ "Lars-Magnus Skog": {
+  "file": "avatars/8355a77c5c.jpg",
+  "id": "8355a77c5c",
+  "face": true,
+  "source": "gravatar"
  }
 }

@@ -57,7 +57,9 @@ chapter, for mixing.
 - `shots.py`: the song's grid, the people's clock, the shots and the cards
 - `stars/`: the people and the machines: `people.py` (who, from the commit
   log), `count_coauthors.py`, `count_machines.py` and `count_languages.py`
-  (counted from QtPass), `sky.py` (the stars and satellites), `padlock.py`
+  (counted from QtPass), `fetch_faces.py` (each name's GitHub account and
+  picture) and `fetch_more_faces.py` (pictures from Gravatar and Libravatar
+  for who has none on GitHub), `sky.py` (the stars and satellites), `padlock.py`
   (the lock), `party.py` (the lock's beats and the fireworks), `screen.py`
   (the app)
 - `canyon/`, `city/`, `planets/`: the world, from their own films
