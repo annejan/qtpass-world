@@ -663,8 +663,8 @@ CHAPTERS = {   # the chapter card of every shot of the people: (big line, small 
 
 
 def cards():
-    """(start, end, layout, big line, small line), in film seconds: a chapter for every shot of the people, and
-    the name at the end of the party. Layouts: "lower" (a chapter, top left), "foot"
+    """(start, end, layout, big line, small line), in film seconds: a chapter for every shot of the people,
+    one line per capture of the app, and the name at the end of the party. Layouts: "lower" (a chapter, top left), "foot"
     (the same, bottom left), "centre" and "low" (the logo and the name, mid-frame or in the lower half); a newline
     in the small line starts a second one."""
     s = stats()
@@ -676,6 +676,10 @@ def cards():
         end = STARTS[i] + min(SHOTS[i]["dur"], 2.5 * BAR) - 0.3
         out.append((round(STARTS[i] + 0.4, 2), round(end, 2),
                     "foot" if SHOTS[i]["opts"].get("sky") else "lower", big.format(**s), small.format(**s)))
+    app = start("app") + 0.6   # what it all made: one line per capture on the screen (stars/screen.py's CUTS)
+    out += [(round(app + a + 0.3, 2), round(app + b - 0.3, 2), "lower", "QtPass 2.0", small) for a, b, small in (
+        (0.0, 5.0, "the first-run wizard"), (5.0, 10.0, "the new password dialog"),
+        (10.0, 14.0, "a menu bar"), (14.0, 19.0, "profiles"))]
     party = start("party")   # the name, for the last bars of the party and the last hit
     # it stays to the end, and goes to black with the picture (finish.sh): its own fade-out falls after the film
     out.append((round(party + 13 * BAR, 2), round(FILM_SECONDS + 1, 2), "low", "QtPass 2.0",
