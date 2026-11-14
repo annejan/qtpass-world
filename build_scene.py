@@ -45,6 +45,10 @@ def node(nt, kind, loc, **props):
 # ---------------------------------------------------------------- the sky
 
 MOOD = {}   # the world's sockets an era's mood sets (setup_world fills it, World.update sets it)
+# the Milky Way's great circle: the sky's directions square to this axis; it rises out of the south-west, arches
+# high over the north-east of the people's stars, and sets in the east-north-east
+MILKY_WAY_AXIS = (.62, -.42, .66)
+MILKY_WAY_LEVEL = 10.0   # (the sky shader scales it down: the stars' level, .25 at night, and the background's .25)
 
 
 def setup_world():
@@ -114,6 +118,101 @@ def setup_world():
     add.inputs["Factor"].default_value = 1.0
     nt.links.new(night.outputs["Result"], add.inputs["A"])
     nt.links.new(lv2.outputs["Value"], add.inputs["B"])
+    # the Milky Way: a soft band along a great circle, clumped and cut by dark lanes of dust, and a second, finer
+    # sky of tiny stars, thickest in it: so the sky is full beyond the people's stars too. It fades with the
+    # stars at dusk and dawn (star_level)
+    mw_dot = node(nt, "ShaderNodeVectorMath", (-650, -1900), operation="DOT_PRODUCT")
+    mw_dot.inputs[1].default_value = MILKY_WAY_AXIS
+    nt.links.new(tc.outputs["Generated"], mw_dot.inputs[0])
+    mw_abs = node(nt, "ShaderNodeMath", (-480, -1900), operation="ABSOLUTE")
+    nt.links.new(mw_dot.outputs["Value"], mw_abs.inputs[0])
+    mw_band = node(nt, "ShaderNodeMapRange", (-320, -1900))
+    mw_band.inputs["From Min"].default_value, mw_band.inputs["From Max"].default_value = 0.0, 0.24
+    mw_band.inputs["To Min"].default_value, mw_band.inputs["To Max"].default_value = 1.0, 0.0
+    nt.links.new(mw_abs.outputs[0], mw_band.inputs["Value"])
+    mw_soft = node(nt, "ShaderNodeMath", (-160, -1900), operation="POWER")
+    mw_soft.inputs[1].default_value = 2.2
+    nt.links.new(mw_band.outputs["Result"], mw_soft.inputs[0])
+    clump = node(nt, "ShaderNodeTexNoise", (-480, -2100))
+    clump.inputs["Scale"].default_value = 16.0
+    clump.inputs["Detail"].default_value = 6.0
+    clump.inputs["Roughness"].default_value = .6
+    nt.links.new(tc.outputs["Generated"], clump.inputs["Vector"])
+    lanes = node(nt, "ShaderNodeTexNoise", (-480, -2300))
+    lanes.inputs["Scale"].default_value = 5.0
+    lanes.inputs["Detail"].default_value = 4.0
+    nt.links.new(tc.outputs["Generated"], lanes.inputs["Vector"])
+    lane_cut = node(nt, "ShaderNodeMapRange", (-320, -2300))          # dark where the dust is: 0.15 .. 1
+    lane_cut.inputs["From Min"].default_value, lane_cut.inputs["From Max"].default_value = .47, .56
+    lane_cut.inputs["To Min"].default_value, lane_cut.inputs["To Max"].default_value = 1.0, .15
+    nt.links.new(lanes.outputs["Fac"], lane_cut.inputs["Value"])
+    clumpy = node(nt, "ShaderNodeMapRange", (-320, -2100))
+    clumpy.inputs["From Min"].default_value, clumpy.inputs["From Max"].default_value = .35, .75
+    clumpy.inputs["To Min"].default_value = .3
+    nt.links.new(clump.outputs["Fac"], clumpy.inputs["Value"])
+    glow_mw = node(nt, "ShaderNodeMath", (0, -2000), operation="MULTIPLY")
+    nt.links.new(mw_soft.outputs[0], glow_mw.inputs[0])
+    nt.links.new(clumpy.outputs["Result"], glow_mw.inputs[1])
+    glow_mw2 = node(nt, "ShaderNodeMath", (150, -2050), operation="MULTIPLY")
+    nt.links.new(glow_mw.outputs[0], glow_mw2.inputs[0])
+    nt.links.new(lane_cut.outputs["Result"], glow_mw2.inputs[1])
+    mw_tint = node(nt, "ShaderNodeMix", (150, -2250), data_type="RGBA")
+    mw_tint.inputs["A"].default_value = (.55, .65, 1.0, 1)
+    mw_tint.inputs["B"].default_value = (1.0, .82, .62, 1)
+    nt.links.new(clump.outputs["Fac"], mw_tint.inputs["Factor"])
+    fine = node(nt, "ShaderNodeTexVoronoi", (-650, -2500))              # the finer sky of tiny stars
+    fine.inputs["Scale"].default_value = 600.0   # (finer, and they are under a pixel: a haze, not stars)
+    nt.links.new(tc.outputs["Generated"], fine.inputs["Vector"])
+    fine_pt = node(nt, "ShaderNodeMapRange", (-480, -2500))
+    fine_pt.inputs["From Min"].default_value, fine_pt.inputs["From Max"].default_value = 0.0, 0.08
+    fine_pt.inputs["To Min"].default_value, fine_pt.inputs["To Max"].default_value = 1.0, 0.0
+    nt.links.new(fine.outputs["Distance"], fine_pt.inputs["Value"])
+    fine_b = node(nt, "ShaderNodeMath", (-320, -2500), operation="POWER")
+    fine_b.inputs[1].default_value = 3.0
+    nt.links.new(fine_pt.outputs["Result"], fine_b.inputs[0])
+    fine_v = node(nt, "ShaderNodeMath", (-160, -2500), operation="MULTIPLY")
+    nt.links.new(fine_b.outputs[0], fine_v.inputs[0])
+    nt.links.new(fine.outputs["Color"], fine_v.inputs[1])
+    thick = node(nt, "ShaderNodeMath", (0, -2450), operation="MULTIPLY_ADD")   # .35 everywhere, 1.35 in the band
+    nt.links.new(mw_soft.outputs[0], thick.inputs[0])
+    thick.inputs[1].default_value = 1.0
+    thick.inputs[2].default_value = .35
+    fine_r = node(nt, "ShaderNodeSeparateColor", (-160, -2650))       # each cell's own random number
+    nt.links.new(fine.outputs["Color"], fine_r.inputs[0])
+    dense = node(nt, "ShaderNodeMath", (0, -2650), operation="MULTIPLY_ADD")   # few outside the band, many in it
+    nt.links.new(mw_soft.outputs[0], dense.inputs[0])
+    dense.inputs[1].default_value = .85
+    dense.inputs[2].default_value = .25
+    keep = node(nt, "ShaderNodeMath", (150, -2650), operation="LESS_THAN")
+    nt.links.new(fine_r.outputs["Red"], keep.inputs[0])
+    nt.links.new(dense.outputs[0], keep.inputs[1])
+    fine_s0 = node(nt, "ShaderNodeMath", (150, -2450), operation="MULTIPLY")
+    nt.links.new(fine_v.outputs[0], fine_s0.inputs[0])
+    nt.links.new(thick.outputs[0], fine_s0.inputs[1])
+    fine_s = node(nt, "ShaderNodeMath", (250, -2550), operation="MULTIPLY")
+    nt.links.new(fine_s0.outputs[0], fine_s.inputs[0])
+    nt.links.new(keep.outputs[0], fine_s.inputs[1])
+    mw_col = node(nt, "ShaderNodeVectorMath", (300, -2100), operation="SCALE")
+    nt.links.new(mw_tint.outputs["Result"], mw_col.inputs[0])
+    mw_soft_k = node(nt, "ShaderNodeMath", (300, -2000), operation="MULTIPLY")   # the glow faint: dust, not smoke
+    mw_soft_k.inputs[1].default_value = .14
+    nt.links.new(glow_mw2.outputs[0], mw_soft_k.inputs[0])
+    nt.links.new(mw_soft_k.outputs[0], mw_col.inputs["Scale"])
+    fine_k = node(nt, "ShaderNodeMath", (300, -2450), operation="MULTIPLY")
+    fine_k.inputs[1].default_value = 10.0
+    nt.links.new(fine_s.outputs[0], fine_k.inputs[0])
+    mw_all = node(nt, "ShaderNodeVectorMath", (450, -2200), operation="ADD")
+    nt.links.new(mw_col.outputs[0], mw_all.inputs[0])
+    nt.links.new(fine_k.outputs[0], mw_all.inputs[1])
+    mw_fade = node(nt, "ShaderNodeVectorMath", (600, -2200), operation="SCALE")   # with the stars: dusk and dawn
+    nt.links.new(mw_all.outputs[0], mw_fade.inputs[0])
+    nt.links.new(star_level.outputs[0], mw_fade.inputs["Scale"])
+    mw_hz = node(nt, "ShaderNodeVectorMath", (750, -2200), operation="SCALE")   # and none below the horizon
+    nt.links.new(mw_fade.outputs[0], mw_hz.inputs[0])
+    nt.links.new(hz.outputs["Result"], mw_hz.inputs["Scale"])
+    mw_level = node(nt, "ShaderNodeVectorMath", (900, -2200), operation="SCALE")
+    mw_level.inputs["Scale"].default_value = MILKY_WAY_LEVEL
+    nt.links.new(mw_hz.outputs[0], mw_level.inputs[0])
     # the mood of each era (shots.mood): a glow along the horizon in its colour, and for the languages an aurora
     up = node(nt, "ShaderNodeMapRange", (-450, -750))               # 1 at the horizon, 0 high overhead
     up.inputs["From Min"].default_value, up.inputs["From Max"].default_value = 0.0, 0.75
@@ -184,9 +283,12 @@ def setup_world():
     alevel = node(nt, "ShaderNodeVectorMath", (450, -1250), operation="SCALE")
     alevel.inputs["Scale"].default_value = 0.0
     nt.links.new(aur.outputs[0], alevel.inputs[0])
-    both = node(nt, "ShaderNodeVectorMath", (600, -900), operation="ADD")
-    nt.links.new(glow.outputs[0], both.inputs[0])
-    nt.links.new(alevel.outputs[0], both.inputs[1])
+    both0 = node(nt, "ShaderNodeVectorMath", (600, -1000), operation="ADD")
+    nt.links.new(glow.outputs[0], both0.inputs[0])
+    nt.links.new(alevel.outputs[0], both0.inputs[1])
+    both = node(nt, "ShaderNodeVectorMath", (750, -900), operation="ADD")
+    nt.links.new(both0.outputs[0], both.inputs[0])
+    nt.links.new(mw_level.outputs[0], both.inputs[1])
     mood = node(nt, "ShaderNodeMix", (650, 0), data_type="RGBA", blend_type="ADD")
     mood.inputs["Factor"].default_value = 1.0
     nt.links.new(add.outputs["Result"], mood.inputs["A"])
