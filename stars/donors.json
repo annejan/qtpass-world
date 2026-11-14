@@ -1,5 +1,5 @@
 {
- "_about": "Who sponsor QtPass's maintainer on GitHub Sponsors (.github/FUNDING.yml: github: annejan) and show it publicly: one entry per person, all their accounts. Queried 2026-11-14 with includePrivate: false, so a private sponsor is not here; no amounts. A sponsor seen only by the maintainer's own account is listed once the maintainer says so (Mendel Mobach did). 'shown' is the name the film uses where it is not the one in 'name' (whose name is not public yet). 'since': the day their first sponsorship started (from the maintainer's export of all time; only that date is kept, no amounts).",
+ "_about": "Who sponsor QtPass's maintainer on GitHub Sponsors (.github/FUNDING.yml: github: annejan) and show it publicly: one entry per person, all their accounts. Queried 2026-11-14 with includePrivate: false, so a private sponsor is not here; no amounts. A sponsor seen only by the maintainer's own account is listed once the maintainer says so (Mendel Mobach did). 'shown' is the name the film uses where it is not the one in 'name' (meneerhenk goes by his login). 'since': the day their first sponsorship started (from the maintainer's export of all time; only that date is kept, no amounts).",
  "donors": [
   {
    "name": "Dennis van Zuijlekom",
@@ -8,21 +8,24 @@
     "vzcs-nl"
    ],
    "also": "vzcs.nl",
-   "since": "2021-12-02"
+   "since": "2021-12-02",
+   "face": "avatars-donors/dvanzuijlekom.jpg"
   },
   {
    "name": "Fred G",
    "logins": [
     "fredg02"
    ],
-   "since": "2025-06-24"
+   "since": "2025-06-24",
+   "face": "avatars-donors/fredg02.jpg"
   },
   {
    "name": "Rob",
    "logins": [
     "elborro"
    ],
-   "since": "2023-11-23"
+   "since": "2023-11-23",
+   "face": "avatars-donors/elborro.jpg"
   },
   {
    "name": "Mendel Mobach",
@@ -30,7 +33,8 @@
     "meneerhenk"
    ],
    "shown": "meneerhenk",
-   "since": "2021-12-03"
+   "since": "2021-12-03",
+   "face": null
   }
  ],
  "pending": []

@@ -1069,6 +1069,14 @@ for n, p in enumerate(FOLK):
         put("bells", t, bell(86, 3.0), .5, .17, echo=.4)
         continue
     put("bells", t, bell(tones[h % len(tones)]), .2 + .6 * (h // 97 % 100) / 100, .13, echo=.3)
+for d in shots.DONORS:   # a donor rings as anyone arriving does (greeted after everyone, so no one's bell moves)
+    t = shots.greets(C.t_of(C.frame_of_date(d["since"])), d["key"])
+    if t >= shots.start("party"):
+        continue
+    h = int(hashlib.sha1(d["key"].encode()).hexdigest(), 16)
+    c, key = CHORD_AT.get(int(t / (BAR / 2)), ("D", 0))
+    tones = voicing(c, key, 79, 92)
+    put("bells", t, bell(tones[h % len(tones)]), .2 + .6 * (h // 97 % 100) / 100, .13, echo=.3)
 for n, (name, m) in enumerate(sorted(MACHINES.items(), key=lambda kv: kv[1]["times"][0])):
     t = shots.meets(C.t_of(C.frame_of_date(m["times"][0])))
     if t >= shots.start("party"):

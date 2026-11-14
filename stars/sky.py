@@ -46,6 +46,62 @@ def asked(rank, n, login):
 
 
 ASKED_PORT = 1.25   # degrees across, a reporter's face in the crowd (a committer's is 2.3 to 4.4)
+DONOR_PORT = 2.6    # and a donor's: as anyone's (giving is one way of many to make it, not a bigger one)
+GOLD, GOLD_TEXT = (1.0, .76, .3), (1.0, .82, .45)
+
+
+def text_label(name, body, rgb):
+    """A line (or two) of Lato in rgb, hidden until shown: the object and its emission strength."""
+    m = bpy.data.materials.new(name)
+    m.node_tree.nodes.clear()
+    o = node(m.node_tree, "ShaderNodeOutputMaterial", (300, 0))
+    e = node(m.node_tree, "ShaderNodeEmission", (0, 0))
+    e.inputs["Color"].default_value = (*rgb, 1)
+    m.node_tree.links.new(e.outputs[0], o.inputs[0])
+    cu = bpy.data.curves.new(name, "FONT")
+    cu.body, cu.align_x, cu.align_y = body, "CENTER", "TOP"
+    cu.space_line = .92
+    cu.font = bpy.data.fonts.load(LATO, check_existing=True)
+    cu.materials.append(m)
+    ob = bpy.data.objects.new(name, cu)
+    ob.rotation_mode = "QUATERNION"
+    ob.visible_shadow = False
+    ob.hide_render = True
+    bpy.context.scene.collection.objects.link(ob)
+    return ob, e.inputs["Strength"]
+
+
+def halo_material(name):
+    """A thin gold ring that glows (for a quad): the material and its strength."""
+    m = bpy.data.materials.new(name)
+    m.surface_render_method = "BLENDED"
+    nt = m.node_tree
+    nt.nodes.clear()
+    out = node(nt, "ShaderNodeOutputMaterial", (900, 0))
+    tc = node(nt, "ShaderNodeTexCoord", (-900, 0))
+    off = node(nt, "ShaderNodeVectorMath", (-700, 0), operation="SUBTRACT")
+    off.inputs[1].default_value = (.5, .5, 0)
+    nt.links.new(tc.outputs["UV"], off.inputs[0])
+    r = node(nt, "ShaderNodeVectorMath", (-500, 0), operation="LENGTH")
+    nt.links.new(off.outputs[0], r.inputs[0])
+    d = node(nt, "ShaderNodeMath", (-350, 0), operation="SUBTRACT")   # how far from the ring at .45
+    d.inputs[1].default_value = .45
+    nt.links.new(r.outputs["Value"], d.inputs[0])
+    ab = node(nt, "ShaderNodeMath", (-200, 0), operation="ABSOLUTE")
+    nt.links.new(d.outputs[0], ab.inputs[0])
+    band = node(nt, "ShaderNodeMapRange", (-50, 0))
+    band.inputs["From Min"].default_value, band.inputs["From Max"].default_value = 0.0, .035
+    band.inputs["To Min"].default_value, band.inputs["To Max"].default_value = 1.0, 0.0
+    nt.links.new(ab.outputs[0], band.inputs["Value"])
+    em = node(nt, "ShaderNodeEmission", (300, -150))
+    em.inputs["Color"].default_value = (*GOLD, 1)
+    tr = node(nt, "ShaderNodeBsdfTransparent", (300, 100))
+    mix = node(nt, "ShaderNodeMixShader", (600, 0))
+    nt.links.new(band.outputs["Result"], mix.inputs["Fac"])
+    nt.links.new(tr.outputs[0], mix.inputs[1])
+    nt.links.new(em.outputs[0], mix.inputs[2])
+    nt.links.new(mix.outputs[0], out.inputs[0])
+    return m, em.inputs["Strength"]
 WAVES = (13, 14)    # bars into the party in which a stadium wave runs through the crowd: west to east, and back
 
 
@@ -351,11 +407,18 @@ class Sky:
             ob.hide_render = True
             self.asked.append({"r": r, "ob": ob, "face": face, "level": level, "h": h,
                                "born": C.frame_of_date(r["first"]), "room": FAR * math.radians(ASKED_PORT / 2 + .12)})
+        # who sponsor it: a star each, on the day they began (greeted after everyone, so no greeting moves)
+        self.donors = self.build_donors()
         # where each star stands: as a star, as a portrait (spread apart), and in the logo
-        homes = [tuple(s["ob"].location) for s in self.stars] + [tuple(a["ob"].location) for a in self.asked]
-        apart = spread(homes, [s["room"] for s in self.stars] + [a["room"] for a in self.asked])
+        homes = ([tuple(s["ob"].location) for s in self.stars] + [tuple(a["ob"].location) for a in self.asked]
+                 + [tuple(d["ob"].location) for d in self.donors])
+        apart = spread(homes, [s["room"] for s in self.stars] + [a["room"] for a in self.asked]
+                       + [d["room"] for d in self.donors])
         for i, a in enumerate(self.asked):
             a["home"], a["apart"] = homes[len(self.stars) + i], apart[len(self.stars) + i]
+        for i, d in enumerate(self.donors):
+            d["home"] = d["apart"] = homes[len(self.stars) + len(self.asked) + i]
+            d["apart"] = apart[len(self.stars) + len(self.asked) + i]
         order = sorted(range(len(self.stars)), key=lambda i: -self.stars[i]["p"]["commits"])
         slots = logo_slots(len(self.stars))
         for i, s in enumerate(self.stars):
@@ -500,12 +563,91 @@ class Sky:
                         min(max(since / 6 - .25, 0.0), 1.0), .0008, (.55, .9, 1.0), .8,
                         .14 if m["i"] % 2 else -.14, over=True)
 
+    def build_donors(self):
+        """Who sponsor QtPass (shots.DONORS): a star each, no bigger than anyone's (a comment can be worth more
+        than months of giving), with a thin gold ring round it; on the day they began, a greeting like a
+        newcomer's, with "sponsor" under the name in gold. One who opened an issue has a star already: from
+        that day it is theirs as a donor (their reporter's star goes out)."""
+        out = []
+        logins = {}
+        for d in shots.DONORS:
+            mat, face, level, _ = star_material("Donor " + d["login"], GOLD, d["face"])
+            ob = quad("Donor " + d["login"], mat)
+            ob.location = dome(*shots.donor_home(d))
+            ob.hide_render = True
+            ring_mat, ring_level = halo_material("Halo " + d["login"])
+            ring = quad("Halo " + d["login"], ring_mat)
+            ring.hide_render = True
+            label, name_em = text_label("Donor " + d["login"], two_lines(d["name"]), (.92, .95, 1))   # as anyone's
+            tag, tag_em = text_label("Sponsor " + d["login"], "sponsor", GOLD_TEXT)
+            born = C.frame_of_date(d["since"])
+            seen = shots.greets(C.t_of(born), d["key"]) * C.FPS + 1
+            lines = len(two_lines(d["name"]).split("\n"))
+            out.append({"d": d, "ob": ob, "face": face, "level": level, "ring": ring, "ring_level": ring_level,
+                        "label": label, "name": name_em, "tag": tag, "tag_em": tag_em, "born": born, "seen": seen,
+                        "lines": lines, "h": int(hashlib.sha1(d["login"].encode()).hexdigest()[:8], 16),
+                        "room": FAR * math.radians(DONOR_PORT / 2 + .9)})
+            logins[d["login"]] = born
+        for a in self.asked:
+            if a["r"]["login"] in logins:
+                a["donor_from"] = logins[a["r"]["login"]]
+        return out
+
+    def update_donors(self, f, every, rot, up, eye, beat, film=None):
+        from mathutils import Vector
+        for d in self.donors:
+            on = min(max((f - d["born"]) / 24, 0.0), 1.0)
+            age = (film - d["seen"]) if film is not None else -1
+            if film is not None and f >= d["born"] and age > -6:
+                on = max(on, min((age + 6) / 6, 1.0))
+            for ob in (d["ob"], d["ring"], d["label"]):
+                ob.hide_render = on <= 0
+            if on <= 0:
+                d["tag"].hide_render = True
+                continue
+            hello = min(max(age / 8, 0.0), 1.0) * min(max((72 - age) / 20, 0.0), 1.0) if age >= 0 else 0.0
+            faces = max(every, hello * hello * (3 - 2 * hello))
+            at = [d["home"][k] + (d["apart"][k] - d["home"][k]) * every for k in range(3)]
+            d["ob"].location = at
+            d["ob"].rotation_quaternion = rot
+            twinkle = .35 * beat["dance"] * beat["hat"] if beat and (d["h"] + beat["hat_n"]) % 3 == 0 else 0.0
+            pop = .28 * math.exp(-max(age - 8, 0.0) / 5) * min(max(age / 8, 0.0), 1.0) if 0 <= age < 40 else 0.0
+            ang = .32 * (1 + .4 * twinkle)
+            ang = ang + (DONOR_PORT * (1 + pop) - ang) * faces
+            ang *= 1 + .45 * wave(d["apart"], film) * every
+            size = FAR * math.radians(ang) * (2.6 - 1.6 * faces)
+            d["ob"].scale = (size, size, size)
+            d["face"].default_value = faces
+            d["level"].default_value = on * 8 * (1 + 2 * twinkle)
+            # a thin gold ring round it: that is all that sets it apart
+            r = size * (.62 + .05 * faces)
+            d["ring"].location = at
+            d["ring"].rotation_quaternion = rot
+            d["ring"].scale = (r * 2, r * 2, r * 2)
+            d["ring_level"].default_value = on * .6
+            # the name, as anyone's, and while they arrive, "sponsor" under it in gold (as a translator's language)
+            text = FAR * math.radians(.74 * (1 + .3 * max(faces - every, 0.0)))
+            d["label"].rotation_quaternion = rot
+            d["label"].scale = (text, text, text)
+            d["label"].location = Vector(at) - up * (size * .5 + text * 1.1)
+            d["name"].default_value = 2.2 * faces * on
+            d["label"].hide_render = faces * on < .02
+            say = hello * hello * (3 - 2 * hello) * on if every < .5 else 0.0
+            small = text * .6
+            d["tag"].rotation_quaternion = rot
+            d["tag"].scale = (small, small, small)
+            d["tag"].location = d["label"].location - up * (text * (.92 * (d["lines"] - 1) + .85) + small * .35)
+            d["tag_em"].default_value = 2.0 * say
+            d["tag"].hide_render = say < .02
+            on_top(d["label"], eye)
+            on_top(d["tag"], eye)
+
     def update_asked(self, f, faces, rot, beat, film=None):
         """Who opened an issue: a small pale star from the day they first asked (a flicker as it lights), that
         twinkles with the others; with the credits it opens into a small face in the crowd."""
         for a in self.asked:
             since = f - a["born"]
-            on = min(max(since / 24, 0.0), 1.0)
+            on = min(max(since / 24, 0.0), 1.0) * (f < a.get("donor_from", 1e12))   # gone gold: a donor now
             a["ob"].hide_render = on <= 0
             if on <= 0:
                 continue
@@ -633,6 +775,7 @@ class Sky:
             swoosh.draw(ob, a, b, eye, min(age / 10, 1.0), min(max((age - 5) / 14, 0.0), 1.0), .0016, warm, 1.0,
                         .18 if s["h"] % 2 else -.18, over=True)
         self.update_asked(f, faces, rot, beat, film)
+        self.update_donors(f, faces, rot, up, eye, beat, film)
         self.update_lasers(beat, eye)
         recent.sort(key=lambda r: r[0])
         for k, ob in enumerate(self.streaks):

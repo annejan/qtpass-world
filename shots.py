@@ -163,6 +163,13 @@ def _places():
         r = bisect.bisect_left(firsts, a["first"])
         az, el = near(azimuth(min(r, len(FOLK) - 1)) * 1.15, a["login"])
         pts.append(["@" + a["login"], az, el, .6])
+    reported = {a["login"] for a in asked}
+    for d in DONORS:   # a donor stands among the people who came when they began (one who asked stays put)
+        if d["login"] in reported:
+            continue
+        r = bisect.bisect_left(firsts, d["since"])
+        az, el = near(azimuth(min(r, len(FOLK) - 1)), d["key"])
+        pts.append([d["key"], az, el, 1.6])
 
     def inside(q):
         for k, lo, hi in ((1, -SIDE, SIDE), (2, LO, HI)):
@@ -195,6 +202,22 @@ def _places():
 
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def _donors():
+    """Who sponsor QtPass (stars/donors.json), as they show in the film: {key, login, name, since (unix time)},
+    in the order they began."""
+    try:
+        data = json.load(open(os.path.join(HERE, "stars", "donors.json"), encoding="utf-8"))
+    except FileNotFoundError:
+        return []
+    out = [{"key": "$" + d["logins"][0], "login": d["logins"][0], "name": d.get("shown", d["name"]), "since": C.ts(d["since"]),
+            "face": d.get("face")}
+           for d in data["donors"] if d.get("since")]
+    return sorted(out, key=lambda d: d["since"])
+
+
+DONORS = _donors()
 PLACES = _places()
 
 
@@ -206,6 +229,11 @@ def home(rank, name):
 def asked_home(login):
     """(az, el) of the star of someone who opened an issue (see _places)."""
     return PLACES["@" + login]
+
+
+def donor_home(d):
+    """(az, el) of a donor's star: their own, or, if they opened an issue, that star's (see _places)."""
+    return PLACES.get(d["key"]) or PLACES["@" + d["login"]]
 
 
 def patch(d0, d1):

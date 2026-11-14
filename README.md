@@ -14,7 +14,10 @@ a moment into their face and name, with the language they brought if they came
 to translate, and a line runs from it to the rock their first commit is in.
 The machines are satellites, square and cold. Who opened an issue (a bug
 found, a wish, a question) is a star too: a small, pale one, lit on the day
-they first asked, and a small face in the crowd at the end.
+they first asked, and a small face in the crowd at the end. Who sponsor it
+are among them, from the day they began, no bigger than anyone (a comment can
+be worth more than months of giving): a thin gold ring, and "sponsor" under
+their name as they arrive.
 
 The film runs on the people's clock: the years go by as fast as people
 arrive, so the seven years from 2019, quiet in the code, are as full in the
@@ -62,7 +65,8 @@ chapter, for mixing.
   (counted from QtPass), `fetch_faces.py` (each name's GitHub account and
   picture) and `fetch_more_faces.py` (pictures from Gravatar and Libravatar
   for who has none on GitHub), `count_reporters.py` (who opened an issue and
-  has no commit), `sky.py` (the stars and satellites), `padlock.py`
+  has no commit), `donors.json` (who sponsor it, since when), `sky.py` (the
+  stars and satellites), `padlock.py`
   (the lock), `party.py` (the lock's beats and the fireworks), `screen.py`
   (the app)
 - `canyon/`, `city/`, `planets/`: the world, from their own films
