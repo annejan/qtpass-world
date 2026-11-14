@@ -1,8 +1,9 @@
 """The party: the lock's beats, and fireworks in the sky round it once it is open, on the song's bars.
 
 From the downbeat on which the lock swings open to the one on which it snaps shut, a burst goes off on every
-first and third beat and a small one on the and of four, and the last bar is a salvo; as it snaps shut, five
-gold ones at once rain down slowly over the crowd until the film ends. They burst in the free
+first and third beat and a small one on the and of four, and the last bar is a salvo; as it snaps shut, one
+shell high over the lock bursts into the name, QtPass, in gold, that hangs a moment and rains down slowly over
+the crowd until the film ends; and two bars on, as the bells ring the chord once more, a heart on either side. They burst in the free
 sky above the crowd of faces and low beside the end title, each in a colour of the stars. The timing and
 schedule() are plain Python (audio.py hears the same bursts, padlock.py keeps the same beats); Party draws
 them in Blender.
@@ -21,6 +22,7 @@ BAR, BEAT = shots.BAR, shots.BEAT
 APPEAR, MACHINES, PEOPLE, SWING = BAR / 2, 3 * BAR, 5 * BAR, OPEN_BAR * BAR
 SHAKE, LIFT = MACHINES + BEAT, SWING - BEAT
 SHUT = SHUT_BAR * BAR          # the shackle home
+OUT = shots.OUT_BAR * BAR      # and the film ends
 LOCK = SHUT - .25              # it starts down
 CLOSE = LOCK - .6              # it starts to swing back
 VOLLEY = BEAT / 4              # one machine's try to the next: a sixteenth
@@ -29,6 +31,7 @@ HEART = SWING + 2 * BEAT       # the first beat of the freed heart, then one eve
 NEAR = shots.SKY_FAR * .8           # metres: this side of the stars
 LIFE = 2.6                          # seconds a burst burns
 RISE = .45                          # seconds a shell climbs before it bursts
+DIM = {"letters": .35, "heart": .55}   # how bright a drawing's sparks burn, of a burst's
 
 
 def schedule():
@@ -52,16 +55,50 @@ def schedule():
         a, e = math.radians(az), math.radians(el)
         c = (shots.SKY_CENTRE[0] + NEAR * math.sin(a) * math.cos(e), shots.SKY_CENTRE[1] + NEAR * math.cos(a) * math.cos(e),
              shots.SKY_CENTRE[2] + NEAR * math.sin(e))
-        kind = "willow" if rnd.random() < .22 else "ring" if rnd.random() < .25 else "peony"   # "finale": the last
+        kind = "willow" if rnd.random() < .22 else "ring" if rnd.random() < .25 else "peony"   # "letters" and "heart": the end
         rgb = (1.0, .78, .4) if kind == "willow" else colorsys.hsv_to_rgb(rnd.random(), .55, 1.0)
         r = NEAR * math.tan(math.radians(rnd.uniform(4.5, 6.5) if big else rnd.uniform(2.6, 3.4)))
         out.append((t, kind, c, r, rgb))
-    # the lock snaps shut: one last salvo, all at once, gold, that rains down slowly over the crowd as it ends
-    for az, el in ((-34, 46), (-17, 49), (0, 51), (17, 49), (34, 46)):
-        a, e = math.radians(az), math.radians(el)
-        c = (shots.SKY_CENTRE[0] + NEAR * math.sin(a) * math.cos(e), shots.SKY_CENTRE[1] + NEAR * math.cos(a) * math.cos(e),
-             shots.SKY_CENTRE[2] + NEAR * math.sin(e))
-        out.append((SHUT_BAR * shots.BAR, "finale", c, NEAR * math.tan(math.radians(7.0)), (1.0, .8, .45)))
+    # the lock snaps shut: one shell high over it bursts into the name, in gold, and rains down slowly
+    out.append((SHUT, "letters", sky(0, 53.5), NEAR * math.tan(math.radians(15)), (1.0, .72, .3)))
+    # and two bars on, as the bells ring the chord once more: a heart on either side, an eighth apart
+    for k, az in enumerate((-39, 39)):
+        out.append((SHUT + 2 * BAR + k * BEAT / 2, "heart", sky(az, 51), NEAR * math.tan(math.radians(5)), (1.0, .35, .55)))
+    return out
+
+
+def sky(az, el):
+    """A point in the sky this side of the stars, az and el in degrees from the dome's centre."""
+    a, e = math.radians(az), math.radians(el)
+    return (shots.SKY_CENTRE[0] + NEAR * math.sin(a) * math.cos(e), shots.SKY_CENTRE[1] + NEAR * math.cos(a) * math.cos(e),
+            shots.SKY_CENTRE[2] + NEAR * math.sin(e))
+
+
+def shape(kind, rnd):
+    """Where the sparks of a burst that draws something end up: (x, y) in -1..1 across, y up."""
+    if kind == "heart":   # its outline
+        n = 110
+        out = []
+        for i in range(n):
+            u = math.tau * i / n
+            out.append((16 * math.sin(u) ** 3 / 17, (13 * math.cos(u) - 5 * math.cos(2 * u) - 2 * math.cos(3 * u)
+                                                     - math.cos(4 * u) + 2) / 17))
+        return out
+    # the name, in Lato Bold, dotted: a jittered grid over its strokes
+    import os
+    from PIL import Image, ImageDraw, ImageFont
+    font = ImageFont.truetype(os.path.join(os.path.dirname(shots.__file__), "assets", "fonts", "Lato-Bold.ttf"), 200)
+    x0, y0, x1, y1 = font.getbbox("QtPass")
+    im = Image.new("L", (x1 - x0 + 20, y1 - y0 + 20))
+    ImageDraw.Draw(im).text((10 - x0, 10 - y0), "QtPass", fill=255, font=font)
+    w, h = im.size
+    px = im.load()
+    out, step = [], 7
+    for y in range(0, h, step):
+        for x in range(0, w, step):
+            jx, jy = x + rnd.uniform(-2, 2), y + rnd.uniform(-2, 2)
+            if 0 <= jx < w and 0 <= jy < h and px[int(jx), int(jy)] > 128:
+                out.append(((2 * jx / w - 1), (1 - 2 * jy / h) * h / w))
     return out
 
 
@@ -76,8 +113,15 @@ class Party:
         rnd = random.Random(15)
         self.bursts = []
         for t, kind, c, r, rgb in schedule():
-            n = 70 if kind == "ring" else 220 if kind == "finale" else 120
-            if kind == "ring":   # a ring that faces the plain, tilted a little
+            n = 70 if kind == "ring" else 120
+            if kind in ("letters", "heart"):   # a drawing that faces the crowd: across and up as seen from it
+                v = np.array(c) - np.array(shots.SKY_CENTRE)
+                v /= np.linalg.norm(v)
+                across = np.cross(v, (0, 0, 1))
+                across /= np.linalg.norm(across)
+                up = np.cross(across, v)
+                d = [x * across + y * up for x, y in shape(kind, rnd)]
+            elif kind == "ring":   # a ring that faces the plain, tilted a little
                 tilt = rnd.uniform(-.5, .5)
                 d = [(math.cos(u), math.sin(u) * math.sin(tilt), math.sin(u) * math.cos(tilt))
                      for u in (math.tau * i / n for i in range(n))]
@@ -86,7 +130,8 @@ class Party:
                 for _ in range(n):
                     v = np.array([rnd.gauss(0, 1) for _ in range(3)])
                     d.append(v / (np.linalg.norm(v) + 1e-9) * rnd.uniform(.85, 1.0))
-            self.bursts.append((t, kind, np.array(c), r, np.array(d, dtype=float), rgb))
+            fall = np.array([rnd.uniform(.6, 1.4) for _ in d])   # each spark of a drawing drips at its own pace
+            self.bursts.append((t, kind, np.array(c), r, np.array(d, dtype=float), rgb, fall))
         m = bpy.data.materials.new("Firework")
         nt = m.node_tree
         nt.nodes.clear()
@@ -106,11 +151,21 @@ class Party:
 
     @staticmethod
     def life(kind):
-        return LIFE * {"willow": 1.4, "finale": 3.4}.get(kind, 1.0)
+        return {"letters": (OUT - SHUT) - .3}.get(kind, LIFE * {"willow": 1.4, "heart": 1.7}.get(kind, 1.0))
 
-    def sparks(self, tau, kind, c, r, d):
+    HOLD = {"letters": 1.8, "heart": .6}   # seconds a drawing hangs in the sky before it drips
+
+    def sparks(self, tau, kind, c, r, d, jit):
         """Where a burst's sparks are tau seconds after it goes off, and how bright (0..1)."""
-        k, fall = {"willow": (2.6, 1.1), "finale": (2.2, .1)}.get(kind, (1.6, .55))
+        if kind in self.HOLD:   # out from the shell to their place in the drawing, a moment there, then down
+            hold = self.HOLD[kind]
+            k, fall = {"letters": (4.5, .05), "heart": (3.5, .22)}[kind]
+            p = c + d * r * (1 - math.exp(-k * tau))
+            drop = max(tau - hold, 0.0)
+            p[:, 2] -= .5 * r * fall * drop * drop * jit
+            glow = 1.0 if tau < hold else max(1 - (tau - hold) / (self.life(kind) - hold), 0.0) ** 1.5
+            return p, glow
+        k, fall = {"willow": (2.6, 1.1)}.get(kind, (1.6, .55))
         p = c + d * r * (1 - math.exp(-k * tau))
         p[:, 2] -= .5 * r * fall * tau * tau
         return p, max(1 - tau / self.life(kind), 0.0) ** 1.5
@@ -120,7 +175,7 @@ class Party:
         import bpy
         np = self.np
         pts, cols, heat = [], [], []
-        for t0, kind, c, r, d, rgb in self.bursts if tc >= 0 else ():
+        for t0, kind, c, r, d, rgb, jit in self.bursts if tc >= 0 else ():
             tau = tc - t0
             if -RISE <= tau < 0:   # the shell climbing to it, a spark and its tail
                 for j, lag in enumerate((0, .04, .08, .12)):
@@ -135,14 +190,15 @@ class Party:
             for j, lag in enumerate((0, .05, .1, .16)):   # the spark, and where it was a moment ago
                 if tau - lag < 0:
                     break
-                p, glow = self.sparks(tau - lag, kind, c, r, d)
+                p, glow = self.sparks(tau - lag, kind, c, r, d, jit)
                 if glow <= 0:
                     break
                 flash = 1 + 3 * math.exp(-tau * 9)
+                warm = DIM.get(kind, 1.0)   # a drawing's sparks close together: dimmer each, or they burn white
                 for q in p:
                     pts.append(q)
                     cols.append(rgb)
-                    heat.append(glow * flash * flicker * (1, .5, .28, .14)[j])
+                    heat.append(glow * flash * flicker * warm * (1, .5, .28, .14)[j])
         if self.ob is not None:
             me = self.ob.data
             bpy.data.objects.remove(self.ob)
