@@ -1128,7 +1128,7 @@ if os.environ.get("AUDIO_STEMS"):   # how loud each bus is in each chapter, in d
     del BUS["echo"]
 music = sum(BUS[k] * GAIN[k] for k in ("drums", "bass", "wob", "pads", "lead", "keys", "arps")) + echo * .55
 # the master filter: a room away at the first commit, opening as people come, and shut again for the breaks
-cut_keys = [(0, 500), (shots.start("first"), 500), (shots.start("early"), 1500), (shots.start("builders"), 2600),
+cut_keys = [(0, 500), (shots.start("early"), 1500), (shots.start("builders"), 2600),
             (shots.start("builders") + 4 * BAR, 5000), (shots.start("fixes") - .05, 18000),
             (shots.start("wait"), 18000), (shots.start("wait") + .3, 1200), (shots.start("1.4") - .3, 9000),
             (shots.start("1.4"), 18000), (shots.start("stay"), 18000), (shots.start("stay") + .3, 2200),
@@ -1148,15 +1148,6 @@ for ch in range(2):
     ir /= np.sqrt(np.sum(ir ** 2))
     mix[:, ch] += signal.fftconvolve(highpass(SEND[:, ch], 250), ir)[:N] * .25
 mix = highpass(mix, 25)
-# the cold open: two bars of the song's own drop at the lock, from just before it, and then a hard cut into the
-# quiet of the first commit; the picture dances to the same beats there
-c1 = int(shots.start("first") * SR)
-src = int((shots.start("party") + shots.COLD_AT) * SR)
-mix[:c1] = mix[src:src + c1] * np.minimum(1, (c1 - np.arange(c1)) / (.012 * SR))[:, None]
-s0, s1 = src / SR, (src + c1) / SR
-for marks in (KICKS, HATS, HITS):
-    marks += [t - s0 for t in marks if s0 <= t < s1]
-LASERS += [(t - s0, pan) for t, pan in LASERS if s0 <= t < s1]
 L = int(SECONDS * SR)
 mix = mix[:L]
 Tl = T[:L]
