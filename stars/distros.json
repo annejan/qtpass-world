@@ -1,5 +1,5 @@
 {
- "_about": "Where QtPass could be installed from, and since when: the first commit or upload of a package (or the first binary release) per platform, from each one's own history. Gathered 2026-11-14 by hand from the sources listed; Repology (https://repology.org/project/qtpass) lists 40-odd repositories in all, these are the first of each family. macOS and Windows are one entry each (their package managers inside), and marked free: false: getting in there means paying a walled garden, no party. The two the 2.0 release still needs there, a notarized app (IJHack/QtPass#1542) and a signed installer (#1643), are listed under 'for_2_0', dated once done. Each logo is the platform's own, from its own site or artwork repository (logo_source), cropped, and a white or black one drawn in the platform's colour; the logos stay their makers' (as trademarks too): the film shows them to name the platform. Slackware's site refuses scripts: no logo.",
+ "_about": "Where QtPass could be installed from, and since when: the first commit or upload of a package (or the first binary release) per platform, from each one's own history. Gathered 2026-11-14 by hand from the sources listed; Repology (https://repology.org/project/qtpass) lists 40-odd repositories in all, these are the first of each family. macOS and Windows are one entry each (their package managers inside), and marked free: false: getting in there means paying a walled garden, no party. The two the 2.0 release still needs there, a notarized app (IJHack/QtPass#1542) and a signed installer (#1643), are listed under 'for_2_0', dated once done. Each logo is the platform's own, from its own site or artwork repository (logo_source), cropped, and a white or black one drawn in the platform's colour; the logos stay their makers' (as trademarks too): the film shows them to name the platform. Slackware's site refuses scripts: its wordmark was saved from slackware.com by the maintainer.",
  "platforms": [
   {
    "name": "macOS",
@@ -139,7 +139,10 @@
    "what": "SlackBuilds, desktop/qtpass",
    "source": "SlackBuildsOrg/slackbuilds, 'desktop/qtpass: Added'",
    "free": true,
-   "colour": "#DDE6F0"
+   "colour": "#DDE6F0",
+   "logo": "logos/slackware.png",
+   "wordmark": true,
+   "logo_source": "the 'slackware linux' wordmark on slackware.com, saved by hand (the site refuses scripts)"
   },
   {
    "name": "Mageia",
