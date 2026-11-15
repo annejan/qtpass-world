@@ -27,3 +27,18 @@ path = "assets/fonts/Lato-*.ttf"
 precedence = "override"
 SPDX-FileCopyrightText = "2010-2014 tyPoland Lukasz Dziedzic <team@latofonts.com>"
 SPDX-License-Identifier = "OFL-1.1"
+
+# the contributors' own pictures (from GitHub, Gravatar and Libravatar) and the platforms' own logos (from their
+# sites): theirs, in the film to show who and which they are
+[[annotations]]
+path = ["stars/avatars/**", "stars/avatars-donors/**", "stars/avatars-reporters/**", "stars/logos/**"]
+precedence = "override"
+SPDX-FileCopyrightText = "their owners"
+SPDX-License-Identifier = "LicenseRef-Theirs"
+
+# but for the command key and the window, drawn for the film (Apple's and Microsoft's logos are not for others)
+[[annotations]]
+path = ["stars/logos/macos.png", "stars/logos/windows.png"]
+precedence = "override"
+SPDX-FileCopyrightText = "2026 Anne Jan Brouwer"
+SPDX-License-Identifier = "MIT"

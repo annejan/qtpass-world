@@ -1,7 +1,7 @@
 # QtPass 2.0, the party
 
 A film about who made [QtPass](https://qtpass.org), for its 2.0 release: all
-157 people who wrote, fixed or translated it, the 207 more who opened an issue,
+157 people who wrote, fixed or translated it, the 206 more who opened an issue,
 and the machines that joined them in 2026, cut to a song of its own.
 
 Every person is a star over one world: the canyon of QtPass's history
@@ -19,9 +19,10 @@ are among them, from the day they began, no bigger than anyone (a comment can
 be worth more than months of giving): a thin gold ring, and "sponsor" under
 their name as they arrive. And the platforms that took QtPass in, from
 macOS on its second day to Debian, Arch and Alpine, stand on the skyline in
-the order they did, each its own logo: on the day, QtPass flies up to it from
-the rock and it lights up, one thin ring in its colour rippling out, with an
-orchestra hit (and for Debian a rave whistle).
+the order they did, each its own logo with its name under it: on the day,
+QtPass flies up to it from the rock and it lights up (rising into the picture
+if the skyline is at its edge), one thin ring in its colour rippling out, with
+an orchestra hit (and for Debian a rave whistle).
 
 The film runs on the people's clock: the years go by as fast as people
 arrive, so the seven years from 2019, quiet in the code, are as full in the
@@ -59,6 +60,14 @@ Everyone who arrives rings a bell of the chord on their eighth note.
 `AUDIO_STEMS=1 python3 audio.py` prints how loud every part is in every
 chapter, for mixing.
 
+All of the picture is made in Blender (EEVEE): the look (fog glow, anamorphic
+streaks on what burns brightest, a little colour fringe, a vignette) in its
+compositor; real shafts where the city's searchlights cross the ground mist;
+motion blur, with the shutter open half the frame; and the fireworks in
+Geometry Nodes: every spark of the night is a point, made once, and a node
+tree works out where each one is at any moment and draws the live ones as
+curves along the path they flew.
+
 ## Files
 
 - `clock.py`: the world's clock (which date it is at every frame), the sky
@@ -72,26 +81,35 @@ chapter, for mixing.
   has no commit), `donors.json` (who sponsor it, since when), `distros.json` and `logos/`
   (where it can be installed from, since when), `sky.py` (the
   stars and satellites), `padlock.py`
-  (the lock), `party.py` (the lock's beats and the fireworks), `screen.py`
+  (the lock), `party.py` (the lock's beats and the fireworks, drawn in
+  Geometry Nodes), `gn.py` (node trees written as arithmetic), `screen.py`
   (the app)
 - `canyon/`, `city/`, `planets/`: the world, from their own films
-- `build_scene.py`: builds it all in Blender and renders it
+- `build_scene.py`: builds it all in Blender and renders it, with the look
+  in Blender's compositor and motion blur (`NOBLUR=1`: without)
+- `render_shots.sh`: renders the film shot by shot, one Blender session a
+  shot, or only the shots named; on a crash (a GPU reset) it goes on after
+  the last frame saved
+- `render_chunks.sh`: the same in chunks of 300 frames, from any frame to any
 - `look.sh`: test views of one frame from fixed cameras
 - `cards.py`: Lato chapter and title cards, as transparent PNGs
 - `audio.py`: the song
-- `finish.sh`: bloom, vignette, grain, fades, cards and song into an MP4
+- `finish.sh`: grain, fades, cards and song into an MP4 (`BAKED=1`: the
+  frames have Blender's look already; without it, it adds bloom and a
+  vignette of its own, as for the earlier films)
 
 ## Pipeline
 
 ```sh
 python3 audio.py audio.wav
 blender -b --factory-startup -P build_scene.py -- --stills 101,2941 --pct 25
-./render_chunks.sh 1 3280 25 8 frames            # low-res, resumes after a crash
-./finish.sh renders/frames qtpass-2.0.mp4
+./render_shots.sh 50 48 frames                   # 2160x1080, every shot; resumes after a crash
+./render_shots.sh 50 48 frames party             # or one shot again
+BAKED=1 ./finish.sh renders/frames qtpass-2.0.mp4
 
-# a quick look: every fourth frame, small, at 6 fps
-blender -b --factory-startup -P build_scene.py -- --pct 12 --samples 4 --anim --step 4 --out frames_preview
-FPS=6 CRF=26 ./finish.sh renders/frames_preview preview.mp4
+# a quick look: every fourth frame, small, at 6 fps, without motion blur
+NOBLUR=1 blender -b --factory-startup -P build_scene.py -- --pct 12 --samples 4 --anim --step 4 --out frames_preview
+BAKED=1 FPS=6 CRF=26 ./finish.sh renders/frames_preview preview.mp4
 ```
 
 The data is regenerated as in each part's own repository; `canyon/prep.py`,
@@ -116,6 +134,10 @@ under which terms, the texts are in `LICENSES/`:
   contributors' faces in it are their own pictures, and stay theirs
 - the Lato fonts in `assets/fonts/`: SIL Open Font License 1.1, by Łukasz
   Dziedzic
+- the contributors' pictures (`stars/avatars*/`) and the platforms' logos
+  (`stars/logos/`, but for the command key and the window, drawn for the
+  film): their owners', and not licensed by this film (`LicenseRef-Theirs`);
+  they are in it to show who and which they are
 - the QtPass logo: CC0, after
   [Heart-padlock by AnonMoos](https://commons.wikimedia.org/wiki/File:Heart-padlock.svg),
   as in QtPass
