@@ -732,6 +732,17 @@ class Sky:
                         "ring_level": ring_level})
         return out
 
+    def into_view(self, p, rot, eye, margin=.12):
+        """How far (metres, along the view's up) the point p must rise to sit margin (of half the frame's
+        height) above its bottom edge: 0 if it is there already, or behind the camera."""
+        d = rot.inverted() @ (p - eye)
+        if d.z >= 0:
+            return 0.0
+        r = bpy.context.scene.render
+        tan_y = self.cam.data.sensor_width / 2 / self.cam.data.lens * r.resolution_y / r.resolution_x
+        y = d.y / -d.z / tan_y   # -1 at the bottom edge, 1 at the top
+        return max(-1 + margin - y, 0.0) * tan_y * -d.z
+
     def update_distros(self, f, rot, up, eye, beat, film, front):
         from mathutils import Vector
         t = C.t_of(film) if film is not None else 0.0
@@ -750,18 +761,23 @@ class Sky:
             hello = min(max(age / 6, 0.0), 1.0) * min(max((60 - age) / 18, 0.0), 1.0) if age >= 0 else 0.0
             flare = math.exp(-age / 10) if age >= 0 else 0.0
             tall = 1.4 * (1 + .9 * hello + .3 * flare) * (1 + .12 * pulse)          # degrees
+            h = tall if x["ob"] is None else min(tall * x["aspect"], LOGO_WIDE * (1 + .9 * hello)) / x["aspect"]
+            at = Vector(x["at"])
+            if hello > 0:   # greeted: it rises as far as it must to be seen whole, name and all, and settles back
+                foot = at - up * FAR * math.radians(h * .55 + .75)
+                at = at + up * self.into_view(foot, rot, eye) * hello
+            x["now"] = at
             if x["ob"] is not None:
                 x["ob"].hide_render = on <= .01
-                wide = min(tall * x["aspect"], LOGO_WIDE * (1 + .9 * hello))
-                h = wide / x["aspect"]
-                x["ob"].location = x["at"]
+                wide = h * x["aspect"]
+                x["ob"].location = at
                 x["ob"].rotation_quaternion = rot
                 x["ob"].scale = (FAR * math.radians(wide), FAR * math.radians(h), 1)
                 x["strength"].default_value = on * (.8 + 2.5 * flare + 1.4 * hello) * (1 + .6 * pulse)
                 on_top(x["ob"], eye)
-                bottom = Vector(x["at"]) - up * FAR * math.radians(h) * .55
+                bottom = at - up * FAR * math.radians(h) * .55
             else:
-                bottom = Vector(x["at"])
+                bottom = at
             if x["label"] is not None:   # its name: under its logo as it hugs; on its own, without one, always
                 say = (hello if x["ob"] is not None else max(hello, .55)) * on
                 text = FAR * math.radians(.62 * (1 + .5 * hello if x["ob"] is None else 1))
@@ -776,7 +792,7 @@ class Sky:
             ring.hide_render = not (0 <= u < 1 and on > .01)
             if not ring.hide_render:
                 rr = FAR * math.radians(LOGO_WIDE * .5) * (1 + .8 * u)
-                ring.location = x["at"]
+                ring.location = at
                 ring.rotation_quaternion = rot
                 ring.scale = (rr * 2, rr * 2, rr * 2)   # (a thin line: the ring is a twentieth of the quad)
                 x["ring_level"].default_value = 1.2 * (1 - u) ** 2
@@ -787,7 +803,7 @@ class Sky:
         for age, x in sorted(hugging, key=lambda r: r[0])[:len(self.hugs)]:
             # QtPass goes to it: a warm streak from the rock up to the logo
             r = FAR * math.radians(LOGO_WIDE * .5)
-            swoosh.draw(self.hugs[k], landing(front, eye), Vector(x["at"]) - up * r, eye, min(age / 10, 1.0),
+            swoosh.draw(self.hugs[k], landing(front, eye), x["now"] - up * r, eye, min(age / 10, 1.0),
                         min(max((age - 6) / 12, 0.0), 1.0), .0011, (1, .86, .6), .9, .08, over=True)
             k += 1
         for ob in self.hugs[k:]:
