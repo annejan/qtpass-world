@@ -688,7 +688,8 @@ class Sky:
         on the skyline, west to east in the order they took it in, just over the mesas. On the day a platform
         took QtPass in it lights up and hugs it: its logo swells, its name under it, and two arms of light in
         its colour reach round either side down to the rock; then it stays, a small logo glowing on the
-        horizon, and at the party it beats with the kick. Greeted after everyone, so no one's greeting moves."""
+        horizon with its name under it (not everyone knows a snowflake for NixOS), and at the party it beats
+        with the kick. Greeted after everyone, so no one's greeting moves."""
         data = json.load(open(os.path.join(HERE, "distros.json"), encoding="utf-8"))
         plats = sorted(data["platforms"], key=lambda p: p["date"])
         self.hugs = swoosh.ribbons("Hug", swoosh.material("Hug", 3.0, .55), 4)
@@ -778,8 +779,8 @@ class Sky:
                 bottom = at - up * FAR * math.radians(h) * .55
             else:
                 bottom = at
-            if x["label"] is not None:   # its name: under its logo as it hugs; on its own, without one, always
-                say = (hello if x["ob"] is not None else max(hello, .55)) * on
+            if x["label"] is not None:   # its name, always: under its logo, bright as it hugs, softer after
+                say = max(hello, .55) * on
                 text = FAR * math.radians(.62 * (1 + .5 * hello if x["ob"] is None else 1))
                 x["label"].rotation_quaternion = rot
                 x["label"].scale = (text, text, text)
