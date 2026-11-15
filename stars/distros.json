@@ -7,7 +7,10 @@
    "free": false,
    "what": "it runs on a Mac from its second day; a .dmg in the first release (2015-05-06), Homebrew from 2015-05-28, MacPorts from 2023-09-28",
    "source": "QtPass commit 'meh Mac' 2014-07-31; releases/tag/v0.8.1; Homebrew/homebrew-cask 'Add QtPass.app v0.8.2'; macports/macports-ports 'QtPass: new port'",
-   "colour": "#DDE6F0"
+   "colour": "#E8ECF2",
+   "logo": "logos/macos.png",
+   "wordmark": false,
+   "logo_source": "the command key's symbol (U+2318), in DejaVu Sans Bold: Apple's own logo is not for others to use"
   },
   {
    "name": "Windows",
@@ -15,7 +18,10 @@
    "free": false,
    "what": "an .exe in the first release; Chocolatey from 2015-09-07, winget from 2022-01-20",
    "source": "releases/tag/v0.8.1; community.chocolatey.org qtpass 1.0.1; microsoft/winget-pkgs IJHack.QtPass 1.3.2",
-   "colour": "#DDE6F0"
+   "colour": "#4CB2FF",
+   "logo": "logos/windows.png",
+   "wordmark": false,
+   "logo_source": "a window, four panes in a frame, drawn for the film: Microsoft's logo is not for others to use"
   },
   {
    "name": "Void",

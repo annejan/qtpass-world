@@ -152,9 +152,10 @@ def _places():
         # the best of a handful of spots at random round their place in the order (each by their own name):
         # the one furthest from those who arrived just before. Apart, and no lattice
         best = None
-        for k in range(14):
+        lo, hi = (20.0, 32.0) if p["first"] < C.ts("2014-08-01") else (LO + 1, HI - 1)   # (the first evening: in
+        for k in range(14):                                                               # the first shot's view)
             az = azimuth(r) + 4.0 * _gauss(p["name"], 20 + 3 * k)
-            el = LO + 1 + (HI - LO - 2) * _rand(p["name"], 22 + 3 * k)
+            el = lo + (hi - lo) * _rand(p["name"], 22 + 3 * k)
             gap = min([math.hypot((az - a) * math.cos(math.radians(el)), el - e) for a, e in recent]
                       + [2 * (el - LO), 2 * (HI - el)])   # (the edges count as neighbours, or they line up along them)
             if best is None or gap > best[0]:
