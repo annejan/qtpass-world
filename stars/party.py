@@ -36,7 +36,8 @@ DIM = {"letters": 1.5, "heart": 1.8}   # how bright a drawing's sparks burn, of 
 TRAIL = {"peony": .11, "chrysanthemum": .34, "willow": .8, "palm": .5, "strobe": .04, "crackle": .08,
          "letters": .07, "heart": .12}
 GOLD_TAIL = {"chrysanthemum", "willow", "palm"}   # their streaks burn gold behind a coloured head
-STREAK = .07    # degrees across, a spark's head
+STREAK = .07    # degrees, half across, a spark's head: a dot in a drawing
+THIN = .6       # and a burst's streaks, of that: hairlines
 
 
 def schedule():
@@ -135,7 +136,7 @@ class Party:
         from .sky import node
         rnd = random.Random(15)
         cols = {k: [] for k in ("c", "t0", "life", "a0", "d", "k", "g", "h", "s", "trail", "warm", "rgb", "second",
-                                "tail", "strobe", "crackle", "shell", "glitter", "jit", "own")}
+                                "tail", "strobe", "crackle", "shell", "glitter", "jit", "own", "thick")}
 
         vec = ("c", "d", "rgb", "second", "tail")
 
@@ -145,7 +146,7 @@ class Party:
                 col.append(np.broadcast_to(v, (n, 3) if k in vec else (n,)))
 
         for t, kind, c, r, rgb in schedule():
-            n = {"palm": 16, "strobe": 200, "crackle": 150, "willow": 230}.get(kind, 260)   # (dense: they are cheap)
+            n = {"palm": 16, "strobe": 200, "crackle": 150, "willow": 150}.get(kind, 260)   # (dense: they are cheap)
             if kind in ("letters", "heart"):   # a drawing that faces the crowd: across and up as seen from it
                 v = np.array(c) - np.array(shots.SKY_CENTRE)
                 v /= np.linalg.norm(v)
@@ -181,10 +182,11 @@ class Party:
             add(len(d), c=c, t0=t, life=self.life(kind), d=d * reach, k=k, g=g, h=h, trail=TRAIL.get(kind, .11),
                 warm=DIM.get(kind, 1.0), rgb=rgb, second=second if kind == "peony" else rgb,
                 tail=(1.0, .7, .35) if kind in GOLD_TAIL else rgb, strobe=float(kind == "strobe"),
-                crackle=float(kind == "crackle"), glitter=float(kind in ("willow", "chrysanthemum")), jit=jit, own=own)
+                crackle=float(kind == "crackle"), glitter=float(kind in ("willow", "chrysanthemum")), jit=jit, own=own,
+                thick=1.0 if kind in self.HOLD else THIN)
             # and the shell that climbs to it: a short gold streak, gone as it bursts
             add(1, c=c, t0=t, life=-1e-3, a0=-RISE, s=2.2 * r, trail=.12, warm=1.0, rgb=(1, .8, .5),
-                second=(1, .8, .5), tail=(1, .6, .3), shell=1.0)
+                second=(1, .8, .5), tail=(1, .6, .3), shell=1.0, thick=THIN)
         cols = {k: np.concatenate(v) for k, v in cols.items()}
         me = bpy.data.meshes.new("Firework seeds")
         me.vertices.add(len(cols["c"]))
@@ -282,8 +284,8 @@ class Party:
         dup = E.node("GeometryNodeDuplicateElements", [("Geometry", pts), ("Amount", POINTS)], domain="POINT")
         main = E.store(dup.outputs["Geometry"], "u", E.div(dup.outputs["Duplicate Index"], POINTS - 1))
         u = A("u")
-        main = E.store(main, "w", E.pow(E.sub(1.0, u), 1.4))
-        main = E.store(main, "rw", E.mul(E.pow(E.sub(1.0, u), .7), E.add(1.0, E.mul(.6, E.exp(E.mul(-30.0, u))))))
+        main = E.store(main, "w", E.pow(E.sub(1.0, u), E.add(1.4, E.mul(1.6, A("trail")))))   # a long one sooner
+        main = E.store(main, "rw", E.mul(E.pow(E.sub(1.0, u), .7), E.add(1.0, E.mul(.4, E.exp(E.mul(-30.0, u))))))
         main = E.store(main, "Col", E.vmix(V("head"), V("tail"), u), "FLOAT_VECTOR")
         # glitter in a willow's or a chrysanthemum's tail: a fleck that twinkles, somewhere along it
         twinkle = E.mul(E.mul(A("glitter"), E.gt(A("tau"), .3)),
@@ -311,14 +313,14 @@ class Party:
         # the head a little past the point, the way it flies (up, if it hangs still): a spark that hangs in a
         # drawing is a round dot, not nothing
         ahead = E.vec("NORMALIZE", E.vadd(E.vsub(at, where(E.max(E.sub(tu, .02), A("a0")))), (0.0, 0.0, 1e-4)))
-        reach = E.mul(E.mul(E.vec("DISTANCE", at, eye), math.radians(STREAK)), E.lt(A("u"), 1e-3))
+        reach = E.mul(E.mul(E.vec("DISTANCE", at, eye), math.radians(STREAK)), E.mul(E.lt(A("u"), 1e-3), A("thick")))
         at = E.vadd(at, E.scale(ahead, reach))
         geo = E.node("GeometryNodeSetPosition", [("Geometry", join.outputs[0]), ("Position", at)]).outputs[0]
         geo = E.store(geo, "heat", E.mul(A("hot"), A("w")))
         geo = E.node("GeometryNodePointsToCurves", [("Points", geo), ("Curve Group ID", A("sid")),
                                                     ("Weight", A("u"))]).outputs[0]
         pos = E.node("GeometryNodeInputPosition").outputs[0]
-        wide = E.mul(E.mul(E.vec("DISTANCE", pos, eye), math.radians(STREAK)), A("rw"))   # a hair wide, seen
+        wide = E.mul(E.mul(E.vec("DISTANCE", pos, eye), math.radians(STREAK)), E.mul(A("rw"), A("thick")))   # seen
         geo = E.node("GeometryNodeSetCurveRadius", [("Curve", geo), ("Radius", wide)]).outputs[0]
         geo = E.node("GeometryNodeSetMaterial", [("Geometry", geo), ("Material", mat)]).outputs[0]
         E.links.new(geo, go.inputs[0])
