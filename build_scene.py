@@ -471,6 +471,9 @@ def setup_render(pct, samples, res="4320x2160"):
                 setattr(ee, prop, val)
             except Exception as e:  # enum names shift between versions
                 print("skip", prop, e)
+    # motion blur, as a film camera has it: the shutter open half the frame (180 degrees). NOBLUR=1: off
+    s.render.use_motion_blur = os.environ.get("NOBLUR") != "1"
+    s.render.motion_blur_shutter = 0.5
     vs = s.view_settings
     vs.view_transform = "AgX"
     for look in ("AgX - Punchy", "Punchy"):
@@ -523,6 +526,52 @@ def setup_look():
     lk(vig.outputs[2], out.inputs[0])
 
 
+class Timeline:
+    """Everything keyed to the world's clock (the sky, the moon, the canyon's lamps and fades, the planets):
+    Blender's own animation would play it at the scene's frame, which is the film's now (so that motion blur,
+    stepping a little before and after a frame, steps the film's time). So its curves are taken off what they
+    animate and set here, at the world's frame, by hand."""
+
+    def __init__(self):
+        import re
+        from bpy_extras import anim_utils
+        self.curves = []
+        ids = []
+        for coll in (bpy.data.objects, bpy.data.lights, bpy.data.cameras, bpy.data.worlds, bpy.data.materials,
+                     bpy.data.node_groups, bpy.data.meshes, bpy.data.curves, bpy.data.scenes):
+            for idb in coll:
+                ids.append(idb)
+                if getattr(idb, "node_tree", None) is not None:
+                    ids.append(idb.node_tree)
+        for idb in ids:
+            ad = getattr(idb, "animation_data", None)
+            if not ad or not ad.action:
+                continue
+            cb = anim_utils.action_get_channelbag_for_slot(ad.action, ad.action_slot)
+            if cb is not None:
+                ad.action.use_fake_user = True   # (kept, though nothing plays it now)
+                for fc in cb.fcurves:
+                    m = re.match(r"^(.*)\.([A-Za-z_][A-Za-z0-9_]*)$", fc.data_path)
+                    owner = idb.path_resolve(m.group(1)) if m else idb
+                    attr = m.group(2) if m else fc.data_path
+                    self.curves.append((owner, attr, fc.array_index, fc, type(getattr(owner, attr))))
+            ad.action = None
+
+    def set(self, w):
+        """Everything keyed, as it is at world frame w."""
+        for owner, attr, i, fc, kind in self.curves:
+            v = fc.evaluate(w)
+            cur = getattr(owner, attr)
+            if hasattr(cur, "__len__") and not isinstance(cur, str):
+                cur[i] = v
+            elif kind is bool:
+                setattr(owner, attr, v >= .5)
+            elif kind is int:
+                setattr(owner, attr, int(round(v)))
+            else:
+                setattr(owner, attr, v)
+
+
 class World:
     def __init__(self):
         self.sky_glow = setup_world()
@@ -546,6 +595,8 @@ class World:
                 ob.light_linking.receiver_collection = keep_off
         for c in keep_off.collection_children:
             c.light_linking.link_state = "EXCLUDE"
+        self.timeline = Timeline()
+        self.last = None
 
     def update(self, f):
         """Film frame f: the camera follows the film, the world shows the
@@ -553,7 +604,7 @@ class World:
         v = self.camera.set(f)
         w = v["world"]
         s = bpy.context.scene
-        s.frame_set(int(w), subframe=w - int(w))  # keyed lamps and fades
+        self.timeline.set(w)   # keyed lamps and fades, at the world's frame (the scene's is the film's)
         self.canyon.update(w, v.get("releases", True))
         self.city.update(w, v["calm"], v["sweep"])
         self.planets.update(w, v["cam"], v.get("labels", 1.0), v["calm"], v["card"])
@@ -602,14 +653,24 @@ def main():
     w = World()
     s = bpy.context.scene
 
+    def on_frame(scene, depsgraph=None):
+        """The scene's frame is the film's: set the world for it, and for each step of motion blur (EEVEE moves
+        the frame a little before and after, and back); the same frame twice running, only once."""
+        f = scene.frame_current + scene.frame_subframe
+        if w.last != f:
+            w.last = f
+            w.update(f)
+
+    bpy.app.handlers.frame_change_pre.append(on_frame)
+
     def render(f, path):
-        w.update(f)
+        s.frame_set(f)
         s.render.filepath = path
         bpy.ops.render.render(write_still=True)
 
     if opts["save"]:
         f = int(opts["stills"].split(",")[0]) if opts["stills"] else 1
-        w.update(f)
+        s.frame_set(f)
         bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, opts["save"]))
     for f in [int(v) for v in opts["stills"].split(",") if v]:
         render(f, os.path.join(HERE, "renders", f"{opts['prefix']}_{f:04d}.png"))

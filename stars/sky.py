@@ -52,6 +52,23 @@ DONOR_PORT = 2.6    # and a donor's: as anyone's (giving is one way of many to m
 GOLD, GOLD_TEXT = (1.0, .76, .3), (1.0, .82, .45)
 
 
+def unblurred(m):
+    """A name in the sky is drawn as its star is, blended and (a very little) see-through: EEVEE gives such a
+    surface no motion of its own, so its motion blur smears the name only as far as the view turns, as it does
+    the star's glow, and not with the star's own flight (a bot crossing the sky, the lattice snapping in), which
+    would wipe out the letters while the glow beside them stays sharp. Call it once the material is wired."""
+    m.surface_render_method = "BLENDED"
+    nt = m.node_tree
+    out = next(n for n in nt.nodes if n.bl_idname == "ShaderNodeOutputMaterial")
+    src = out.inputs["Surface"].links[0].from_socket
+    see = nt.nodes.new("ShaderNodeBsdfTransparent")
+    mix = nt.nodes.new("ShaderNodeMixShader")
+    mix.inputs["Fac"].default_value = .999
+    nt.links.new(see.outputs[0], mix.inputs[1])
+    nt.links.new(src, mix.inputs[2])
+    nt.links.new(mix.outputs[0], out.inputs["Surface"])
+
+
 def text_label(name, body, rgb):
     """A line (or two) of Lato in rgb, hidden until shown: the object and its emission strength."""
     m = bpy.data.materials.new(name)
@@ -60,6 +77,7 @@ def text_label(name, body, rgb):
     e = node(m.node_tree, "ShaderNodeEmission", (0, 0))
     e.inputs["Color"].default_value = (*rgb, 1)
     m.node_tree.links.new(e.outputs[0], o.inputs[0])
+    unblurred(m)
     cu = bpy.data.curves.new(name, "FONT")
     cu.body, cu.align_x, cu.align_y = body, "CENTER", "TOP"
     cu.space_line = .92
@@ -348,6 +366,7 @@ class Sky:
             e = node(lm.node_tree, "ShaderNodeEmission", (0, 0))
             e.inputs["Color"].default_value = (.92, .95, 1, 1)
             lm.node_tree.links.new(e.outputs[0], o.inputs[0])
+            unblurred(lm)
             cu = bpy.data.curves.new("Name " + p["name"], "FONT")
             cu.body, cu.align_x, cu.align_y = two_lines(p["name"]), "CENTER", "TOP"
             cu.space_line = .92
@@ -379,6 +398,7 @@ class Sky:
                 ge = node(gm.node_tree, "ShaderNodeEmission", (0, 0))
                 ge.inputs["Color"].default_value = (1, .8, .5, 1)
                 gm.node_tree.links.new(ge.outputs[0], go.inputs[0])
+                unblurred(gm)
                 gc = bpy.data.curves.new("Language " + p["name"], "FONT")
                 gc.body, gc.align_x, gc.align_y = p["language"], "CENTER", "TOP"
                 gc.font = bpy.data.fonts.load(LATO, check_existing=True)
@@ -510,6 +530,7 @@ class Sky:
             le = node(lm.node_tree, "ShaderNodeEmission", (0, 0))
             le.inputs["Color"].default_value = (.6, .9, 1, 1)
             lm.node_tree.links.new(le.outputs[0], lo.inputs[0])
+            unblurred(lm)
             cu = bpy.data.curves.new("Machine name " + name, "FONT")
             cu.body, cu.align_x = name.upper(), "CENTER"
             cu.font = bpy.data.fonts.load(LATO.replace("Regular", "Bold"), check_existing=True)
