@@ -114,20 +114,38 @@ def shape(kind, rnd):
     return out
 
 
+POINTS = 12     # points along a spark's streak: enough that a willow's bends as it falls
+
+
 class Party:
-    """The sparks, as fireworks are: each a streak, bright at its head and burning out along the path behind it,
-    gold behind the coloured head of a willow, a chrysanthemum or a palm; a peony's sparks change colour half
-    way; glitter twinkles in the long tails; the small bursts crackle at the end, every spark a pop."""
+    """The sparks, as fireworks are: each a streak along the path it flew, bright at its head and burning out
+    behind it, gold behind the coloured head of a willow, a chrysanthemum or a palm; a peony's sparks change colour
+    half way; glitter twinkles in the long tails; the small bursts crackle at the end, every spark a pop.
+
+    Drawn by Geometry Nodes: every spark of the night is a point (where its burst goes off, which way it flies,
+    when, its colour; and every shell a point that climbs to it), made once; the node tree works out where each
+    is at the party's second it is given, and draws the live ones as curves through the points they passed, which
+    EEVEE draws as strips facing the camera. Python only tells it the time."""
+
+    HOLD = {"letters": 1.8, "heart": .6}   # seconds a drawing hangs in the sky before it drips
 
     def __init__(self):
         import bpy
         import numpy as np
         from .sky import node
-        self.np = np
         rnd = random.Random(15)
-        self.bursts = []
+        cols = {k: [] for k in ("c", "t0", "life", "a0", "d", "k", "g", "h", "s", "trail", "warm", "rgb", "second",
+                                "tail", "strobe", "crackle", "shell", "glitter", "jit", "own")}
+
+        vec = ("c", "d", "rgb", "second", "tail")
+
+        def add(n, **kw):   # n seeds; a value per seed, or one for all
+            for k, col in cols.items():
+                v = np.asarray(kw.get(k, (0.0, 0.0, 0.0) if k in vec else 0.0), dtype=float)
+                col.append(np.broadcast_to(v, (n, 3) if k in vec else (n,)))
+
         for t, kind, c, r, rgb in schedule():
-            n = 12 if kind == "palm" else 140 if kind == "strobe" else 90 if kind == "crackle" else 150
+            n = {"palm": 16, "strobe": 200, "crackle": 150, "willow": 230}.get(kind, 260)   # (dense: they are cheap)
             if kind in ("letters", "heart"):   # a drawing that faces the crowd: across and up as seen from it
                 v = np.array(c) - np.array(shots.SKY_CENTRE)
                 v /= np.linalg.norm(v)
@@ -146,11 +164,36 @@ class Party:
                 for _ in range(n):
                     v = np.array([rnd.gauss(0, 1) for _ in range(3)])
                     d.append(v / (np.linalg.norm(v) + 1e-9) * rnd.uniform(.85, 1.0))
+            d = np.array(d, dtype=float)
             # each spark's own: a drawing's drip, a strobe's blink, a crackle's moment to pop, glitter's phase
-            fall = np.array([rnd.uniform(.6, 1.4) if kind != "strobe" else rnd.random() for _ in d])
+            jit = np.array([rnd.uniform(.6, 1.4) if kind != "strobe" else rnd.random() for _ in d])
             own = np.array([rnd.random() for _ in d])
             second = colorsys.hsv_to_rgb((colorsys.rgb_to_hsv(*rgb)[0] + .33 + .2 * rnd.random()) % 1.0, .85, 1.0)
-            self.bursts.append((t, kind, np.array(c), r, np.array(d, dtype=float), rgb, fall, own, second))
+            # out from the shell, slowing (k), and down (g, after a drawing's hold h)
+            if kind in self.HOLD:   # the name drips, but stays over the lock
+                k, fall = {"letters": (4.5, .025), "heart": (3.5, .22)}[kind]
+                reach, g, h = r, .5 * r * fall * jit, self.HOLD[kind]
+            else:
+                k, fall = {"willow": (2.6, 1.1), "palm": (1.2, .9), "chrysanthemum": (1.9, .7),
+                           "crackle": (2.2, .5)}.get(kind, (1.6, .55))
+                reach = r * (1.5 if kind == "palm" else .8 if kind == "crackle" else 1.0)
+                g, h = .5 * reach * fall, 0.0
+            add(len(d), c=c, t0=t, life=self.life(kind), d=d * reach, k=k, g=g, h=h, trail=TRAIL.get(kind, .11),
+                warm=DIM.get(kind, 1.0), rgb=rgb, second=second if kind == "peony" else rgb,
+                tail=(1.0, .7, .35) if kind in GOLD_TAIL else rgb, strobe=float(kind == "strobe"),
+                crackle=float(kind == "crackle"), glitter=float(kind in ("willow", "chrysanthemum")), jit=jit, own=own)
+            # and the shell that climbs to it: a short gold streak, gone as it bursts
+            add(1, c=c, t0=t, life=-1e-3, a0=-RISE, s=2.2 * r, trail=.12, warm=1.0, rgb=(1, .8, .5),
+                second=(1, .8, .5), tail=(1, .6, .3), shell=1.0)
+        cols = {k: np.concatenate(v) for k, v in cols.items()}
+        me = bpy.data.meshes.new("Firework seeds")
+        me.vertices.add(len(cols["c"]))
+        me.vertices.foreach_set("co", cols["c"].astype(np.float32).ravel())
+        for k, v in cols.items():
+            a = me.attributes.new(k, "FLOAT_VECTOR" if v.ndim == 2 else "FLOAT", "POINT")
+            a.data.foreach_set("vector" if v.ndim == 2 else "value", v.astype(np.float32).ravel())
+        seeds = bpy.data.objects.new("Firework seeds", me)   # (not in the scene: the tree reads it)
+
         m = bpy.data.materials.new("Firework")
         m.surface_render_method = "BLENDED"
         nt = m.node_tree
@@ -175,125 +218,118 @@ class Party:
         nt.links.new(em.outputs[0], mix.inputs[2])
         nt.links.new(mix.outputs[0], out.inputs[0])
         self.mat = m
-        self.ob = None
+
+        bpy.context.scene.render.hair_type = "STRIP"   # (the sparks are the film's only curves: flat, with width)
+        cv = bpy.data.hair_curves.new("Fireworks")
+        cv.materials.append(m)
+        self.ob = bpy.data.objects.new("Fireworks", cv)
+        self.ob.visible_shadow = False
+        self.ob.hide_render = True
+        bpy.context.scene.collection.objects.link(self.ob)
+        self.mod = self.ob.modifiers.new("Fireworks", "NODES")
+        self.mod.node_group, self.k_time, self.k_eye = self.tree(seeds, m)
 
     @staticmethod
     def life(kind):
         return {"letters": (OUT - SHUT) - .3}.get(kind, LIFE * {"willow": 1.5, "heart": 1.7, "palm": 1.2,
                                                                   "chrysanthemum": 1.15, "crackle": .8}.get(kind, 1.0))
 
-    HOLD = {"letters": 1.8, "heart": .6}   # seconds a drawing hangs in the sky before it drips
+    @staticmethod
+    def tree(seeds, mat):
+        """The node tree: the seeds, at the time it is given, as curves. Its group, and its inputs' keys."""
+        import bpy
+        from .gn import Expr
+        ng = bpy.data.node_groups.new("Fireworks", "GeometryNodeTree")
+        io = ng.interface
+        io.new_socket("Geometry", in_out="INPUT", socket_type="NodeSocketGeometry")
+        k_time = io.new_socket("Time", in_out="INPUT", socket_type="NodeSocketFloat").identifier
+        k_eye = io.new_socket("Eye", in_out="INPUT", socket_type="NodeSocketVector").identifier
+        io.new_socket("Geometry", in_out="OUTPUT", socket_type="NodeSocketGeometry")
+        E = Expr(ng)
+        gi, go = E.node("NodeGroupInput"), E.node("NodeGroupOutput")
+        T, eye = gi.outputs["Time"], gi.outputs["Eye"]
+        A = E.attr
+        V = lambda name: E.attr(name, "FLOAT_VECTOR")   # noqa: E731
+        info = E.node("GeometryNodeObjectInfo", transform_space="ORIGINAL")
+        info.inputs["Object"].default_value = seeds
+        pts = E.node("GeometryNodeMeshToPoints", [("Mesh", info.outputs["Geometry"])]).outputs[0]
+        pts = E.store(pts, "sid", E.node("GeometryNodeInputIndex").outputs[0])
 
-    def sparks(self, tau, kind, c, r, d, jit):
-        """Where a burst's sparks are tau seconds after it goes off, and how bright (0..1)."""
-        if kind in self.HOLD:   # out from the shell to their place in the drawing, a moment there, then down
-            hold = self.HOLD[kind]
-            k, fall = {"letters": (4.5, .025), "heart": (3.5, .22)}[kind]   # the name drips, but stays over the lock
-            p = c + d * r * (1 - math.exp(-k * tau))
-            drop = max(tau - hold, 0.0)
-            p[:, 2] -= .5 * r * fall * drop * drop * jit
-            glow = 1.0 if tau < hold else max(1 - (tau - hold) / (self.life(kind) - hold), 0.0) ** 1.5
-            return p, glow
-        k, fall = {"willow": (2.6, 1.1), "palm": (1.2, .9), "chrysanthemum": (1.9, .7), "crackle": (2.2, .5)}.get(
-            kind, (1.6, .55))
-        r = r * (1.5 if kind == "palm" else .8 if kind == "crackle" else 1.0)
-        tau = max(tau, 0.0)
-        p = c + d * r * (1 - math.exp(-k * tau))
-        p[:, 2] -= .5 * r * fall * tau * tau
-        return p, max(1 - tau / self.life(kind), 0.0) ** 1.5
+        # every spark at its head: how long since its burst, whether it burns, how bright, in what colour
+        tau, life, h = E.sub(T, A("t0")), A("life"), A("h")
+        alive = E.mul(E.gt(tau, E.sub(A("a0"), 1e-6)), E.lt(tau, E.add(life, 1e-6)))
+        glow = E.pow(E.max(E.sub(1.0, E.div(E.max(E.sub(tau, h), 0.0), E.sub(life, h))), 0.0), 1.5)
+        flash = E.add(1.0, E.mul(3.0, E.exp(E.mul(-9.0, tau))))
+        flicker = E.add(.85, E.mul(.15, E.sin(E.add(E.mul(T, 31.0), E.mul(A("t0"), 7.0)))))
+        hot = E.mul(E.mul(glow, flash), E.mul(A("warm"), flicker))
+        blink = E.mul(E.lt(E.fract(E.add(E.mul(T, 14.0), A("jit"))), .45), 1.8)        # a strobe blinks
+        hot = E.mul(hot, E.add(1.0, E.mul(E.mul(A("strobe"), E.gt(tau, .35)), E.sub(blink, 1.0))))
+        pop = E.div(E.sub(E.div(tau, life), E.add(.62, E.mul(.3, A("own")))), .05)     # a crackle pops, white
+        bang = E.mul(E.lt(pop, 1.0), E.add(1.0, E.mul(E.mul(5.0, E.exp(E.mul(-3.0, E.abs(pop)))), E.gt(pop, -1.0))))
+        hot = E.mul(hot, E.add(1.0, E.mul(A("crackle"), E.sub(bang, 1.0))))
+        hot = E.mix(hot, .5, A("shell"))
+        head = E.vmix(V("rgb"), V("second"), E.clamp(E.div(E.sub(E.div(tau, life), .35), .15)))   # a peony turns
+        head = E.vmix(head, (1.0, 1.0, .9), E.mul(A("crackle"), E.lt(E.abs(pop), 1.0)))
+        gone = E.node("GeometryNodeDeleteGeometry", [("Geometry", pts),
+                                                     ("Selection", E.where(E.mul(alive, hot), .003, "LESS_EQUAL"))],
+                      domain="POINT")
+        pts = E.store(gone.outputs[0], "tau", tau)
+        pts = E.store(pts, "hot", hot)
+        pts = E.store(pts, "head", head, "FLOAT_VECTOR")
+
+        # its streak: POINTS points back along its path, burning out (w) and thinning (rw) to the tail, from a
+        # head a little wider than the streak, round and hot
+        dup = E.node("GeometryNodeDuplicateElements", [("Geometry", pts), ("Amount", POINTS)], domain="POINT")
+        main = E.store(dup.outputs["Geometry"], "u", E.div(dup.outputs["Duplicate Index"], POINTS - 1))
+        u = A("u")
+        main = E.store(main, "w", E.pow(E.sub(1.0, u), 1.4))
+        main = E.store(main, "rw", E.mul(E.pow(E.sub(1.0, u), .7), E.add(1.0, E.mul(.6, E.exp(E.mul(-30.0, u))))))
+        main = E.store(main, "Col", E.vmix(V("head"), V("tail"), u), "FLOAT_VECTOR")
+        # glitter in a willow's or a chrysanthemum's tail: a fleck that twinkles, somewhere along it
+        twinkle = E.mul(E.mul(A("glitter"), E.gt(A("tau"), .3)),
+                        E.lt(E.fract(E.add(E.mul(T, 9.0), E.mul(A("own"), 7.0))), .3))
+        gd = E.node("GeometryNodeDuplicateElements", [("Geometry", pts), ("Selection", E.where(twinkle)),
+                                                      ("Amount", 2)], domain="POINT")
+        fleck = E.store(gd.outputs["Geometry"], "u",
+                        E.add(E.fract(E.mul(A("own"), 3.7)), E.mul(gd.outputs["Duplicate Index"], .04)))
+        fleck = E.store(fleck, "w", 1.2)
+        fleck = E.store(fleck, "rw", 1.0)
+        fleck = E.store(fleck, "Col", (1.0, .95, .8), "FLOAT_VECTOR")
+        fleck = E.store(fleck, "sid", E.add(A("sid"), 1e6))
+        join = E.node("GeometryNodeJoinGeometry")
+        E.links.new(main, join.inputs[0])
+        E.links.new(fleck, join.inputs[0])
+
+        def where(tu):   # out from the burst, slowing, and falling; a shell climbing to it
+            flown = E.scale(V("d"), E.sub(1.0, E.exp(E.mul(E.mul(-1.0, A("k")), tu))))
+            drop = E.add(E.mul(A("g"), E.pow(E.max(E.sub(tu, A("h")), 0.0), 2.0)),
+                         E.mul(A("s"), E.pow(E.div(E.max(E.mul(-1.0, tu), 0.0), RISE), 1.6)))
+            return E.vsub(E.vadd(V("c"), flown), E.xyz(z=drop))
+
+        tu = E.max(E.sub(A("tau"), E.mul(A("u"), A("trail"))), A("a0"))
+        at = where(tu)
+        # the head a little past the point, the way it flies (up, if it hangs still): a spark that hangs in a
+        # drawing is a round dot, not nothing
+        ahead = E.vec("NORMALIZE", E.vadd(E.vsub(at, where(E.max(E.sub(tu, .02), A("a0")))), (0.0, 0.0, 1e-4)))
+        reach = E.mul(E.mul(E.vec("DISTANCE", at, eye), math.radians(STREAK)), E.lt(A("u"), 1e-3))
+        at = E.vadd(at, E.scale(ahead, reach))
+        geo = E.node("GeometryNodeSetPosition", [("Geometry", join.outputs[0]), ("Position", at)]).outputs[0]
+        geo = E.store(geo, "heat", E.mul(A("hot"), A("w")))
+        geo = E.node("GeometryNodePointsToCurves", [("Points", geo), ("Curve Group ID", A("sid")),
+                                                    ("Weight", A("u"))]).outputs[0]
+        pos = E.node("GeometryNodeInputPosition").outputs[0]
+        wide = E.mul(E.mul(E.vec("DISTANCE", pos, eye), math.radians(STREAK)), A("rw"))   # a hair wide, seen
+        geo = E.node("GeometryNodeSetCurveRadius", [("Curve", geo), ("Radius", wide)]).outputs[0]
+        geo = E.node("GeometryNodeSetMaterial", [("Geometry", geo), ("Material", mat)]).outputs[0]
+        E.links.new(geo, go.inputs[0])
+        return ng, k_time, k_eye
 
     def update(self, tc, eye=None):
-        """tc: seconds into the party (negative: not yet); eye: where the camera is (the streaks face it)."""
-        import bpy
-        np = self.np
-        segs = []   # (a, b, rgb at a, rgb at b, heat at a, heat at b): a at the head
-        for t0, kind, c, r, d, rgb, jit, own, second in self.bursts if tc >= 0 else ():
-            tau = tc - t0
-            if -RISE <= tau < 0:   # the shell climbing to it: a short gold streak
-                u0, u1 = (tau + RISE) / RISE, max(tau + RISE - .12, 0) / RISE
-                a = c - np.array([0, 0, 2.2 * r * (1 - u0) ** 1.6])
-                b = c - np.array([0, 0, 2.2 * r * (1 - u1) ** 1.6])
-                segs.append((a[None], b[None], np.array([[1, .8, .5]]), np.array([[1, .6, .3]]),
-                             np.array([.5]), np.array([0.0])))
-                continue
-            life = self.life(kind)
-            if tau < 0 or tau > life:
-                continue
-            flash = 1 + 3 * math.exp(-tau * 9)
-            warm = DIM.get(kind, 1.0)
-            trail = TRAIL.get(kind, .11)
-            head, glow = self.sparks(tau, kind, c, r, d, jit)
-            if glow <= 0:
-                continue
-            mid, _ = self.sparks(tau - trail * .45, kind, c, r, d, jit)
-            tail, _ = self.sparks(tau - trail, kind, c, r, d, jit)
-            n = len(d)
-            # the head's colour: a peony's turns half way; who blinks (a strobe), who pops (a crackle)
-            h_rgb = np.tile(rgb, (n, 1))
-            if kind == "peony":
-                turn = min(max((tau / life - .35) / .15, 0.0), 1.0)
-                h_rgb = h_rgb * (1 - turn) + np.array(second) * turn
-            t_rgb = np.tile((1.0, .7, .35) if kind in GOLD_TAIL else rgb, (n, 1))
-            hot = np.full(n, glow * flash * warm * (.85 + .15 * math.sin(tc * 31 + t0 * 7)))
-            if kind == "strobe" and tau > .35:
-                hot = hot * np.where((tc * 14 + jit) % 1.0 < .45, 1.8, 0.0)
-            if kind == "crackle":   # at the end every spark pops, white, in its own moment, and is gone
-                pop = (tau / life - (.62 + .3 * own)) / .05
-                hot = np.where(pop > 1, 0.0, hot * (1 + 5 * np.exp(-np.abs(pop) * 3) * (pop > -1)))
-                h_rgb = np.where((np.abs(pop) < 1)[:, None], np.array([1.0, 1.0, .9]), h_rgb)
-            keep = hot > .003
-            if not keep.any():
-                continue
-            hm = hot[keep]
-            segs.append((head[keep], mid[keep], h_rgb[keep], (h_rgb[keep] + t_rgb[keep]) / 2, hm, hm * .45))
-            segs.append((mid[keep], tail[keep], (h_rgb[keep] + t_rgb[keep]) / 2, t_rgb[keep], hm * .45, hm * 0.0))
-            if kind in ("willow", "chrysanthemum") and tau > .3:   # glitter in the tail: points that twinkle
-                g = keep & (((tc * 9 + own * 7) % 1.0) < .3)
-                if g.any():
-                    spot = head[g] + (tail[g] - head[g]) * ((own[g] * 3.7) % 1.0)[:, None]
-                    segs.append((spot, spot + (tail[g] - head[g]) * .04, np.tile((1, .95, .8), (g.sum(), 1)),
-                                 np.tile((1, .95, .8), (g.sum(), 1)), hot[g] * 1.2, hot[g] * 1.2))
-        if self.ob is not None:
-            me = self.ob.data
-            bpy.data.objects.remove(self.ob)
-            bpy.data.meshes.remove(me)   # or one mesh a frame is left behind
-            self.ob = None
-        if not segs:
+        """tc: seconds into the party (negative: not yet); eye: where the camera is (a streak is as wide, seen
+        from it, near or far)."""
+        self.ob.hide_render = tc < 0
+        if tc < 0:
             return
-        A = np.concatenate([s_[0] for s_ in segs])
-        B = np.concatenate([s_[1] for s_ in segs])
-        CA = np.concatenate([s_[2] for s_ in segs])
-        CB = np.concatenate([s_[3] for s_ in segs])
-        HA = np.concatenate([s_[4] for s_ in segs])
-        HB = np.concatenate([s_[5] for s_ in segs])
-        E = np.array(eye if eye is not None else shots.SKY_CENTRE, dtype=float)
-        along = B - A
-        ln = np.linalg.norm(along, axis=1, keepdims=True)
-        along = np.where(ln > 1e-6, along / np.maximum(ln, 1e-6), np.array([0, 0, 1.0]))
-        side = np.cross(along, E - A)
-        side /= np.maximum(np.linalg.norm(side, axis=1, keepdims=True), 1e-9)
-        wa = np.linalg.norm(A - E, axis=1, keepdims=True) * math.radians(STREAK)          # the head: a hair wide
-        wb = np.linalg.norm(B - E, axis=1, keepdims=True) * math.radians(STREAK) * (HB / np.maximum(HA, 1e-9))[:, None] ** .5
-        A = A - along * wa   # (a round-ish head: a little past the point)
-        verts = np.stack([A - side * wa, A + side * wa, B + side * wb, B - side * wb], axis=1).reshape(-1, 3)
-        k = np.arange(len(A)) * 4
-        faces = np.stack([k, k + 1, k + 2, k + 3], axis=1)
-        me = bpy.data.meshes.new("Fireworks")
-        me.vertices.add(len(verts))
-        me.vertices.foreach_set("co", verts.astype(np.float32).ravel())
-        me.loops.add(len(faces) * 4)
-        me.loops.foreach_set("vertex_index", faces.astype(np.int32).ravel())
-        me.polygons.add(len(faces))
-        me.polygons.foreach_set("loop_start", (np.arange(len(faces)) * 4).astype(np.int32))
-        me.polygons.foreach_set("loop_total", np.full(len(faces), 4, dtype=np.int32))
-        me.update(calc_edges=True)
-        ca = me.color_attributes.new("Col", "FLOAT_COLOR", "POINT")
-        c4 = np.ones((len(verts), 4), dtype=np.float32)
-        c4[:, :3] = np.stack([CA, CA, CB, CB], axis=1).reshape(-1, 3)
-        ca.data.foreach_set("color", c4.ravel())
-        ha = me.attributes.new("heat", "FLOAT", "POINT")
-        ha.data.foreach_set("value", np.stack([HA, HA, HB, HB], axis=1).reshape(-1).astype(np.float32))
-        me.materials.append(self.mat)
-        self.ob = bpy.data.objects.new("Fireworks", me)
-        self.ob.visible_shadow = False
-        bpy.context.scene.collection.objects.link(self.ob)
+        self.mod[self.k_time] = float(tc)
+        self.mod[self.k_eye] = [float(x) for x in (eye if eye is not None else shots.SKY_CENTRE)]
+        self.ob.update_tag()
