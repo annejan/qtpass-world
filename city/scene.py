@@ -431,6 +431,10 @@ def build_ground():
     return self_street.outputs[0]
 
 
+SHAFT = 6.0              # how much more a searchlight's lamp lights the mist than the ground
+SHAFT_POWER = 4.0e5      # watts in each searchlight's lamp
+
+
 class Searchlights:
     """One beam per CI workflow, sweeping the sky from the edge of town."""
 
@@ -498,8 +502,20 @@ class Searchlights:
             ang = 2 * math.pi * (i * 0.381966 % 1.0)
             r = 52 + rnd.uniform(-6, 6)
             ob.location = (r * math.cos(ang), r * math.sin(ang) + 10, 0)
+            # and a real lamp in it, along the beam: in the mist it lights a shaft of its own
+            ld = bpy.data.lights.new(f"Searchlight {i}", "SPOT")
+            ld.color = (0.75, 0.85, 1.0)
+            ld.spot_size = math.radians(6.0)
+            ld.spot_blend = 0.35
+            ld.shadow_soft_size = 0.2
+            if hasattr(ld, "volume_factor"):
+                ld.volume_factor = SHAFT
+            lamp = bpy.data.objects.new(f"Searchlight {i}", ld)
+            bpy.context.scene.collection.objects.link(lamp)
+            lamp.parent = ob
+            lamp.rotation_euler = (math.pi, 0, 0)   # a spot shines down its -Z: turn it up the beam
             self.beams.append((ob, fade.outputs[0], rnd.uniform(0, 6.28),
-                               rnd.uniform(0.25, 0.45), rnd.choice((-1, 1))))
+                               rnd.uniform(0.25, 0.45), rnd.choice((-1, 1)), ld))
 
     def update(self, frame, sweep=None):
         """sweep: the seconds the beams have swept (the world's, unless the
@@ -508,12 +524,13 @@ class Searchlights:
         s = t if sweep is None else sweep
         # workflows over the last second and a half: beams fade in and out
         n = [TL.ci_at(TL.date_at(frame - k)) for k in range(36)]
-        for i, (ob, fade, ph, speed, sense) in enumerate(self.beams):
+        for i, (ob, fade, ph, speed, sense, lamp) in enumerate(self.beams):
             on = sum(i < m for m in n) / len(n)
             ob.hide_render = on <= 0
+            lamp.energy = SHAFT_POWER * on
             if on <= 0:
                 continue
-            fade.default_value = 0.2 * on
+            fade.default_value = 0.12 * on   # (the cone the core of it; the mist makes the shaft)
             tilt = math.radians(22 + 8 * math.sin(s * speed * 0.7 + ph)) * (1 - 0.9 * TL.peak(t))
             spin = ph + sense * s * speed
             # lean towards the city a little: aim at a point above it
