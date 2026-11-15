@@ -24,10 +24,14 @@ trap 'rm -rf "$cards"' EXIT
 python3 "$here/cards.py" "$width" "$height" "$cards"
 
 inputs=(-framerate "$fps" -pattern_type glob -i "$frames/f_*.png")
-f="[0:v]format=gbrp,split[base][hi];"
-f+="[hi]curves=all='0/0 0.5/0 1/1',gblur=sigma=$sigma[glow];"
-f+="[base][glow]blend=all_mode=screen:all_opacity=0.55,"
-f+="vignette=angle=PI/6,noise=alls=5:allf=t,"
+if [ "${BAKED:-0}" = 1 ]; then   # the frames have Blender's look already (build_scene.setup_look): only grain
+  f="[0:v]format=gbrp,noise=alls=5:allf=t,"
+else
+  f="[0:v]format=gbrp,split[base][hi];"
+  f+="[hi]curves=all='0/0 0.5/0 1/1',gblur=sigma=$sigma[glow];"
+  f+="[base][glow]blend=all_mode=screen:all_opacity=0.55,"
+  f+="vignette=angle=PI/6,noise=alls=5:allf=t,"
+fi
 f+="fade=t=in:st=0:d=1[v0];"
 n=0
 while read -r png t0 dur out_at fin fout; do

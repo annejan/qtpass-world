@@ -481,6 +481,48 @@ def setup_render(pct, samples, res="4320x2160"):
             pass
 
 
+def setup_look():
+    """The look, in Blender's compositor (not ffmpeg afterwards): a soft fog glow round what is bright, thin
+    anamorphic streaks across only the brightest (fireworks, the sun-hot stars, the searchlights' cores), a
+    trace of colour fringing towards the edges, and a vignette. finish.sh adds the grain, the cards and the
+    song (BAKED=1: without its own glow and vignette)."""
+    s = bpy.context.scene
+    ng = bpy.data.node_groups.new("Look", "CompositorNodeTree")
+    ng.interface.new_socket(name="Image", in_out="OUTPUT", socket_type="NodeSocketColor")
+    s.compositing_node_group = ng
+    nn = ng.nodes
+    rl = nn.new("CompositorNodeRLayers")
+    fog = nn.new("CompositorNodeGlare")
+    for k, v in (("Type", "Fog Glow"), ("Quality", "High"), ("Threshold", 1.3), ("Smoothness", .4),
+                 ("Strength", .4), ("Size", .7), ("Saturation", 1.0)):
+        fog.inputs[k].default_value = v
+    streak = nn.new("CompositorNodeGlare")
+    for k, v in (("Type", "Streaks"), ("Quality", "High"), ("Threshold", 14.0), ("Smoothness", .2),
+                 ("Strength", .14), ("Streaks", 2), ("Streaks Angle", 0.0), ("Fade", .9), ("Iterations", 4),
+                 ("Saturation", .6)):
+        streak.inputs[k].default_value = v
+    lens = nn.new("CompositorNodeLensdist")
+    for k, v in (("Type", "Radial"), ("Distortion", 0.0), ("Dispersion", .007), ("Fit", True)):
+        lens.inputs[k].default_value = v
+    ell = nn.new("CompositorNodeEllipseMask")
+    ell.inputs["Size"].default_value = (1.05, 1.1)
+    soft = nn.new("CompositorNodeBlur")
+    w = s.render.resolution_x * s.render.resolution_percentage / 100
+    soft.inputs["Size"].default_value = (w * .18, w * .18)
+    vig = nn.new("ShaderNodeMix")
+    vig.data_type, vig.blend_type = "RGBA", "MULTIPLY"
+    vig.inputs["Factor"].default_value = .38
+    out = nn.new("NodeGroupOutput")
+    lk = ng.links.new
+    lk(rl.outputs["Image"], fog.inputs["Image"])
+    lk(fog.outputs[0], streak.inputs["Image"])
+    lk(streak.outputs[0], lens.inputs["Image"])
+    lk(ell.outputs["Mask"], soft.inputs["Image"])
+    lk(lens.outputs[0], vig.inputs[6])     # A (colour)
+    lk(soft.outputs[0], vig.inputs[7])     # B (colour): the mask
+    lk(vig.outputs[2], out.inputs[0])
+
+
 class World:
     def __init__(self):
         self.sky_glow = setup_world()
@@ -556,6 +598,7 @@ def main():
             i += 2
     bpy.ops.wm.read_factory_settings(use_empty=True)
     setup_render(int(opts["pct"]), int(opts["samples"]), opts["res"])
+    setup_look()
     w = World()
     s = bpy.context.scene
 
