@@ -6,6 +6,8 @@
 set -u
 cd "$(dirname "$0")"
 pct=${1:-25} samples=${2:-16} out=${3:-frames}
+blender=${BLENDER:-$HOME/.local/bin/blender}   # BLENDER=/path/to/blender: another one
+[ -x "$blender" ] || blender=$(command -v blender) || { echo "no blender: set BLENDER" >&2; exit 1; }
 shift $(( $# < 3 ? $# : 3 ))
 mkdir -p "renders/$out"
 have() { [ -s "renders/$out/$(printf 'f_%04d.png' "$1")" ]; }
@@ -21,7 +23,7 @@ for sh, t in zip(shots.SHOTS, shots.STARTS):
     have "$end" && break
     echo "$(date +%T) $name: frames $start-$end" >&2
     # four hours is far beyond any healthy shot (the party, the longest, is 840 frames)
-    timeout 4h ~/.local/bin/blender -b --factory-startup --python-exit-code 1 -P build_scene.py -- \
+    timeout 4h "$blender" -b --factory-startup --python-exit-code 1 -P build_scene.py -- \
         --pct "$pct" --samples "$samples" --anim --start "$start" --end "$end" --out "$out" \
         > "renders/shot_$name.log" 2>&1 < /dev/null
     status=$?

@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Render some shots of the film on this machine, and pack the frames to send back. See farm/README.md.
+#   farm/render.sh [--get-blender] SHOT [SHOT ...]       e.g. farm/render.sh party
+# BLENDER=/path/to/blender to use one already installed (5.1); --get-blender fetches 5.1.2 into farm/blender/.
+# PCT and SAMPLES as for the film (50 and 48: 2160x1080); NOBLUR=1 renders without motion blur.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+version=5.1.2
+if [ "${1:-}" = "--get-blender" ]; then
+  shift
+  if [ ! -x farm/blender/blender ]; then
+    tarball=blender-$version-linux-x64.tar.xz
+    curl -fL -o "farm/$tarball" "https://download.blender.org/release/Blender5.1/$tarball"
+    echo "aaccb355f50183979b698bcce7467103a76261b5fa59f4972295842662a285fb  farm/$tarball" | sha256sum -c -
+    mkdir -p farm/blender
+    tar -xJf "farm/$tarball" -C farm/blender --strip-components=1
+    rm "farm/$tarball"
+  fi
+  export BLENDER=$PWD/farm/blender/blender
+fi
+[ $# -gt 0 ] || { echo "which shots? e.g. farm/render.sh party (the shots: see farm/README.md)" >&2; exit 1; }
+blender=${BLENDER:-$(command -v blender || true)}
+[ -n "$blender" ] && [ -x "$blender" ] || { echo "no blender: set BLENDER=/path/to/blender, or use --get-blender" >&2; exit 1; }
+export BLENDER=$blender
+"$blender" --version | head -1 | grep -q "Blender 5\.1" || { echo "this needs Blender 5.1: $("$blender" --version | head -1)" >&2; exit 1; }
+# Pillow, in Blender's own Python (the fireworks' name and the CJK names are drawn with it)
+if ! "$blender" -b --factory-startup --python-exit-code 1 --python-expr "import PIL" >/dev/null 2>&1; then
+  echo "installing Pillow into Blender's Python" >&2
+  "$blender" -b --factory-startup --python-exit-code 1 --python-expr \
+    "import subprocess, sys; subprocess.run([sys.executable, '-m', 'ensurepip'], check=False); subprocess.run([sys.executable, '-m', 'pip', 'install', '--user', 'pillow'], check=True)"
+fi
+./render_shots.sh "${PCT:-50}" "${SAMPLES:-48}" frames "$@"
+name=frames-$(hostname -s)-$(echo "$@" | tr ' ' '+').tar
+# only this machine's frames: those of the shots asked for
+python3 -c '
+import sys, shots
+want = set(sys.argv[1:])
+for sh, t in zip(shots.SHOTS, shots.STARTS):
+    if sh["name"] in want:
+        for f in range(round(t * shots.FPS) + 1, round((t + sh["dur"]) * shots.FPS) + 1):
+            print("frames/f_%04d.png" % f)
+' "$@" > renders/.send
+tar -cf "renders/$name" -C renders -T renders/.send
+rm renders/.send
+echo "done: send renders/$name back ($(du -h "renders/$name" | cut -f1))"
