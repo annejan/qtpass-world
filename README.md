@@ -1,7 +1,7 @@
 # QtPass 2.0, the party
 
 A film about who made [QtPass](https://qtpass.org), for its 2.0 release: all
-157 people who wrote, fixed or translated it, the 206 more who opened an issue,
+158 people who wrote, fixed or translated it, the 206 more who opened an issue,
 and the machines that joined them in 2026, cut to a song of its own.
 
 Every person is a star over one world: the canyon of QtPass's history
@@ -114,8 +114,8 @@ BAKED=1 FPS=6 CRF=26 ./finish.sh renders/frames_preview preview.mp4
 
 The data is regenerated as in each part's own repository; `canyon/prep.py`,
 `city/count_tests.py`, `planets/count_files.py` and the `stars/count_*.py`
-scripts do the counting. All of it is counted at QtPass `cdcea91e7`
-(13 November 2026); git-of-theseus is run with `--branch cdcea91e7`
+scripts do the counting. All of it is counted at QtPass `e2a9dea8a`
+(21 November 2026); git-of-theseus is run with `--branch e2a9dea8a`
 (or a branch at it).
 
 3440 frames at 24 fps (2:23), 4320x2160 (18:9, 2:1) at 100 %, 2160x1080 at 50 %; `--res` renders another frame (3840x1608 is the scope of the earlier films).

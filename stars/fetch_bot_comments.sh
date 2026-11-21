@@ -9,5 +9,6 @@ pick='.[] | select(.user != null) | select(.user.type == "Bot" or (.user.login |
 {
   gh api --paginate "repos/$repo/issues/comments?per_page=100" --jq "$pick"
   gh api --paginate "repos/$repo/pulls/comments?per_page=100" --jq "$pick"
-} | sort -n > bot_comments.tsv
+} | sort -n > bot_comments.tsv.part   # a fetch that fails halfway leaves the old list
+mv bot_comments.tsv.part bot_comments.tsv
 cut -f2 bot_comments.tsv | sort | uniq -c | sort -rn

@@ -41,7 +41,7 @@ from stars.people import people  # noqa: E402
 
 ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 REPO = ARGS[0] if ARGS else os.path.expanduser("~/Projects/QtPass")
-REV = ARGS[1] if len(ARGS) > 1 else "cdcea91e7"
+REV = ARGS[1] if len(ARGS) > 1 else "e2a9dea8a"
 DRY = "--dry" in sys.argv
 SIZE = 460
 UA = {"User-Agent": "qtpass-film-faces/1.0"}

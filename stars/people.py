@@ -20,7 +20,7 @@ NOTES = {"zx2c4": "made pass"}
 # names without a GitHub account that one address (one Weblate account) used: one account, so one star
 ALIAS = {"Eric": "大王叫我来巡山", "Xose M": "Xose M."}
 BOTS = ("weblate", "dependabot", "libretranslate", "coderabbit", "transifex", "fossabot", "bot]", "john doe",
-        "your name", "anonymous", "publiccode", "translation memory", "de bot")
+        "your name", "anonymous", "publiccode", "translation memory", "de bot", "codefactor")
 
 
 def people():

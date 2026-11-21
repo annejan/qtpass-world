@@ -20,16 +20,17 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = sys.argv[1] if len(sys.argv) > 1 else os.path.expanduser("~/Projects/QtPass")
-REV = sys.argv[2] if len(sys.argv) > 2 else "cdcea91e7"
+REV = sys.argv[2] if len(sys.argv) > 2 else "e2a9dea8a"
 BOT = re.compile(r"bot\b|\[bot\]|^henk$|^nogeenhenk$|weblate|libretranslate|coderabbit|transifex|dependabot|fossa|"
                  r"publiccode|translation memory|codeant|greptile|kody|coveralls|codecov|hound|mergestorm|"
-                 r"github-advanced-security|github-code-quality", re.I)
+                 r"github-advanced-security|github-code-quality|codefactor", re.I)
 AI = re.compile(r"claude|copilot|opencode|codex|gpt|gemini|cursor|aider|qwen|codeant|greptile|kody|coderabbit", re.I)
 NAMES = [(r"^henk$|^nogeenhenk$", "Henk de Bot"), (r"weblate|translation memory", "Weblate"),
          (r"dependabot", "dependabot"), (r"coderabbit", "CodeRabbit"), (r"transifex", "Transifex"),
          (r"copilot", "Copilot Autofix"), (r"codeant", "CodeAnt AI"), (r"greptile", "Greptile"), (r"kody", "Kody"),
          (r"coveralls", "Coveralls"), (r"codecov", "Codecov"), (r"hound", "Hound"), (r"fossa", "fossabot"),
-         (r"github-advanced-security", "GitHub Advanced Security"), (r"github-code-quality", "GitHub Code Quality")]
+         (r"github-advanced-security", "GitHub Advanced Security"), (r"github-code-quality", "GitHub Code Quality"),
+         (r"codefactor", "CodeFactor")]
 
 
 def tidy(name):

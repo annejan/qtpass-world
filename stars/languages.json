@@ -31,15 +31,15 @@
   }
  },
  "Anne Jan Brouwer": {
-  "translations": 914,
+  "translations": 918,
   "languages": {
    "Lithuanian": 94,
    "Sinhala": 85,
    "Latvian": 82,
    "Turkish": 33,
    "Slovenian": 25,
+   "Dutch": 23,
    "German": 23,
-   "Dutch": 22,
    "Swedish": 21,
    "Serbian (Cyrillic)": 20,
    "French": 19,
@@ -296,9 +296,9 @@
   }
  },
  "Matthaiks": {
-  "translations": 47,
+  "translations": 51,
   "languages": {
-   "Polish": 11
+   "Polish": 13
   }
  },
  "Mattias Münster": {
@@ -439,9 +439,9 @@
   }
  },
  "bittin1ddc447d824349b2": {
-  "translations": 29,
+  "translations": 32,
   "languages": {
-   "Swedish": 8
+   "Swedish": 9
   }
  },
  "boppybibbles": {
