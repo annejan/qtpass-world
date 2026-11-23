@@ -12,9 +12,12 @@ all on one clock. The stars fill the sky from west to east in the order the
 people came, each with the same room. As someone arrives, their star opens for
 a moment into their face and name, with the language they brought if they came
 to translate, and a line runs from it to the rock their first commit is in.
+Who has no picture opens into a smaller disc of their star's colour with their
+initials on it.
 The machines are satellites, square and cold. Who opened an issue (a bug
 found, a wish, a question) is a star too: a small, pale one, lit on the day
-they first asked, and a small face in the crowd at the end. Who sponsor it
+they first asked, and a small face in the crowd at the end (who has no picture
+stays a star). Who sponsor it
 are among them, from the day they began, no bigger than anyone (a comment can
 be worth more than months of giving): a thin gold ring, and "sponsor" under
 their name as they arrive. And the platforms that took QtPass in, from
@@ -41,7 +44,9 @@ chapters:
 10. 2026: everyone at once; who came back this year opens again into a face
 11. what it made: QtPass 2.0 itself, on a screen over the plain: four of the
     captures on qtpass.org, two bars each
-12. the party: everyone's face in the sky; close on the lock, the machines try
+12. the party: everyone's face in the sky, each name under its face (or over or
+    beside it, where under it would lie on another) and clear of the others;
+    close on the lock, the machines try
     it and it turns them away at its rim; every person sends a line of light
     into its keyhole, it opens, and the sky goes up in fireworks, high over
     the faces and never on them, until a salvo fills the sky; every face
@@ -82,7 +87,8 @@ curves along the path they flew.
   log), `count_coauthors.py`, `count_machines.py` and `count_languages.py`
   (counted from QtPass), `fetch_faces.py` (each name's GitHub account and
   picture) and `fetch_more_faces.py` (pictures from Gravatar and Libravatar
-  for who has none on GitHub), `count_reporters.py` (who opened an issue and
+  for who has none on GitHub), `initials.py` (the initials of who has no
+  picture at all, in `initials/`), `name_images.py` (names Lato cannot draw), `count_reporters.py` (who opened an issue and
   has no commit), `donors.json` (who sponsor it, since when), `distros.json` and `logos/`
   (where it can be installed from, since when), `sky.py` (the
   stars and satellites), `padlock.py`

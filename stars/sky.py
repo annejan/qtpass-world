@@ -5,10 +5,12 @@ their share of the work, and stands in the order they came (the first in the
 west, the newest in the east, each with the same room). Arriving, it opens
 for a moment into a face and a name, and a translator's language under it.
 When a commit lands, a streak runs from its author's star down to the
-glowing front. At the end the stars open into faces and names: the credits.
+glowing front. At the end the stars open into faces and names: the credits, packed so that no name lies on
+a face or on another name (each under its face, or over or beside it where under it would). Who has no picture
+opens into a smaller disc of their colour, their initials on it (initials.py).
 
 Who opened an issue (count_reporters.py) is a star too: a small pale one, lit on the day they first asked, among
-the others; at the end it opens into a small face in the crowd, without a name.
+the others; at the end it opens into a small face in the crowd, without a name; without a picture, it stays a star.
 """
 import colorsys
 import hashlib
@@ -45,7 +47,10 @@ def asked(rank, n, login):
     return dome(*shots.asked_home(login))
 
 
-ASKED_PORT = 1.25   # degrees across, a reporter's face in the crowd (a committer's is 2.3 to 4.4)
+ASKED_PORT = 1.0    # degrees across, a reporter's face in the crowd (a committer's is 2.3 to 4.4); without a picture, a star
+DISC = .7           # and someone without a picture opens into a disc this much of their portrait's size, their initials on it
+INK = .72           # how wide a line of a name stands, of its Lato advance at the same size (as Blender sets it)
+GAP = .12           # degrees: the least room in the crowd between one face or name and the next
 SKYLINE = 12.0      # degrees up, where the platforms' logos stand: just over the far mesas, under the stars
 LOGO_WIDE = 4.2     # degrees across, at most, a logo on the skyline
 DONOR_PORT = 2.6    # and a donor's: as anyone's (giving is one way of many to make it, not a bigger one)
@@ -201,8 +206,8 @@ BEHIND = 1.03       # and how much further away than the dome they stand
 LOCK_EL = 31.0     # where the padlock of the ending hangs, degrees up (its shackle's foot)
 LOCK_HALF = 10.0   # half the logo's square, degrees
 HOLE = (LOCK_EL + 3.5, 12.5)   # the clearing the portraits leave for it: centre (degrees up) and radius
-SPAN = (48.0, 17.0, 42.5)
-TITLE = (19.0, 24.5)           # and this clear for the end title: degrees to either side of the middle, up to      # the portraits stay within this: degrees to either side, lowest, highest
+SPAN = (48.0, 17.0, 42.5)      # the portraits' middles stay within this: degrees to either side, lowest, highest
+TITLE = (19.0, 24.5)           # and this clear for the end title: degrees to either side of the middle, up to
 
 
 def clearing(p, half, faces):
@@ -216,49 +221,267 @@ def clearing(p, half, faces):
     return 1 - faces * (1 - k * k * (3 - 2 * k))
 
 
-def spread(points, radii, rounds=160):
-    """Push points on the dome apart until no two are closer than their radii (metres) together; keep them
-    out of the padlock's clearing and inside what the ending's camera sees. Unequal radii pack unevenly,
-    so the portraits stand like a crowd, not in rows."""
+def ink(lines, shape):
+    """A name's ink, line by line, in units of its text size: (width, top, foot) each, up from where the name
+    hangs (its object's origin). Lato's lines are measured (as wide as Blender sets them, INK); a name drawn as a
+    picture (shape: its width, height and drop) is one block round its middle."""
+    global _LATO
+    if shape[2]:
+        return [(shape[0], shape[1] / 2, -shape[1] / 2)]
+    if _LATO is None:
+        from PIL import ImageFont
+        _LATO = ImageFont.truetype(LATO, 1000)
+    return [(INK * _LATO.getlength(x) / 1000, -.18 - .92 * k, -.86 - .92 * k) for k, x in enumerate(lines)]
+
+
+_LATO = None
+
+
+def hang(side, size, text, block, drop=0.0):
+    """Where a name hangs from its face's middle, along the view's right and up (in the units of size and text,
+    the face's quad and the name's text): under it, as everyone arriving; or in the crowd, if there it would lie on
+    another, over it or beside it. block is its ink (ink()), drop how far under where it hangs a picture's is."""
+    if side == "below":
+        return 0.0, -(size * .5 + text * (.25 + drop))
+    top, foot = max(b[1] for b in block), min(b[2] for b in block)
+    if side == "above":
+        return 0.0, size * .5 + text * (.3 - foot)
+    wide = max(b[0] for b in block)
+    return (1 if side == "right" else -1) * (size * .5 + text * (.3 + wide / 2)), -text * (top + foot) / 2
+
+
+SIDES = ("below", "above", "left", "right")
+
+
+def figure(port, text, block, drop, sides=SIDES):
+    """Someone in the crowd as spread() packs them, in degrees: their face (a radius), and for each side their
+    name may hang on, its lines as capsules (across, up from the face's middle; half their length; radius), a
+    row of small circles each; GAP round all of it."""
+    names = {}
+    for side in sides:
+        x, y = hang(side, port, text, block, drop)
+        names[side] = [(x, y + text * (top + foot) / 2, max(text * (w - (top - foot)) / 2, 0.0),
+                        text * (top - foot) / 2 + GAP / 2) for w, top, foot in block]
+    return {"face": port * .47 + GAP / 2, "names": names}
+
+
+ASPECT = 2.0          # the film's frame: twice as wide as high (build_scene.py)
+MARGIN = (.02, .06)   # how far in from its edges the crowd keeps (of half the frame, across and up: up, as far
+                      # as a hit pushes in, shots.camera, so the east wing coming in on one cuts no name at its foot)
+
+
+def crowd_views():
+    """The frames the open crowd is seen in (shots.cut("party")): the wide over the party, and the still frames on
+    its west wing and its east; each the eye, its forward, right and up, its lens over half the sensor, and which
+    wing (-1 west, 1 east, 0 the wide). As the cuts key them: the song's push in on a hit is not in it, so the crowd
+    does not hang on the song (shots.camera)."""
+    party = shots.SHOTS[shots.NAMED["party"]]
+    out = []
+    for bars, wing in ((1.5, 0), (3, -1), (5, 1)):   # (bars from the lock's opening: OPEN_BAR+1 to +2, +2 to +4, +4 to +6)
+        dt = (shots.OPEN_BAR + bars) * shots.BAR
+        v = shots.camera(round((shots.start("party") + dt) * C.FPS) + 1)
+        cut = next((a for a in party.get("angles", ()) if a["t0"] <= dt < a["t1"]), None)
+        keys, lt = (cut["keys"], dt - cut["t0"]) if cut else (party["keys"], dt)
+        lens = shots._hermite([k[0] for k in keys], [k[3] for k in keys], lt)
+        fw = [v["tgt"][k] - v["cam"][k] for k in range(3)]
+        n = math.sqrt(sum(x * x for x in fw))
+        fw = [x / n for x in fw]
+        r = [fw[1], -fw[0], 0.0]
+        n = math.hypot(r[0], r[1])
+        r = [x / n for x in r]
+        u = [r[1] * fw[2] - r[2] * fw[1], r[2] * fw[0] - r[0] * fw[2], r[0] * fw[1] - r[1] * fw[0]]
+        out.append({"eye": v["cam"], "fw": fw, "r": r, "u": u, "k": lens / 18.0, "wing": wing})
+    return out
+
+
+def seen(p, w):
+    """Where the point p falls in the frame w: across and up its picture (as tangents: x / depth), and its depth."""
+    rel = [p[k] - w["eye"][k] for k in range(3)]
+    z = sum(rel[k] * w["fw"][k] for k in range(3))
+    return sum(rel[k] * w["r"][k] for k in range(3)) / z, sum(rel[k] * w["u"][k] for k in range(3)) / z, z
+
+
+def outside(p, body, w):
+    """How far (in the frame w, -1..1 edge to edge each way) the body (capsules in metres, figure()) with its face
+    at p must move to stand whole inside it, MARGIN in from its edges: (across, up). A wing asks it only of who
+    stands in it, and not at its inner edge, where the crowd goes on into the other wing."""
+    x, y, z = seen(p, w)
+    if z <= 0 or w["wing"] and abs(x * w["k"]) >= 1:
+        return 0.0, 0.0
+    k, a = w["k"] / z, w["k"] * ASPECT / z
+    x0 = min(x * w["k"] + (ox - h - r) * k for ox, oy, h, r in body)
+    x1 = max(x * w["k"] + (ox + h + r) * k for ox, oy, h, r in body)
+    y0 = min(y * w["k"] * ASPECT + (oy - r) * a for ox, oy, h, r in body)
+    y1 = max(y * w["k"] * ASPECT + (oy + r) * a for ox, oy, h, r in body)
+    lo, hi = -1 + MARGIN[0], 1 - MARGIN[0]
+    dx = lo - x0 if w["wing"] <= 0 and x0 < lo else 0.0
+    if w["wing"] >= 0 and x1 > hi:
+        dx = hi - x1 if not dx else 0.0   # (wider than the frame: leave it)
+    lo, hi = -1 + MARGIN[1], 1 - MARGIN[1]
+    dy = lo - y0 if y0 < lo else hi - y1 if y1 > hi else 0.0
+    return dx, (0.0 if y0 < lo and y1 > hi else dy)
+
+
+def lies(a, b, gap=0.0):
+    """How far two bodies lie on each other in one frame (each its face's place there, seen(), and its capsules
+    in metres), summed over their capsules, less gap for each pair: in the picture's units (tangents)."""
+    (xa, ya, za), sa = a
+    (xb, yb, zb), sb = b
+    out = 0.0
+    for oa, pa, ha, ra in sa:
+        for ob, pb, hb, rb in sb:
+            dx = xa + oa / za - xb - ob / zb
+            along = max(abs(dx) - ha / za - hb / zb, 0.0)
+            out += max(ra / za + rb / zb - gap - math.hypot(along, ya + pa / za - yb - pb / zb), 0.0)
+    return out
+
+
+def spread(points, bodies, views, rounds=1500):
+    """Push the crowd apart until nothing in it lies on anything else in the frames that see it, or as near as it
+    will go. Each one is a body of capsules (figure(): degrees across and up the frame from their face's middle,
+    half-length, radius) that moves whole: their face, and their name a row of circles as wide as its letters,
+    which hangs from it along each frame's own up. Keep them out of the padlock's clearing, out of the end title's
+    place, and whole inside the frames (crowd_views()). Unequal faces pack unevenly, so the portraits stand like
+    a crowd, not in rows. A body of None stays where it is and takes no room (a star). It settles when nothing
+    lies on anything, or when the worst of it has not got better for a hundred rounds (the crowd is a little
+    more than its sky will hold: who is left touching, touches by a hair)."""
+    m = FAR * math.radians(1)
+    shape = [None if b is None else [(x * m, y * m, h * m, r * m) for x, y, h, r in b] for b in bodies]
+    reach = [0.0 if b is None else max(math.hypot(x, y) + h + r for x, y, h, r in b) for b in shape]
+    live = [i for i, b in enumerate(shape) if b is not None]
     pts = [list(p) for p in points]
-    hole = (CENTRE[0], CENTRE[1] + FAR * math.cos(math.radians(HOLE[0])), CENTRE[2] + FAR * math.sin(math.radians(HOLE[0])))
+    hole = dome(0.0, HOLE[0])
+    clear = FAR * math.radians(HOLE[1])
+    slack = FAR * math.radians(1.5)
+    R = views[0]["r"]
+    near, then = [], None
+    low, since = 1e9, 0
     for _ in range(rounds):
-        moved = False
-        for i in range(len(pts)):
-            for j in range(i + 1, len(pts)):
-                d = [pts[i][k] - pts[j][k] for k in range(3)]
-                dist = math.sqrt(sum(x * x for x in d)) or 1e-6
-                gap = radii[i] + radii[j]
-                if dist < gap:
-                    push = (gap - dist) / 2 / dist
-                    for k in range(3):
-                        pts[i][k] += d[k] * push
-                        pts[j][k] -= d[k] * push
-                    moved = True
-        for n, p in enumerate(pts):
-            d = [p[k] - hole[k] for k in range(3)]   # out of the clearing
-            dist = math.sqrt(sum(x * x for x in d)) or 1e-6
-            need = FAR * math.radians(HOLE[1]) + radii[n] * .6
-            if dist < need:
+        if then is None or max(sum((pts[i][k] - then[i][k]) ** 2 for k in range(3)) for i in live) > (slack / 2) ** 2:
+            then = [list(p) for p in pts]   # who is near whom (and who stands in which frame): again whenever anyone
+            near = []                         # has moved far
+            for a, i in enumerate(live):
+                for j in live[a + 1:]:
+                    if sum((pts[i][k] - pts[j][k]) ** 2 for k in range(3)) < (reach[i] + reach[j] + slack) ** 2:
+                        near.append((i, j))
+            member = [{i for i in live if not w["wing"] or abs(seen(pts[i], w)[0] * w["k"]) < 1.1} for w in views]
+        worst = 0.0
+        for w, inside in zip(views, member):   # in each frame, as it is seen there
+            at = {i: list(seen(pts[i], w)) for i in inside}
+            for i, j in near:
+                if i not in inside or j not in inside:
+                    continue
+                a, b = at[i], at[j]
+                for oa, pa, ha, ra in shape[i]:
+                    for ob, pb, hb, rb in shape[j]:
+                        dx = a[0] + oa / a[2] - b[0] - ob / b[2]   # (a row of letters lies along the frame's across)
+                        along = max(abs(dx) - ha / a[2] - hb / b[2], 0.0)
+                        along = along if dx >= 0 else -along
+                        dy = a[1] + pa / a[2] - b[1] - pb / b[2]
+                        dist = math.hypot(along, dy) or 1e-9
+                        gap = ra / a[2] + rb / b[2]
+                        if dist < gap:
+                            push = (gap - dist) / 2 / dist
+                            a[0] += along * push
+                            a[1] += dy * push
+                            b[0] -= along * push
+                            b[1] -= dy * push
+                            worst = max(worst, (gap - dist) * a[2])
+            for i in inside:   # each moved as far as its picture did
+                x, y, z = seen(pts[i], w)
+                dx, dy = at[i][0] - x, at[i][1] - y
                 for k in range(3):
-                    p[k] += d[k] * (need / dist - 1)
-                moved = True
-            v = [p[k] - CENTRE[k] for k in range(3)]   # back onto the dome, inside the frame
+                    pts[i][k] += (w["r"][k] * dx + w["u"][k] * dy) * z
+        for n in live:
+            p = pts[n]
+            for ox, oy, h, r in shape[n]:   # out of the clearing, all of it (as the wide sees it)
+                c = [p[k] + views[0]["r"][k] * ox + views[0]["u"][k] * oy for k in range(3)]
+                t = min(max(sum((hole[k] - c[k]) * R[k] for k in range(3)), -h), h)
+                d = [c[k] + R[k] * t - hole[k] for k in range(3)]
+                dist = math.sqrt(sum(x * x for x in d)) or 1e-6
+                need = clear + r * .6
+                if dist < need:
+                    for k in range(3):
+                        p[k] += d[k] * (need / dist - 1)
+                    worst = max(worst, need - dist)
+            v = [p[k] - CENTRE[k] for k in range(3)]   # back onto the dome
             az = math.degrees(math.atan2(v[0], v[1]))
             el = math.degrees(math.atan2(v[2], math.hypot(v[0], v[1])))
-            if abs(az) < TITLE[0] and el < TITLE[1]:   # out of the end title's place: up, or aside if nearer
+            if abs(az) < TITLE[0] and el < TITLE[1]:   # its face out of the end title's place: up, or aside if nearer
                 if TITLE[1] - el <= (TITLE[0] - abs(az)) * .6:
                     el = TITLE[1]
                 else:
                     az = math.copysign(TITLE[0], az or 1.0)
-                moved = True
             az, el = math.radians(min(max(az, -SPAN[0]), SPAN[0])), math.radians(min(max(el, SPAN[1]), SPAN[2]))
-            p[0] = CENTRE[0] + FAR * math.sin(az) * math.cos(el)
-            p[1] = CENTRE[1] + FAR * math.cos(az) * math.cos(el)
-            p[2] = CENTRE[2] + FAR * math.sin(el)
-        if not moved:
+            p[:] = (CENTRE[0] + FAR * math.sin(az) * math.cos(el), CENTRE[1] + FAR * math.cos(az) * math.cos(el),
+                    CENTRE[2] + FAR * math.sin(el))
+            for w in views:   # and all of it in the frames that see it
+                dx, dy = outside(p, shape[n], w)
+                if dx or dy:
+                    z = seen(p, w)[2]
+                    for k in range(3):
+                        p[k] += (w["r"][k] * dx + w["u"][k] * dy / ASPECT) * z / w["k"]
+                    worst = max(worst, (abs(dx) + abs(dy)) * z / w["k"])
+            v = [p[k] - CENTRE[k] for k in range(3)]
+            d = math.sqrt(sum(x * x for x in v))
+            p[:] = [CENTRE[k] + v[k] * FAR / d for k in range(3)]
+        if worst < FAR * math.radians(.01):
+            break
+        low, since = (worst, 0) if worst < low * .98 else (low, since + 1)
+        if since >= 100:
             break
     return [tuple(p) for p in pts]
+
+
+def arrange(points, figures, views):
+    """Where everyone in the crowd stands, and on which side of their face their name hangs (figure(); None for
+    who stays a star). First they pack with every name under its face; then whoever's name still lies on a face
+    or a name, in any frame, hangs it over or beside their own instead where it lies on less, and the crowd packs
+    again; twice at most."""
+    m = FAR * math.radians(1)
+    live = [i for i, f in enumerate(figures) if f is not None]
+    shapes = {i: {side: [(0.0, 0.0, 0.0, figures[i]["face"] * m)] + [(x * m, y * m, h * m, r * m) for x, y, h, r in caps]
+                  for side, caps in (figures[i]["names"].items() or [("", ())])} for i in live}
+    reach = {i: max(math.hypot(x, y) + h + r for s in shapes[i].values() for x, y, h, r in s) for i in live}
+    sides = [None if f is None else ("below" if f["names"] else "") for f in figures]
+    bodies = lambda: [None if f is None else [(0.0, 0.0, 0.0, f["face"])] + list(f["names"].get(sides[i], ()))
+                      for i, f in enumerate(figures)]
+    pts = spread(points, bodies(), views)
+    hole, clear, R = dome(0.0, HOLE[0]), FAR * math.radians(HOLE[1]), views[0]["r"]
+    for _ in range(2):
+        near = {i: [j for j in live if j != i and sum((pts[i][k] - pts[j][k]) ** 2 for k in range(3))
+                    < (reach[i] + reach[j]) ** 2] for i in live}
+        at = [{i: seen(pts[i], w) for i in live} for w in views]
+        inside = [{i for i in live if not w["wing"] or abs(at[n][i][0] * w["k"]) < 1.1} for n, w in enumerate(views)]
+
+        def cost(i, side):
+            s = shapes[i][side]
+            out = 0.0
+            for n, w in enumerate(views):   # on whom it lies, in each frame that sees it; out of the frame
+                if i in inside[n]:
+                    out += sum(lies((at[n][i], s[1:]), (at[n][j], shapes[j][sides[j]]), math.radians(GAP)) * at[n][i][2]
+                               for j in near[i] if j in inside[n])
+                dx, dy = outside(pts[i], s, w)
+                out += 2 * (abs(dx) + abs(dy)) * at[n][i][2] / w["k"]
+            for ox, oy, h, r in s[1:]:   # or on the lock
+                c = [pts[i][k] + views[0]["r"][k] * ox + views[0]["u"][k] * oy for k in range(3)]
+                t = min(max(sum((hole[k] - c[k]) * R[k] for k in range(3)), -h), h)
+                out += 2 * max(clear + r * .6 - math.sqrt(sum((c[k] + R[k] * t - hole[k]) ** 2 for k in range(3))), 0.0)
+            return out
+
+        now = {i: cost(i, sides[i]) for i in live if len(shapes[i]) > 1}
+        changed = False
+        for i in sorted(now, key=lambda i: -now[i]):
+            c = cost(i, sides[i])
+            if c <= 0:
+                continue
+            best = min(SIDES, key=lambda side: (cost(i, side), SIDES.index(side)))
+            if best != sides[i] and cost(i, best) < c * .5:
+                sides[i], changed = best, True
+        if not changed:
+            break
+        pts = spread(pts, bodies(), views)
+    return pts, sides
 
 
 def two_lines(name):
@@ -308,8 +531,17 @@ def node(nt, kind, loc, **props):
     return n
 
 
-def star_material(name, rgb, image):
-    """A soft point of light that can open into a round portrait (mix by the 'face' value)."""
+def deep(rgb):
+    """A deep shade of a star's colour, to write on its disc: the same hue, fuller, about L* 30 as it is seen
+    (AgX, the party's exposure), whatever the hue."""
+    h, _, _ = colorsys.rgb_to_hsv(*rgb)
+    d = colorsys.hsv_to_rgb(h, .7, 1.0)
+    return tuple(c * .05 / (.2126 * d[0] + .7152 * d[1] + .0722 * d[2]) for c in d)
+
+
+def star_material(name, rgb, image, initials=None):
+    """A soft point of light that can open into a round portrait (mix by the 'face' value); without a picture,
+    a disc of its colour, with the initials (a picture of them: initials.py) in a deep shade of it."""
     m = bpy.data.materials.new(name)
     m.surface_render_method = "BLENDED"
     nt = m.node_tree
@@ -343,6 +575,14 @@ def star_material(name, rgb, image):
         tex = node(nt, "ShaderNodeTexImage", (-300, -700))
         tex.image = bpy.data.images.load(os.path.join(HERE, image), check_existing=True)
         nt.links.new(tex.outputs["Color"], col.inputs["B"])
+    elif initials:
+        tex = node(nt, "ShaderNodeTexImage", (-300, -700))
+        tex.image = bpy.data.images.load(os.path.join(HERE, "initials", initials), check_existing=True)
+        letters = node(nt, "ShaderNodeMix", (-50, -700), data_type="RGBA")
+        letters.inputs["A"].default_value = (*[c * .35 for c in rgb], 1)
+        letters.inputs["B"].default_value = (*deep(rgb), 1)
+        nt.links.new(tex.outputs["Alpha"], letters.inputs["Factor"])
+        nt.links.new(letters.outputs["Result"], col.inputs["B"])
     else:
         col.inputs["B"].default_value = (*[c * .35 for c in rgb], 1)
     tint = node(nt, "ShaderNodeMix", (250, -250), data_type="RGBA")        # gathered: the logo's own colour over the face
@@ -404,11 +644,12 @@ class Sky:
         self.cam = cam
         self.people = people()
         pictures = json.load(open(os.path.join(HERE, "names", "index.json"), encoding="utf-8"))
+        initials = json.load(open(os.path.join(HERE, "initials", "index.json"), encoding="utf-8"))   # (initials.py)
         top = max(p["commits"] for p in self.people)
         self.stars = []
         for i, p in enumerate(self.people):
             rgb = colorsys.hsv_to_rgb((i * .381966) % 1.0, .45, 1.0)
-            mat, face, level, tint = star_material("Star " + p["name"], rgb, p["face"])
+            mat, face, level, tint = star_material("Star " + p["name"], rgb, p["face"], initials.get(p["name"]))
             ob = quad("Star " + p["name"], mat)
             ob.location = place(p, i, len(self.people))
             big = math.log1p(p["commits"]) / math.log1p(top)
@@ -441,7 +682,8 @@ class Sky:
                 label.visible_shadow = False
                 bpy.context.scene.collection.objects.link(label)
             text = min(.74, (port + 1.5) / wide)                                     # as wide as its place allows
-            room = port / 2 + (text * 1.05 * len(lines) + .35) / 2                   # half of portrait plus name
+            disc = 1.0 if p["face"] else DISC   # (no picture: a smaller disc, and their initials on it)
+            block = ink(lines, shape)
             lang = lang_em = None
             if p["language"]:   # a translator: their language, small and warm, under the name while they arrive
                 gm = bpy.data.materials.new("Language " + p["name"])
@@ -464,7 +706,8 @@ class Sky:
             self.stars.append({"p": p, "ob": ob, "face": face, "level": level, "big": big, "label": label, "tint": tint, "rgb": rgb,
                                "name": strength, "born": C.frame_of_date(p["first"]),
                                "seen": shots.greets(C.t_of(C.frame_of_date(p["first"])), p["name"]) * C.FPS + 1, "port": port, "text": text, "shape": shape,
-                               "room": FAR * math.radians(room), "lang": lang, "lang_em": lang_em,
+                               "disc": disc, "block": block, "figure": figure(port * disc, text, block, shape[2]),
+                               "lang": lang, "lang_em": lang_em,
                                "lines": len(lines), "picture": p["name"] in pictures,
                                "now": any(datetime.fromtimestamp(u).year == 2026 for u in p["times"]),
                                "h": int(hashlib.sha1(p["name"].encode()).hexdigest()[:8], 16),
@@ -482,15 +725,18 @@ class Sky:
             ob = quad("Asked " + r["login"], mat)
             ob.location = asked(i, len(reporters), r["login"])
             ob.hide_render = True
-            self.asked.append({"r": r, "ob": ob, "face": face, "level": level, "h": h,
-                               "born": C.frame_of_date(r["first"]), "room": FAR * math.radians(ASKED_PORT / 2 + .12)})
+            self.asked.append({"r": r, "ob": ob, "face": face, "level": level, "h": h, "opens": bool(r["face"]),
+                               "born": C.frame_of_date(r["first"]),
+                               "figure": {"face": ASKED_PORT * .47 + GAP / 2, "names": {}} if r["face"] else None})
         # who sponsor it: a star each, on the day they began (greeted after everyone, so no greeting moves)
         self.donors = self.build_donors()
-        # where each star stands: as a star, as a portrait (spread apart), and in the logo
+        # where each star stands: as a star, as a portrait (spread apart, and which side of it its name hangs on),
+        # and in the logo
         homes = ([tuple(s["ob"].location) for s in self.stars] + [tuple(a["ob"].location) for a in self.asked]
                  + [tuple(d["ob"].location) for d in self.donors])
-        apart = spread(homes, [s["room"] for s in self.stars] + [a["room"] for a in self.asked]
-                       + [d["room"] for d in self.donors])
+        apart, sides = arrange(homes, [x["figure"] for x in self.stars + self.asked + self.donors], crowd_views())
+        for s, side in zip(self.stars, sides):
+            s["side"] = side
         for i, a in enumerate(self.asked):
             a["home"], a["apart"] = homes[len(self.stars) + i], apart[len(self.stars) + i]
         for i, d in enumerate(self.donors):
@@ -714,7 +960,9 @@ class Sky:
             out.append({"d": d, "ob": ob, "face": face, "level": level, "ring": ring, "ring_level": ring_level,
                         "label": label, "name": name_em, "tag": tag, "tag_em": tag_em, "born": born, "seen": seen,
                         "lines": lines, "h": int(hashlib.sha1(d["login"].encode()).hexdigest()[:8], 16), "hi": hi,
-                        "room": FAR * math.radians(DONOR_PORT / 2 + .9)})
+                        # in the crowd: the gold ring round the face, the name under it (where update_donors hangs it)
+                        "figure": dict(figure(DONOR_PORT, .74, ink(two_lines(d["name"]).split("\n"), (1.0, 1.0, 0.0)),
+                                              .85, ("below",)), face=DONOR_PORT * .6 + GAP / 2)})
             logins[d["login"]] = born
         for a in self.asked:
             if a["r"]["login"] in logins:
@@ -912,16 +1160,17 @@ class Sky:
             flare = math.exp(-since / 10)
             twinkle = .35 * beat["dance"] * beat["hat"] if beat and (a["h"] + beat["hat_n"]) % 3 == 0 else 0.0
             # a little beyond the others, so the names and faces of the commits stand in front of them
-            at = [a["home"][k] + (a["apart"][k] - a["home"][k]) * faces for k in range(3)]
+            opens = faces if a["opens"] else 0.0   # (without a picture: a star still, where it stood)
+            at = [a["home"][k] + (a["apart"][k] - a["home"][k]) * opens for k in range(3)]
             at = [at[k] + (a["grid"][k] - at[k]) * self.lattice for k in range(3)]
             a["ob"].location = [CENTRE[k] + (at[k] - CENTRE[k]) * BEHIND for k in range(3)]
             a["ob"].rotation_quaternion = rot
             ang = .13 * (1 + .8 * flare + .4 * twinkle)
-            ang = ang + (ASKED_PORT - ang) * faces
-            ang *= 1 + .45 * wave(a["apart"], film) * faces
-            size = FAR * BEHIND * math.radians(ang) * (2.6 - 1.6 * faces) * (1 + swell(beat, film, a["h"]) * faces)
+            ang = ang + (ASKED_PORT - ang) * opens
+            ang *= 1 + .45 * wave(a["apart"], film) * opens
+            size = FAR * BEHIND * math.radians(ang) * (2.6 - 1.6 * opens) * (1 + swell(beat, film, a["h"]) * opens)
             a["ob"].scale = (size, size, size)
-            a["face"].default_value = faces
+            a["face"].default_value = opens
             a["level"].default_value = on * 3.5 * (1 + 4 * flare + 2 * twinkle)
 
     def update_lasers(self, beat, eye):
@@ -1006,7 +1255,7 @@ class Sky:
             if back > 0:   # (and opening again, the same pop)
                 bage = film - s["back"]
                 pop = max(pop, .28 * math.exp(-max(bage - 8, 0.0) / 5) * min(bage / 8, 1.0) if bage < 40 else 0.0)
-            ang = ang + (s["port"] * grow * (1 + .15 * max(faces - every, 0.0) + pop) - ang) * faces   # and as a portrait
+            ang = ang + (s["port"] * s["disc"] * grow * (1 + .15 * max(faces - every, 0.0) + pop) - ang) * faces   # a portrait
             ang *= 1 + .45 * wave(s["apart"], film) * every
             size = FAR * math.radians(ang) * (2.6 - 1.6 * faces)      # the quad holds the star's whole glow
             size = size + (s["cell"] / .9 - size) * g                  # in the logo: one cell each
@@ -1018,7 +1267,12 @@ class Sky:
             text = FAR * math.radians(s["text"] * grow * (1 + .3 * max(faces - every, 0.0)))
             s["label"].rotation_quaternion = rot
             s["label"].scale = (text * s["shape"][0], text * s["shape"][1], text)
-            s["label"].location = Vector(s["ob"].location) - up * (size * .5 + text * (.25 + s["shape"][2]))
+            if s["side"] == "below" or every <= 0:
+                s["label"].location = Vector(s["ob"].location) - up * (size * .5 + text * (.25 + s["shape"][2]))
+            else:   # in the crowd, where under it would lie on another: over the face, or beside it
+                x, y = hang(s["side"], size, text, s["block"])
+                y0 = -(size * .5 + text * (.25 + s["shape"][2]))
+                s["label"].location = Vector(s["ob"].location) + right * (x * every) + up * (y0 + (y - y0) * every)
             s["name"].default_value = 2.2 * faces * on * (1 - g)
             s["label"].hide_render = faces * on * (1 - g) < .02
             if s["lang"]:   # only while they arrive: in the crowd at the end a face and a name are enough
