@@ -287,7 +287,9 @@ def people_clock(w0, w1, bars, lead=0.5, tail=0.6, room=0.4):
 
 
 def shot(name, bars, world, space, keys, opts=None):
-    """A shot of so many bars: world is its world keys (film s into the shot, world s), keys its camera's."""
+    """A shot of so many bars: world is its world keys (film s into the shot, world s), keys its camera's. Of its
+    opts, hello is how much larger than a face in the crowd one is as it says hello in this shot (stars/sky.py), and
+    pump how far the lens pushes in on a kick (camera()); both 1 if not given."""
     return {"name": name, "dur": bars * BAR, "world": world, "space": space, "keys": keys, "opts": opts or {}}
 
 
@@ -317,7 +319,7 @@ SHOTS = [
          "world", [
              look(0.0, (-24, -62, 1.6), -15, 17, 18),
              look(5 * BAR, (-18, -58, 2.4), -17, 18, 19)],
-         {"exposure": -0.1, "sky": True}),
+         {"exposure": -0.1, "sky": True, "hello": 1.45}),
     # 2014 - 2015: the first crowd over the west end of the wall; v1.0.0 a year in
     shot("early", 4, people_clock(SECOND + 0.04, W("2016-01-01"), 4), "world", [
         look(0.0, (20, -150, 6), A_EARLY - 3, 27, 30),
@@ -362,7 +364,7 @@ SHOTS = [
     shot("everyone", 6, people_clock(W("2026-06-01"), C.T_END, 6, room=0.6), "world", [
         look(0.0, (244, -232, 7), 14, 21, 18),
         look(6 * BAR, (226, -250, 15), 18, 23, 18)],
-        {"dance": 1.0, "exposure": 0.6, "sky": True, "now": True}),
+        {"dance": 1.0, "exposure": 0.6, "sky": True, "now": True, "hello": 1.25}),
     # what it made: QtPass 2.0 itself, on a screen over the plain
     shot("app", APP_BARS, [(0.0, 134.0), (APP_BARS * BAR, 136.0)], "world", [
         (0.0, (118, -335, 26), (115, -150, 43), 30, 0),
@@ -375,7 +377,7 @@ SHOTS = [
         (11.0, (118, -300, 30), (115, 1966, 1340), 17, 0),
         (SHUT_BAR * BAR, (117, -302, 29.3), (115, 1966, 1337), 17, 0),
         (OUT_BAR * BAR, (117, -330, 23.5), (115, 1966, 1322), 15.0, 0)],   # and after the last hit, a slow step back
-        {"exposure": 0.7, "credits": True, "dance": [(0.0, 0.0), (OPEN_BAR * BAR, 1.0)]}),
+        {"exposure": 0.7, "credits": True, "dance": [(0.0, 0.0), (OPEN_BAR * BAR, 1.0)], "pump": 0.0}),
 ]
 NAMED = {sh["name"]: i for i, sh in enumerate(SHOTS)}
 
@@ -398,9 +400,11 @@ cut("1.4",
     (2, 3, [look(0, (170, -260, 6), A_2023 - 2, 27, 62), look(BAR, (171, -259, 6.5), A_2023 - 1, 27, 64)], True),
     (3, 4, [(0, (95, -215, 6), (45, 1080, 330), 30, 0), (BAR, (99, -212, 7), (45, 1080, 334), 31, 0)], False),
     (4, 5, [look(0, (172, -255, 8), A_2023 + 2, 28, 75), look(BAR, (173, -254, 8.5), A_2023 + 3, 28, 76)], True))
+# (bars 3-4: close over the people back in 2026, open again since the card that counts them, stars/sky.py; aimed so
+# that eight of them stand whole in it, and none is cut by its edge but a sliver of Priit Jõerüüt's disc at the right)
 cut("everyone",
     (2, 3, [(0, (150, -175, 22), (196, -62, 22), 24, 0), (BAR, (158, -170, 24), (196, -62, 24), 24, 0)], False),
-    (3, 4, [look(0, (150, -262, 4), 18, 42, 20), look(BAR, (152, -260, 4.5), 22, 43, 20)], False),
+    (3, 4, [look(0, (150, -262, 4), 12, 38, 44), look(BAR, (152, -260, 4.5), 12, 38, 47)], False),
     (4, 5, [look(0, (230, -240, 8), A_2026, 28, 55), look(BAR, (229, -241, 8.5), A_2026 + 1, 28, 56)], True))
 # the app: a cut at each new capture on the screen, on its bar line: the wizard on the wide, close on the new
 # password dialog, low and aside with the town and the eruption behind it for the menu bar, close on the profiles
@@ -566,6 +570,20 @@ def greets(w, who):
     return t
 
 
+def again(t, who):
+    """The film second at which someone already in the sky opens again (stars/sky.py, who came back in 2026): the
+    first free eighth note at or after film second t, as greets() gives it; asked again, the same answer. Ask
+    after everyone's greeting, so no one's eighth note moves."""
+    if who in _LATER:
+        return _LATER[who]
+    t = on_grid(t)
+    while round(t / (BEAT / 2)) in _TAKEN:
+        t += BEAT / 2
+    _TAKEN.add(round(t / (BEAT / 2)))
+    _LATER[who] = t
+    return t
+
+
 def meets(w):
     """The film second at which a machine that first commits at world second w shows up: on a sixteenth."""
     return on_grid(film(w), 4)
@@ -718,10 +736,12 @@ def camera(frame):
         fstop = _hermite(ats, [k[4] for k in ak], lt)
     h = opts.get("hand", 0.0) * (CANYON_SCALE if space == "canyon" else 1.0)
     hc, ht = _hand(t, h, i), _hand(t, h * 0.6, i + 9)
-    # the beat: a flash and a push in on every kick, a bigger one on a drop's hit, as much as the shot dances
+    # the beat: a flash and a push in on every kick, a bigger one on a drop's hit, as much as the shot dances; a shot
+    # whose people dance themselves (pump 0: the party) does without the push on the kick, which smears the frame
     d = dance_at(i, dt)
     B = beats()
-    kick = math.exp(-_since(B["kick"], t)[0] / .09)
+    kick_age = _since(B["kick"], t)[0]
+    kick = math.exp(-kick_age / .09)
     hat_age, hat_n = _since(B["hat"], t)
     hit = math.exp(-_since(B["hit"], t)[0] / .25)
     lasers = [(t - lt_, pan, j) for j, (lt_, pan) in enumerate(B["laser"]) if 0 <= t - lt_ < .35]
@@ -729,7 +749,7 @@ def camera(frame):
     return {
         "cam": tuple(cam[a] + hc[a] for a in range(3)),
         "tgt": tuple(tgt[a] + ht[a] for a in range(3)),
-        "lens": lens * (1 + d * (.008 * kick + .06 * hit)),
+        "lens": lens * (1 + d * (.008 * kick * opts.get("pump", 1.0) + .06 * hit)),
         "fstop": fstop,
         "exposure": opts.get("exposure", 0.0) + d * (.12 * kick + 1.0 * hit),
         "labels": opts.get("labels", 0.0),
@@ -740,7 +760,7 @@ def camera(frame):
         "credits": dt if opts.get("credits") else -1.0,
         "screen": dt if opts.get("screen") else -1.0,
         "beat": {"dance": d, "kick": kick, "hit": hit, "hat": math.exp(-hat_age / .07), "hat_n": hat_n, "lasers": lasers,
-                 "now": bool(opts.get("now"))},
+                 "now": bool(opts.get("now")), "swell": math.exp(-kick_age / .12)},   # (the faces': stars/sky.py)
         "calm": calm(frame),
         "card": card_at(t),
         "sweep": _SWEEP[f] + _sway()[f],

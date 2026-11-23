@@ -38,13 +38,14 @@ chapters:
 7. 2023: v1.4.0 at last, and more newcomers than in any other year
 8. 2024 – 2025: eight more; 12 of the 84 are still here in 2026
 9. 2026: the machines arrive
-10. 2026: everyone at once
+10. 2026: everyone at once; who came back this year opens again into a face
 11. what it made: QtPass 2.0 itself, on a screen over the plain: four of the
     captures on qtpass.org, two bars each
 12. the party: everyone's face in the sky; close on the lock, the machines try
     it and it turns them away at its rim; every person sends a line of light
     into its keyhole, it opens, and the sky goes up in fireworks, high over
-    the faces and never on them, until a salvo fills the sky; the night warms
+    the faces and never on them, until a salvo fills the sky; every face
+    dances to the kick, each its own way, while it is open; the night warms
     to a rose dawn; it locks again, and an ember of their light stays in the
     keyhole
 

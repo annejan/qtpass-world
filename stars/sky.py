@@ -49,6 +49,11 @@ ASKED_PORT = 1.25   # degrees across, a reporter's face in the crowd (a committe
 SKYLINE = 12.0      # degrees up, where the platforms' logos stand: just over the far mesas, under the stars
 LOGO_WIDE = 4.2     # degrees across, at most, a logo on the skyline
 DONOR_PORT = 2.6    # and a donor's: as anyone's (giving is one way of many to make it, not a bigger one)
+SWELL = .11         # how much larger a face in the crowd is on the kick, at most (0.7 to 1.3 of it: by who it is)
+# the bars of 'everyone' in which who came back in 2026 stand open again: under the card that counts them, on its
+# master, and close on them in the cut-away; not in the town's bar between, where two of them would hang cut at its
+# top edge; shut on the cut to the newcomers
+BACK_BARS = ((0, 2), (3, 4))
 GOLD, GOLD_TEXT = (1.0, .76, .3), (1.0, .82, .45)
 
 
@@ -124,6 +129,41 @@ def halo_material(name, rgb=None, thin=.035):
     return m, em.inputs["Strength"]
 # bars into the party in which a stadium wave runs through the crowd, west to east and back: the last two before the shut
 WAVES = (shots.SHUT_BAR - 2, shots.SHUT_BAR - 1)
+
+
+def swell(beat, film, h):
+    """How much larger a face in the crowd is at film frame film, from the lock's opening to its shut: on every kick
+    each face swells (by SWELL, more or less by who it is: h) and settles in an eighth of a second; a third of them,
+    a different third on each open hat, a little on that too. So the people dance, each their own way, and not the
+    lens. 0 before the opening and from the shut on, so the end title stands still."""
+    if not beat or film is None:
+        return 0.0
+    bar = (C.t_of(film) - shots.start("party")) / shots.BAR
+    if not shots.OPEN_BAR - 1e-6 <= bar < shots.SHUT_BAR - 1e-6:
+        return 0.0
+    k = beat["swell"]
+    if (h + beat["hat_n"]) % 3 == 0:
+        k = max(k, .35 * beat["hat"])
+    return SWELL * (.7 + .6 * (h % 1000) / 1000) * k
+
+
+def in_shot(p, room, film):
+    """Whether the point p on the dome, and room degrees round it every way, is in the frame at film frame film
+    (shots.camera: a sky being built has no camera of its own yet to ask)."""
+    from mathutils import Vector
+    v = shots.camera(film)
+    eye = Vector(v["cam"])
+    fw = (Vector(v["tgt"]) - eye).normalized()
+    right = fw.cross(Vector((0, 0, 1))).normalized()
+    up = right.cross(fw)
+    r = bpy.context.scene.render
+    half = 18.0 / v["lens"]   # (a 36 mm sensor across)
+    for q in (Vector(p) + d * FAR * math.radians(room) for d in (right, -right, up, -up)):
+        d = q - eye
+        z = d.dot(fw)
+        if z <= 0 or abs(d.dot(right) / z) > half or abs(d.dot(up) / z) > half * r.resolution_y / r.resolution_x:
+            return False
+    return True
 
 
 def on_top(ob, eye):
@@ -430,6 +470,8 @@ class Sky:
                                "h": int(hashlib.sha1(p["name"].encode()).hexdigest()[:8], 16),
                                "frames": sorted(C.frame_of_date(t) for t in p["times"]),
                                "cve": p["name"] == shots.CVE["by"]})
+            seen = self.stars[-1]["seen"]   # greeted as large as the shot they say hello in has it (shots: hello)
+            self.stars[-1]["hi"] = shots.SHOTS[shots.shot_index(C.t_of(seen) + 1e-6)]["opts"].get("hello", 1.0)
         # who opened an issue: small pale stars among them, a small face each at the end
         reporters = json.load(open(os.path.join(HERE, "reporters.json"), encoding="utf-8"))
         self.asked = []
@@ -520,6 +562,38 @@ class Sky:
             self.lasers += pool(f"Laser {k}", lm, 1)
         self.machines = self.build_machines()
         self.distros = self.build_distros()
+        self.find_back()   # (after every greeting, so none moves)
+
+    def find_back(self):
+        """Who came back in 2026 (a first commit before it and one in it: the card of 'everyone' counts them) opens
+        again in that shot, as they did arriving but with no swoosh and no language: at their first commit in it,
+        or with its card if that is later or they have none in it; each on a free eighth note. Not who stands out of
+        its frame then, or at its edge, cut (the founder, far in the west of it)."""
+        i = shots.NAMED["everyone"]
+        t0 = shots.STARTS[i]
+        card = min(c[0] for c in shots.cards() if shots.shot_index(c[0]) == i)
+        since = C.date_at(shots.world_sec(t0) * C.FPS + 1)   # the shot's first day
+        self.back_at = t0
+        for s in self.stars:
+            s["back"] = None
+            p = s["p"]
+            if not s["now"] or datetime.fromtimestamp(p["first"]).year >= 2026:
+                continue
+            u = next((u for u in p["times"] if u >= since), None)
+            t = max(shots.film(C.t_of(C.frame_of_date(u))) if u is not None else card, card)
+            if not in_shot(s["home"], (s["port"] + 1.5) / 2, shots.on_grid(t) * C.FPS + 1):
+                continue
+            s["back"] = shots.again(t, "back " + p["name"]) * C.FPS + 1
+
+    def opened(self, s, film):
+        """How far someone who came back in 2026 stands open again at film frame film (find_back): 0..1."""
+        if s["back"] is None or film is None or film < s["back"]:
+            return 0.0
+        bar = (C.t_of(film) - self.back_at) / shots.BAR
+        if not any(a - 1e-6 <= bar < b - 1e-6 for a, b in BACK_BARS):
+            return 0.0
+        o = min((film - s["back"]) / 8, 1.0)
+        return o * o * (3 - 2 * o)
 
     def build_machines(self):
         """The bots and the AI models: not stars but satellites, square and cold, crossing the sky in
@@ -635,10 +709,11 @@ class Sky:
             tag, tag_em = text_label("Sponsor " + d["login"], "sponsor", GOLD_TEXT)
             born = C.frame_of_date(d["since"])
             seen = shots.greets(C.t_of(born), d["key"]) * C.FPS + 1
+            hi = shots.SHOTS[shots.shot_index(C.t_of(seen) + 1e-6)]["opts"].get("hello", 1.0)
             lines = len(two_lines(d["name"]).split("\n"))
             out.append({"d": d, "ob": ob, "face": face, "level": level, "ring": ring, "ring_level": ring_level,
                         "label": label, "name": name_em, "tag": tag, "tag_em": tag_em, "born": born, "seen": seen,
-                        "lines": lines, "h": int(hashlib.sha1(d["login"].encode()).hexdigest()[:8], 16),
+                        "lines": lines, "h": int(hashlib.sha1(d["login"].encode()).hexdigest()[:8], 16), "hi": hi,
                         "room": FAR * math.radians(DONOR_PORT / 2 + .9)})
             logins[d["login"]] = born
         for a in self.asked:
@@ -660,6 +735,7 @@ class Sky:
                 continue
             hello = min(max(age / 8, 0.0), 1.0) * min(max((72 - age) / 20, 0.0), 1.0) if age >= 0 else 0.0
             faces = max(every, hello * hello * (3 - 2 * hello))
+            grow = d["hi"] if faces > every else 1.0   # saying hello: as large as the shot has it
             at = [d["home"][k] + (d["apart"][k] - d["home"][k]) * every for k in range(3)]
             at = [at[k] + (d["grid"][k] - at[k]) * self.lattice for k in range(3)]
             d["ob"].location = at
@@ -667,20 +743,21 @@ class Sky:
             twinkle = .35 * beat["dance"] * beat["hat"] if beat and (d["h"] + beat["hat_n"]) % 3 == 0 else 0.0
             pop = .28 * math.exp(-max(age - 8, 0.0) / 5) * min(max(age / 8, 0.0), 1.0) if 0 <= age < 40 else 0.0
             ang = .32 * (1 + .4 * twinkle)
-            ang = ang + (DONOR_PORT * (1 + pop) - ang) * faces
+            ang = ang + (DONOR_PORT * grow * (1 + pop) - ang) * faces
             ang *= 1 + .45 * wave(d["apart"], film) * every
             size = FAR * math.radians(ang) * (2.6 - 1.6 * faces)
-            d["ob"].scale = (size, size, size)
+            dance = 1 + swell(beat, film, d["h"]) * every   # (the name hangs from the size without it)
+            d["ob"].scale = (size * dance, size * dance, size * dance)
             d["face"].default_value = faces
             d["level"].default_value = on * 8 * (1 + 2 * twinkle)
             # a thin gold ring round it: that is all that sets it apart
-            r = size * (.62 + .05 * faces)
+            r = size * dance * (.62 + .05 * faces)
             d["ring"].location = at
             d["ring"].rotation_quaternion = rot
             d["ring"].scale = (r * 2, r * 2, r * 2)
             d["ring_level"].default_value = on * .6
             # the name, as anyone's, and while they arrive, "sponsor" under it in gold (as a translator's language)
-            text = FAR * math.radians(.74 * (1 + .3 * max(faces - every, 0.0)))
+            text = FAR * math.radians(.74 * grow * (1 + .3 * max(faces - every, 0.0)))
             d["label"].rotation_quaternion = rot
             d["label"].scale = (text, text, text)
             d["label"].location = Vector(at) - up * (size * .5 + text * 1.1)
@@ -842,7 +919,7 @@ class Sky:
             ang = .13 * (1 + .8 * flare + .4 * twinkle)
             ang = ang + (ASKED_PORT - ang) * faces
             ang *= 1 + .45 * wave(a["apart"], film) * faces
-            size = FAR * BEHIND * math.radians(ang) * (2.6 - 1.6 * faces)
+            size = FAR * BEHIND * math.radians(ang) * (2.6 - 1.6 * faces) * (1 + swell(beat, film, a["h"]) * faces)
             a["ob"].scale = (size, size, size)
             a["face"].default_value = faces
             a["level"].default_value = on * 3.5 * (1 + 4 * flare + 2 * twinkle)
@@ -894,11 +971,15 @@ class Sky:
                 on = max(on, min((age + 6) / 6, 1.0))
             hello = min(max(age / 8, 0.0), 1.0) * min(max((72 - age) / 20, 0.0), 1.0) if age >= 0 and on > 0 else 0.0
             every = faces
-            faces = max(every, hello * hello * (3 - 2 * hello))
+            greet = hello * hello * (3 - 2 * hello)
+            faces = max(every, greet)
             cve = 0.0
             if s["cve"] and film is not None and on > 0:   # who reported the CVE: his face, for a moment, as it is fixed
                 cve = min(math.exp(-abs(C.t_of(film) - shots.cve_at() - shots.BEAT) / .35) * 1.6, 1.0)
                 faces = max(faces, cve)
+            back = self.opened(s, film) if on > 0 else 0.0   # back in 2026: open again in 'everyone'
+            faces = max(faces, back)
+            grow = s["hi"] if greet > every and greet >= faces else 1.0   # saying hello: as large as the shot has it
             if hello > 0 and every < .5:
                 greeting.append((age, hello, s))
             i = bisect.bisect_right(s["frames"], f)
@@ -922,15 +1003,19 @@ class Sky:
             ang = (.2 + .4 * s["big"]) * (1 + .6 * pulse + .4 * bounce)   # degrees across, as a star
             # arriving it pops: a little past its size and back, like a ball landing; in the crowd, the wave
             pop = .28 * math.exp(-max(age - 8, 0.0) / 5) * min(max(age / 8, 0.0), 1.0) if 0 <= age < 40 else 0.0
-            ang = ang + (s["port"] * (1 + .15 * max(faces - every, 0.0) + pop) - ang) * faces   # and as a portrait
+            if back > 0:   # (and opening again, the same pop)
+                bage = film - s["back"]
+                pop = max(pop, .28 * math.exp(-max(bage - 8, 0.0) / 5) * min(bage / 8, 1.0) if bage < 40 else 0.0)
+            ang = ang + (s["port"] * grow * (1 + .15 * max(faces - every, 0.0) + pop) - ang) * faces   # and as a portrait
             ang *= 1 + .45 * wave(s["apart"], film) * every
             size = FAR * math.radians(ang) * (2.6 - 1.6 * faces)      # the quad holds the star's whole glow
             size = size + (s["cell"] / .9 - size) * g                  # in the logo: one cell each
-            s["ob"].scale = (size, size, size)
+            dance = 1 + swell(beat, film, s["h"]) * every              # (the name hangs from the size without it)
+            s["ob"].scale = (size * dance, size * dance, size * dance)
             s["face"].default_value = faces
             s["level"].default_value = on * (5 + 22 * s["big"]) * (1 + 3 * pulse + 2 * bounce)
             # alone in the sky a name can be large; among all the others it takes the room it has
-            text = FAR * math.radians(s["text"] * (1 + .3 * max(faces - every, 0.0)))
+            text = FAR * math.radians(s["text"] * grow * (1 + .3 * max(faces - every, 0.0)))
             s["label"].rotation_quaternion = rot
             s["label"].scale = (text * s["shape"][0], text * s["shape"][1], text)
             s["label"].location = Vector(s["ob"].location) - up * (size * .5 + text * (.25 + s["shape"][2]))
