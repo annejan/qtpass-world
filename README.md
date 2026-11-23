@@ -52,7 +52,9 @@ chapters:
     close on the lock, the machines try
     it and it turns them away at its rim; every person sends a line of light
     into its keyhole, it opens, and the sky goes up in fireworks, high over
-    the faces and never on them, until a salvo fills the sky; every face
+    the faces and never on them; the camera looks along the west of the crowd
+    and then the east, and goes close on the open lock once more for the
+    song's breath, before a salvo fills the sky; every face
     dances to the kick, each its own way, while it is open; the night warms
     to a rose dawn; it locks again, and an ember of their light stays in the
     keyhole
@@ -73,7 +75,11 @@ come; the kick in 2015; a flanged breakbeat, wobs and M1 organ for the
 new faces of 2019; drops for Weblate, 1.4.0 and everyone, the last a tone
 higher, with wobs, lasers and an air horn; an acid line for the machines; a
 pause-menu groove for the app; and the last drop on the downbeat the lock
-opens. It ends on one hit of everything at once, as the lock snaps shut.
+opens, out of a beat of silence and the click of its shackle. That drop runs
+twelve bars: the anthem, a bar's breath on the lock's heartbeat alone, and a
+third phrase that climbs into the shut. It ends on one hit of everything at
+once, as the lock snaps shut, and the heart beats on softly under the name.
+Every firework is heard: its whistle, its crack and its crackle.
 Everyone who arrives rings a bell of the chord on their eighth note.
 `AUDIO_STEMS=1 python3 audio.py` prints how loud every part is in every
 chapter, for mixing.
