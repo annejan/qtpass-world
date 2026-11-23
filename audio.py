@@ -22,9 +22,11 @@ and opens as more of them come:
 - 2024 - 2025: the groove, filtered
 - 2026: the machines as an acid line; then everyone at once, a tone higher, the third drop
 - the app: a pause menu, electric piano over a shuffle
-- the party: a build; the machines' blips are turned away at the lock, the people's notes climb into it, and on
-  the downbeat it opens: the last drop, the fireworks, a heart that beats with the kick; it snaps shut on one
-  last hit of everything at once, and it winds down: the chord rings as the filter shuts on it, the hoover and
+- the party: bells as the faces bloom, a build; the machines' blips are turned away at the lock, the people's
+  notes climb into it; the shackle lifts with a click into a beat of silence, and on the downbeat it opens: the
+  last drop, a step louder than the rest, the fireworks, a heart that beats with the kick; after eight bars a
+  bar's breath on the heart alone, then a third phrase lifts it higher; it snaps shut on one last hit of
+  everything at once, and it winds down: the chord rings as the filter shuts on it, the hoover and
   the horn echo away left and right
 
 Everyone who arrives rings a bell on their eighth note, in the chord; every machine blips on its sixteenth. The
@@ -340,6 +342,16 @@ def boom(a=1.0, base=48, length=2.2):
     return np.sin(2 * np.pi * np.cumsum(fb) / SR) * np.exp(-t * 1.8) * (1 - np.exp(-t * 200)) * a
 
 
+def lock_click(a=1.0):
+    """The shackle letting go: a click of metal (noise, 2 - 6 kHz, 3 ms), three partials ringing 80 ms, a small
+    thud under them."""
+    t = tt(.16)
+    c = bandpass(rng.standard_normal(len(t)), 2000, 6000) * np.exp(-t / .001)
+    m = sum(np.sin(2 * np.pi * f * t) * w for f, w in ((1900, 1.0), (3100, .7), (4700, .45))) * np.exp(-t / .0174) * .35
+    th = np.sin(2 * np.pi * 180 * t) * np.exp(-t * 45) * .7
+    return (c * 1.2 + m + th) * a
+
+
 def riser(d, a=1.0):
     """White noise climbing to the drop, and a saw climbing with it."""
     t = tt(d)
@@ -413,6 +425,10 @@ RIFF_OF = dict(zip(P, RIFF))
 ANTHEM = [("Bm", "F#5 - - D5 F#5 - A5 -"), ("G", "G5 - - - - - D5 E5"), ("D", "F#5 - - D5 F#5 - A5 -"),
           ("A", "E5 - - - C#5 - E5 -"), ("Bm", "F#5 - - D5 F#5 - B5 -"), ("G", "D6 - - - B5 - A5 G5"),
           ("D", "A5 - - - F#5 - D5 -"), ("A", "E5 - - - - - . .")]
+# the last drop's third phrase, after its breath on vi: IV I V, the anthem's step climbing a third and then a sixth
+# higher, to the seventh, which the lock's shut resolves; a choir under it in half notes, going the other way
+THIRD = [("G", "B5 - - G5 B5 - D6 -"), ("D", "F#6 - - D6 F#6 - D6 E6"), ("A", "E6 - - - - - F#6 G6")]
+CHOIR = ["D5 - B4 -", "A4 - D5 -", "C#5 - E5 -"]
 MENU = [("Gmaj7", "F#5 . . D5 . . B4 . . . A4 . B4 . D5 ."), ("A6", "E5 . . C#5 . . A4 . . . F#4 . A4 . C#5 ."),
         ("F#m7", "C#5 . . A4 . . F#4 . . . E4 . F#4 . A4 ."), ("Bm7", "D5 . . . A4 . . . F#5 . . . E5 . . .")]
 STABS = (0, 3, 6, 10, 12)   # the rave piano's rhythm, in sixteenths
@@ -936,9 +952,9 @@ twopointoh(at(b + 3, 1))
 siren(at(b + 4), 2 * BAR)
 build(at(b + 4), at(b + 6), .9)
 
-# the app: a pause menu; electric piano and a soft lead over a shuffle
+# the app: a pause menu; electric piano and a soft lead over a shuffle, a capture every two bars
 b = bar_of("app")
-for k in range(12):
+for k in range(shots.APP_BARS):
     bar = b + k
     c, line = MENU[k % 4]
     mark(bar, c, 0)
@@ -958,7 +974,7 @@ for k in range(12):
             put("keys", at(bar, s / 4), epiano(m, STEP * 2.5), .45, .18, wet=.25, echo=.15)
     put("bass", at(bar), bass_note(root_note(c, 0), BEAT * 1.5, 500), .5, .5, wet=0)
     put("bass", at(bar, 2.5), bass_note(root_note(c, 0) + 7, BEAT * .9, 500), .5, .4, wet=0)
-    if k >= 4:
+    if k >= shots.APP_BARS // 2:   # the lead in the second half
         for t, m, d in notes_of(bar, line):
             put("lead", t, epiano(m + 12, d), .55, .24, wet=.3, echo=.3)
             put("lead", t, bell(m + 12, .8), .55, .06, wet=.3, echo=.3)
@@ -977,6 +993,15 @@ for k in range(3):   # bars 0 - 2: the kick comes back, and the riff on the pian
         kick_at(at(P0 + k, beat), .7)
     riff(P0 + k, "A", E, .5, voice="piano")
 build(at(P0 + 1), at(P0 + 3), .4)
+# the faces bloom (build_scene.py opens them 2.5 to 5 s into the party): soft bells under the build, two a
+# sixteenth, up the B chord and from left to right
+BLOOM = [71, 75, 78, 83, 87, 90, 95]
+n = int(round(2.5 / STEP))
+for k in range(n):
+    i = k * 4 // n + (0, 2, 1, 3)[k % 4]
+    u = k / (n - 1)
+    put("bells", at(P0) + 2.5 + k * STEP, bell(BLOOM[i], 1.2), .15 + .7 * u, .06, wet=.5, echo=.2)
+    put("bells", at(P0) + 2.5 + k * STEP, bell(BLOOM[max(i - 1, 0)], 1.2), .85 - .7 * u, .04, wet=.5, echo=.2)
 # bars 3 - 4: the machines try it, a sixteenth apart: a blip as each fires, a cold buzz as the lock says no
 MACHINES = json.load(open(os.path.join(HERE, "stars", "machines.json")))
 for i in range(len(MACHINES)):
@@ -995,13 +1020,20 @@ for r in range(len(FOLK)):
 build(at(P0 + 5), at(P0) + LOCK.LIFT, 1.0)
 qtpass(at(P0 + 5, .5), E, 1.2)
 twopointoh(at(P0 + 6, .5), E, 1.2)
-for k in range(12):   # a hardcore roll into the drop: eighths, then sixteenths
-    gabber(at(P0 + 6, 1 + (k / 2 if k < 4 else 2 + (k - 4) / 4 * .9)), .4 + .05 * k)
+for k, b in enumerate((2, 1.5, 1, .75, .5, .25)):   # a hardcore roll: eighths, then sixteenths, up to the lift
+    gabber(at(P0) + LOCK.LIFT - b * BEAT, .5 + .09 * k)
 siren(at(P0 + 5), 2 * BAR - BEAT, .8)
 flange(["drums", "pads", "keys", "arps"], at(P0), at(P0) + LOCK.LIFT, 1 / (3.5 * BAR), .7)
-# the shackle lifts (a clunk), and on the downbeat it swings open: the last drop
-put("fx", at(P0) + LOCK.LIFT, boom(.4, base=90, length=.8), .5, 1.0)
+# the shackle lifts: the band stops (the mix mutes it, LIFT to the downbeat), a click of metal and a short thud in
+# the breath, and on the downbeat it swings open: the last drop, twelve bars: the anthem (eight), a bar's breath,
+# and the third phrase (three) that lifts it into the shut
+put("fx", at(P0) + LOCK.LIFT, boom(.4, base=90, length=.25) * np.exp(-tt(.25) * 12), .5, 1.0)
+put("fx", at(P0) + LOCK.LIFT, lock_click(1.0), .5, 1.0, wet=.35)
+put("fx", at(P0) + LOCK.LIFT + STEP, lock_click(.45), .55, 1.0, wet=.35)
 drop = P0 + LOCK.OPEN_BAR
+breath = drop + len(ANTHEM)
+third = breath + 1
+assert third + len(THIRD) == P0 + LOCK.SHUT_BAR, "the last drop is written for twelve bars (shots.SHUT_BAR)"
 drop_hit(at(drop), 1.2)
 for k, (c, line) in enumerate(ANTHEM):
     bar = drop + k
@@ -1035,17 +1067,72 @@ drop_hit(at(drop + 4), .7)
 twopointoh(at(drop + 4, 1), E, 1.0)
 airhorn(at(drop))
 airhorn(at(drop + 4), .8)
+# the breath (drop bar 8, on vi): the kick goes, and the lock's heart beats alone, lub on one and three and dub
+# after (as stars/padlock.py beats it), under the pad, the room shut round them, and the people's bells climb
+# into the third phrase
+mark(breath, "Bm", E)
+pads(breath, "Bm", E, 1.1, 4000)
+for beat in (0, 2):
+    kick_at(at(breath, beat), .9)
+    put("drums", at(breath, beat) + .18, kick(.55), .5, 1.0, wet=0)
+for k, m in enumerate(PENTA_E + [m + 12 for m in PENTA_E[:3]]):
+    put("bells", at(breath, k / 2), bell(m + 12, 1.6), .25 + .5 * (k % 2), .12, wet=.5, echo=.25)
+rev = crash(.7)[::-1][-int(1.2 * SR):]
+put("fx", at(third) - len(rev) / SR, rev, .5, 1.0, wet=.2)
+# the third phrase: everything at once, the anthem higher, a choir under it, a hoover on every bar
+for k, (c, line) in enumerate(THIRD):
+    bar = third + k
+    mark(bar, c, E)
+    four(bar, 1.0, closed16=True)
+    for beat in range(4):
+        gabber(at(bar, beat), .75)
+        if beat % 2 == 0:
+            put("drums", at(bar, beat) + .18, kick(.45), .5, 1.0, wet=0)
+    piepkicks(bar, c, E, .9)
+    wob(bar, c, E, 1.0, k + 2)
+    hardbass(bar, c, E, .6)
+    donks(bar, c, E, .7)
+    pads(bar, c, E, 1.0, 7000)
+    anthem(bar, line, E, 1.0)
+    zaag_line(bar, line, E)
+    for t, m, d in notes_of(bar, CHOIR[k], E):
+        put("keys", t, vox(m, d * .95, "a"), .5, .14, wet=.4, echo=.1)
+    riff(bar, c, E, .5)
+    arp(bar, c, E, 1.0, 5000)
+    hoover_hit(at(bar), c, E, .8)
+    laser(at(bar, 3.5), .2 if k % 2 else .8)
+    laser(at(bar, 3.75), .8 if k % 2 else .2, .7)
+drop_hit(at(third), 1.0)
+airhorn(at(third), .9)
+qtpass(at(third, 1), E, 1.0)
+twopointoh(at(third + 1, 1), E, 1.0)
 flange(["pads"], at(drop), at(P0) + LOCK.SHUT, 1 / (2 * BAR), .5)
-build(at(drop + 7), at(P0) + LOCK.SHUT, .6)
-for k, (t, kind, c, r, rgb) in enumerate(PARTY.schedule()):   # the fireworks: a whistle up, a pop, a crackle
-    tp = at(P0) + t
+build(at(third + len(THIRD) - 1), at(P0) + LOCK.SHUT, .6)
+
+
+def firework(t, kind, k):
+    """A shell: a whistle as it climbs, a bang (a low thump and a crack on top) and a crackle as it falls. The
+    letters rain down glittering; the two hearts bang louder."""
+    pan = .3 + .4 * ((k * 3) % 5) / 4
     lw = tt(PARTY.RISE)
-    put("fx", tp - PARTY.RISE, np.sin(2 * np.pi * np.cumsum(1500 + 1800 * lw / PARTY.RISE) / SR) * lw / PARTY.RISE,
-        .3 + .4 * ((k * 7) % 5) / 4, .025)
+    u = lw / PARTY.RISE
+    w = np.sin(2 * np.pi * np.cumsum(1500 + 1800 * u) / SR) + .25 * bandpass(rng.standard_normal(len(lw)), 2000, 6000)
+    put("fx", t - PARTY.RISE, w * u, .3 + .4 * ((k * 7) % 5) / 4, .16, wet=.2)
     lp = tt(1.8)
     pop = lowpass(rng.standard_normal(len(lp)), 700, 2) * np.exp(-lp * 10)
+    crack = bandpass(rng.standard_normal(len(lp)), 1000, 5000) * np.exp(-lp / .03) * rise(lp, .0005)
     crackle = (rng.random(len(lp)) < .006 * np.exp(-lp * 1.5)) * rng.standard_normal(len(lp))
-    put("fx", tp, pop * 1.2 + np.tanh(bandpass(crackle, 1500, 9000) * 3) * .3, .3 + .4 * ((k * 3) % 5) / 4, .25)
+    crackle = np.tanh(highpass(crackle, 4000) * 3)
+    loud = 6.0 if kind == "heart" else 1.0
+    put("fx", t, pop * 1.2 * loud + crack * 4.0 + crackle * 1.3, pan, .25)
+    if kind == "letters":   # the gold rains down: a glitter, wide, for five seconds
+        lg = tt(5.0)
+        sparks = (rng.random((len(lg), 2)) < .004 * np.exp(-lg / 1.6)[:, None]) * rng.standard_normal((len(lg), 2))
+        put("fx", t + .05, highpass(sparks, 5000) * np.minimum(lg / .3, 1)[:, None], .5, 2.0, wet=.4)
+
+
+for k, (t, kind, c, r, rgb) in enumerate(PARTY.schedule()):   # the fireworks
+    firework(at(P0) + t, kind, k)
 # it snaps shut on the last chord: everything at once, once, and then it winds down
 shut = at(P0) + LOCK.SHUT
 mark(P0 + LOCK.SHUT_BAR, "D", E)
@@ -1058,8 +1145,14 @@ closing = 250 + 8750 * np.exp(-rt / 1.8)
 for ch in range(2):
     ring[:, ch] = sweep(ring[:, ch], closing, .9, 256) * np.exp(-rt / 5.0)
 put("pads", shut, ring, amp=.6, wet=.6)
-for k, m in enumerate(voicing("D", E, 64, 84)):   # and two bars on, the chord once more, softly, on bells
-    put("bells", shut + 2 * BAR + k * BEAT / 4, bell(m, 4.0), .3 + .4 * (k % 2), .25, wet=.8, echo=.3)
+for k, m in enumerate(voicing("D", E, 64, 84)):   # and as the name comes up, the chord once more, softly, on bells
+    put("bells", at(P0 + shots.TITLE_BAR) + k * BEAT / 4, bell(m, 4.0), .3 + .4 * (k % 2), .25, wet=.8, echo=.3)
+put("lead", shut, lead(midi("F#6") + E, BEAT * 2), .5, .3, wet=.5, echo=.3)   # the third phrase's seventh, resolved
+for k, a in enumerate((.6, .3)):   # the shackle home: it bounces twice on the catch (stars/padlock.py lifted())
+    put("fx", shut + (k + 1) * math.pi / 30, lock_click(a), .5, 1.0, wet=.35)
+for k in range(shots.TITLE_BAR, shots.OUT_BAR):   # and from the end title on the shut heart beats softly, once a bar
+    put("drums", at(P0 + k), kick(.3), .5, 1.0, wet=.2)
+    put("drums", at(P0 + k) + .18, kick(.18), .5, 1.0, wet=.2)
 hoover_hit(shut, "D", E, 1.2)
 throw(shut, hoover(root_note("D", E, 45) + 12, BEAT * 1.6), .3)   # and the hoover and the horn echo away
 throw(shut, blast(.55), .1)
@@ -1076,7 +1169,16 @@ put("fx", shut, boom(.8, base=40, length=2.5), .5, 1.0, wet=0)
 airhorn(shut - .42 - .02)   # BRAP BRAP, and the last BRAAAP is the lock
 
 # ---------------------------------------------------------------- who arrives
-# everyone rings a bell of the chord on their eighth note; the first of all a big one; every machine blips
+# everyone rings a bell of the chord on their eighth note; the first of all a big one; every machine blips. From
+# 2019 on the band is loud, and the bells and the blips ring louder with it, so they are still heard
+BELL_DB = {"fixes": 4, "weblate": 4, "1.4": 4, "everyone": 6}
+BLIP_DB = {"machines": 6, "everyone": 6}
+
+
+def louder(t, table):
+    return 10 ** (table.get(shots.SHOTS[shots.shot_index(t)]["name"], 0) / 20)
+
+
 for n, p in enumerate(FOLK):
     t = shots.greets(C.t_of(C.frame_of_date(p["first"])), p["name"])
     if t >= shots.start("party"):
@@ -1088,7 +1190,7 @@ for n, p in enumerate(FOLK):
         put("bells", t, bell(74, 3.0), .5, .28, echo=.4)
         put("bells", t, bell(86, 3.0), .5, .17, echo=.4)
         continue
-    put("bells", t, bell(tones[h % len(tones)]), .2 + .6 * (h // 97 % 100) / 100, .13, echo=.3)
+    put("bells", t, bell(tones[h % len(tones)]), .2 + .6 * (h // 97 % 100) / 100, .13 * louder(t, BELL_DB), echo=.3)
 for d in shots.DONORS:   # a donor rings as anyone arriving does (greeted after everyone, so no one's bell moves)
     t = shots.greets(C.t_of(C.frame_of_date(d["since"])), d["key"])
     if t >= shots.start("party"):
@@ -1096,7 +1198,7 @@ for d in shots.DONORS:   # a donor rings as anyone arriving does (greeted after 
     h = int(hashlib.sha1(d["key"].encode()).hexdigest(), 16)
     c, key = CHORD_AT.get(int(t / (BAR / 2)), ("D", 0))
     tones = voicing(c, key, 79, 92)
-    put("bells", t, bell(tones[h % len(tones)]), .2 + .6 * (h // 97 % 100) / 100, .13, echo=.3)
+    put("bells", t, bell(tones[h % len(tones)]), .2 + .6 * (h // 97 % 100) / 100, .13 * louder(t, BELL_DB), echo=.3)
 # a platform taking QtPass in (stars/distros.json) is a hug, and a hug is an orchestra hit; Debian's a whistle too
 for plat in sorted(json.load(open(os.path.join(HERE, "stars", "distros.json"), encoding="utf-8"))["platforms"],
                    key=lambda p: p["date"]):
@@ -1113,11 +1215,20 @@ for n, (name, m) in enumerate(sorted(MACHINES.items(), key=lambda kv: kv[1]["tim
         continue
     c, key = CHORD_AT.get(int(t / (BAR / 2)), ("D", 0))
     tones = voicing(c, key, 86, 99)
-    put("bells", t, chip(tones[0], STEP * .8), .3 + .4 * (n % 7) / 6, .1)
-    put("bells", t + STEP, chip(tones[-1], STEP * .8), .3 + .4 * (n % 7) / 6, .08)
+    put("bells", t, chip(tones[0], STEP * .8), .3 + .4 * (n % 7) / 6, .1 * louder(t, BLIP_DB))
+    put("bells", t + STEP, chip(tones[-1], STEP * .8), .3 + .4 * (n % 7) / 6, .08 * louder(t, BLIP_DB))
 
 # ---------------------------------------------------------------- the mix
 T = np.arange(N) / SR
+# the shackle lifts and the band stops: from LIFT to the downbeat it is out (a 10 ms fall), and the room with it;
+# the bells, the echoes and the lock's click ring on in the breath
+g0, g1 = int((at(P0) + LOCK.LIFT) * SR), int(at(drop) * SR)
+hole = np.ones(N)
+hole[g0:g1] = 0.0
+hole[g0:g0 + int(.01 * SR)] = np.linspace(1, 0, int(.01 * SR))
+for k in ("drums", "bass", "wob", "pads", "lead", "keys", "arps"):
+    BUS[k] *= hole[:, None]
+SEND *= hole[:, None]
 # the jets
 for name, t0, t1, rate, mix in FLANGES:
     i0, i1 = int(t0 * SR), min(int(t1 * SR), N)
@@ -1172,7 +1283,8 @@ cut_keys = [(0, 500), (shots.start("early"), 1500), (shots.start("builders"), 26
             (shots.start("1.4"), 18000), (shots.start("stay"), 18000), (shots.start("stay") + .3, 2200),
             (shots.start("machines") - .3, 3500), (shots.start("machines"), 18000), (shots.start("app"), 18000),
             (shots.start("app") + .3, 7000), (shots.start("party") - .3, 7000), (shots.start("party"), 600),
-            (at(P0 + 5), 1500), (at(P0) + LOCK.LIFT, 9000), (at(drop) - .01, 9000), (at(drop), 18000), (N / SR, 18000)]
+            (at(P0 + 5), 1500), (at(P0) + LOCK.LIFT, 9000), (at(drop) - .01, 9000), (at(drop), 18000),
+            (at(breath), 18000), (at(breath) + .25, 2200), (at(third) - .45, 2800), (at(third), 18000), (N / SR, 18000)]
 ks, vs = zip(*cut_keys)
 cutoff = np.exp(np.interp(T, ks, np.log(vs)))
 for ch in range(2):
@@ -1201,7 +1313,7 @@ Tl = T[:L]
 FADE = 2.5   # the fade to black at the end (finish.sh's FADE)
 mix *= (np.minimum(Tl / .2, 1) * np.sin(np.pi / 2 * np.clip((SECONDS - Tl) / FADE, 0, 1)) ** 2)[:, None]
 # the master: a glue compressor on the whole (stereo linked, 3:1 above where the loud parts sit), then a
-# look-ahead limiter to just under full scale
+# look-ahead limiter
 
 
 def one_pole(x, seconds):
@@ -1216,11 +1328,18 @@ reduce_db = np.maximum(db - threshold, 0) * (1 - 1 / 3.0)
 reduce_db = np.maximum(one_pole(reduce_db, .12), reduce_db * .6)   # quick to grab, slow to let go
 mix *= (10 ** (-reduce_db / 20))[:, None]
 mix /= np.sqrt(np.mean(mix ** 2)) / 10 ** (-13.5 / 20)             # about -13.5 dB RMS over the film
-from scipy.ndimage import maximum_filter1d, minimum_filter1d  # noqa: E402
-look = int(.004 * SR)
-peak = maximum_filter1d(np.abs(mix).max(1), 2 * look + 1)
-gain = np.minimum(1.0, .93 / np.maximum(peak, 1e-9))
-gain = one_pole(minimum_filter1d(gain, 2 * look + 1), .002)
+# the last drop a step above the rest: everything before it 2 dB down, the step taken in the breath before the
+# downbeat, where the band is out
+mid = at(drop) - BEAT / 2
+mix *= (10 ** (np.interp(Tl, (mid - .075, mid + .075), (-2.0, 0.0)) / 20))[:, None]
+# and a limiter that looks 4 ms ahead and holds its ceiling, 2 dB under full scale, between the samples too
+from scipy.ndimage import minimum_filter1d, uniform_filter1d  # noqa: E402
+mix *= 10 ** (-1.4 / 20)
+look = 2 * int(.004 * SR) + 1
+over = np.max([np.abs(signal.resample_poly(mix[:, ch], 4, 1)[:len(mix) * 4]).reshape(-1, 4).max(1)
+               for ch in range(2)], axis=0)
+gain = np.minimum(1.0, 10 ** (-2.0 / 20) / np.maximum(over, 1e-9))
+gain = uniform_filter1d(minimum_filter1d(gain, look), look)
 mix = np.clip(mix * gain[:, None], -.97, .97)
 
 # what the picture dances to (shots.py reads it): the same beats the song plays
