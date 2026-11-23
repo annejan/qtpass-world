@@ -1,6 +1,7 @@
-"""The initials of everyone who has no picture: one white-on-clear PNG each, the size of a portrait, which the
-sky (stars/sky.py) lays on their disc in a deep shade of its colour. Lato, as their names are; a name Lato cannot
-draw (Chinese) its first character in Noto Sans CJK. Run once; the PNGs are kept.
+"""The initials of everyone who has no picture (and of a donor who has none, keyed "$" and their login): one
+white-on-clear PNG each, the size of a portrait, which the sky (stars/sky.py) lays on their disc in a deep shade
+of its colour. Lato, as their names are; a name Lato cannot draw (Chinese) its first character in Noto Sans CJK.
+Run once; the PNGs are kept.
 
     python3 stars/initials.py
 """
@@ -15,6 +16,7 @@ from PIL import Image, ImageDraw, ImageFont
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, ROOT)
+import shots  # noqa: E402
 from stars.people import people  # noqa: E402
 
 OUT = os.path.join(HERE, "initials")
@@ -77,6 +79,14 @@ def main():
         draw(text, any(ord(c) not in cmap for c in text)).save(os.path.join(OUT, png))
         index[p["name"]] = png
         print(text, p["name"], png)
+    for d in shots.DONORS:   # a donor without a picture: the name they show (meneerhenk: M)
+        if d["face"]:
+            continue
+        text = initials(d["name"], cmap)
+        png = hashlib.sha1(d["key"].encode()).hexdigest()[:12] + ".png"
+        draw(text, any(ord(c) not in cmap for c in text)).save(os.path.join(OUT, png))
+        index[d["key"]] = png
+        print(text, d["key"], png)
     json.dump(index, open(os.path.join(OUT, "index.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 
 

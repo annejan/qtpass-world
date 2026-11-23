@@ -1148,8 +1148,9 @@ put("pads", shut, ring, amp=.6, wet=.6)
 for k, m in enumerate(voicing("D", E, 64, 84)):   # and as the name comes up, the chord once more, softly, on bells
     put("bells", at(P0 + shots.TITLE_BAR) + k * BEAT / 4, bell(m, 4.0), .3 + .4 * (k % 2), .25, wet=.8, echo=.3)
 put("lead", shut, lead(midi("F#6") + E, BEAT * 2), .5, .3, wet=.5, echo=.3)   # the third phrase's seventh, resolved
-for k, a in enumerate((.6, .3)):   # the shackle home: it bounces twice on the catch (stars/padlock.py lifted())
-    put("fx", shut + (k + 1) * math.pi / 30, lock_click(a), .5, 1.0, wet=.35)
+# (the shackle drops home under the hit, no bounce, no click of its own; the noise two clicks once drew here is drawn
+# still, so every sound made after this line keeps the noise it has)
+rng.standard_normal(2 * len(tt(.16)))
 for k in range(shots.TITLE_BAR, shots.OUT_BAR):   # and from the end title on the shut heart beats softly, once a bar
     put("drums", at(P0 + k), kick(.3), .5, 1.0, wet=.2)
     put("drums", at(P0 + k) + .18, kick(.18), .5, 1.0, wet=.2)
@@ -1310,7 +1311,8 @@ mix[c0:c0 + len(loop)] = loop * edge[:, None] + mix[c0:c0 + len(loop)] * (1 - ed
 L = int(SECONDS * SR)
 mix = mix[:L]
 Tl = T[:L]
-FADE = 2.5   # the fade to black at the end (finish.sh's FADE)
+FADE = 2.5   # the song's fade: it starts under the picture's (finish.sh FADE 2 s, then BLACK 1.1 s of the end card
+# on black) and runs to the film's last frame, where the end card is gone too. Not finish.sh's FADE, on purpose
 mix *= (np.minimum(Tl / .2, 1) * np.sin(np.pi / 2 * np.clip((SECONDS - Tl) / FADE, 0, 1)) ** 2)[:, None]
 # the master: a glue compressor on the whole (stereo linked, 3:1 above where the loud parts sit), then a
 # look-ahead limiter

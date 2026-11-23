@@ -4,9 +4,9 @@ The machines try it first: their cold streaks stop at the heart's rim, each on t
 cold spark, and glance off; the keyhole stays dark, and the lock shakes its head, as at a wrong password (the
 site's 404 page). Then the people: every star sends one warm streak into the keyhole, the oldest first, and
 stays tied to it by a thread. The keyhole fills with light, the shackle jumps up and swings open round its long
-leg, past open and back with a wobble, the heart beats free (each beat a pulse of light over the world) through
-the party, and it locks again: the shackle drops home with a click. What the people lit stays: an ember in the
-keyhole, a glow round the heart, and from the end title on a soft beat once a bar. All of it on the song's bars
+leg, at full speed on the downbeat and easing out to open, the heart beats free (each beat a pulse of light over
+the world) through the party, and it locks again: the shackle drops home. What the people lit stays: an ember in
+the keyhole, a glow round the heart, and from the end title on a soft beat once a bar. All of it on the song's bars
 (shots.BAR). Geometry and timing are those of the site's javascripts/unlock.js, with more weight to the open;
 the heart is its images/heart.svg.
 """
@@ -36,6 +36,7 @@ TITLE = shots.TITLE_BAR * BAR  # the end title comes up (cards()) and the bells 
 COLD = (.55, .9, 1.0)          # the machines' colour
 EMBER, EMBER_SIZE = 2.5, .13   # the keyhole once it is shut again: a warm ember (4 open, 10 as the people fill it)
 HALO_AFTER = .25               # and the glow round the heart (.8 open)
+HALO = (1.0, .45, .55)         # the glow's colour (each burst of the fireworks leans it toward its own: build_scene)
 SPARKS = 3                     # sparks at the rim at once, at most: each lasts two frames, they come 2.5 frames apart
 
 
@@ -57,7 +58,7 @@ def beat(t, start, period, k=14):
 
 def lifted(tc):
     """How far the shackle is up, of its travel: it jumps past the top in three frames, settles back by the
-    eighth, and when it is shut it falls the whole way in two and bounces twice on the catch."""
+    eighth, and when it is shut it falls the whole way in two, home on the downbeat."""
     u = tc - LIFT
     if u <= 0:
         return 0.0
@@ -67,22 +68,13 @@ def lifted(tc):
         up = 1 + .25 * (1 - smooth(min((u - 3 * FRAME) / (5 * FRAME), 1.0)))
     if tc >= DROP:   # falling, faster and faster, until it is home
         up *= max(0.0, 1 - ((tc - DROP) / (SHUT - DROP)) ** 2)
-    if tc > SHUT:   # the click: it bounces off the catch, twice, a little
-        up += .04 * 3230 / TRAVEL * abs(math.sin((tc - SHUT) * 30)) * math.exp(-(tc - SHUT) * 9)
     return up
 
 
 def swung(tc):
-    """Degrees the shackle has turned round its long leg: at full speed on the downbeat, easing out past open
-    to 195, back to 180 with two damped wobbles; and back to shut before it drops."""
-    u = tc - SWING
-    if u <= 0:
-        return 0.0
-    if u < .5:
-        a = 195 * (1 - (1 - u / .5) ** 2)
-    else:   # a damped spring from 195 at rest: 15 degrees past, then 5 short, then 2 past, about 0.18 s apart
-        v, k, w = u - .5, 6.0, math.tau / .35
-        a = 180 + 15 * math.exp(-k * v) * (math.cos(w * v) + k / w * math.sin(w * v))
+    """Degrees the shackle has turned round its long leg: at full speed on the downbeat, easing out to open (180)
+    over the next .6 s, with no overshoot; and back to shut before it drops."""
+    a = 180 * (1 - (1 - ease(SWING, SWING + .6, tc)) ** 3)
     return a * (1 - smooth(ease(CLOSE, CLOSE + .6, tc)))
 
 
@@ -205,7 +197,8 @@ class Finale:
             ob.parent = self.root
             self.sparks.append((ob, strength))
         self.rim = rim(os.path.join(HERE, "heart.png"))
-        hm2, self.halo_glow = emission("Halo", (1.0, .45, .55), 0.0, blended=True)
+        hm2, self.halo_glow = emission("Halo", HALO, 0.0, blended=True)
+        self.halo_colour = next(n for n in hm2.node_tree.nodes if n.type == "EMISSION").inputs["Color"]
         self.halo = quad("Halo", hm2)
         self.halo.rotation_mode = "XYZ"
         self.halo.parent = self.root
@@ -242,10 +235,11 @@ class Finale:
         held = ease(SWING + .5, SWING + .8, tc)          # it has opened (and stays so, for the light it leaves)
         opened = held * (1 - ease(CLOSE, CLOSE + .3, tc))
         pulse = beat(tc, HEART, 2 * BEAT) * opened       # the light of each beat, over the world
-        # the heart itself beats bigger and slower than its light; and once it is shut, from the end title on, once
-        # a bar, softly: the heart only, never the world's light (no kick under it)
+        # the heart itself beats with its light, a little (the halo carries the beat in the wide); and once it is
+        # shut, from the end title on, once a bar, softly and slower: the heart only, never the world's light (no
+        # kick under it)
         soft = .4 * beat(tc, TITLE, BAR, 6)
-        swell = 1 + .14 * (beat(tc, HEART, 2 * BEAT, 6) * opened + soft)
+        swell = 1 + .06 * pulse + .14 * soft
         self.heart.scale = (3230 * swell, 3230 * swell, 1)
         self.heart_glow.default_value = come * (1.0 + 2.5 * (pulse + .4 * beat(tc, TITLE, BAR)) + 1.2 * opened)
         key = lock @ Vector((KEYHOLE[0], KEYHOLE[1], 60))

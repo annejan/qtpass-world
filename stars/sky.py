@@ -943,8 +943,11 @@ class Sky:
         that day it is theirs as a donor (their reporter's star goes out)."""
         out = []
         logins = {}
+        initials = json.load(open(os.path.join(HERE, "initials", "index.json"), encoding="utf-8"))   # (initials.py)
         for d in shots.DONORS:
-            mat, face, level, _ = star_material("Donor " + d["login"], GOLD, d["face"])
+            # without a picture, as anyone without one: a smaller disc, their initials on it (inside the gold ring)
+            mat, face, level, _ = star_material("Donor " + d["login"], GOLD, d["face"],
+                                                None if d["face"] else initials.get(d["key"]))
             ob = quad("Donor " + d["login"], mat)
             ob.location = dome(*shots.donor_home(d))
             ob.hide_render = True
@@ -958,9 +961,11 @@ class Sky:
             hi = shots.SHOTS[shots.shot_index(C.t_of(seen) + 1e-6)]["opts"].get("hello", 1.0)
             lines = len(two_lines(d["name"]).split("\n"))
             out.append({"d": d, "ob": ob, "face": face, "level": level, "ring": ring, "ring_level": ring_level,
+                        "disc": 1.0 if d["face"] else DISC,
                         "label": label, "name": name_em, "tag": tag, "tag_em": tag_em, "born": born, "seen": seen,
                         "lines": lines, "h": int(hashlib.sha1(d["login"].encode()).hexdigest()[:8], 16), "hi": hi,
-                        # in the crowd: the gold ring round the face, the name under it (where update_donors hangs it)
+                        # in the crowd: the gold ring round the face, the name under it (where update_donors hangs it;
+                        # a smaller disc keeps the room of a whole one, so the crowd packs as it did)
                         "figure": dict(figure(DONOR_PORT, .74, ink(two_lines(d["name"]).split("\n"), (1.0, 1.0, 0.0)),
                                               .85, ("below",)), face=DONOR_PORT * .6 + GAP / 2)})
             logins[d["login"]] = born
@@ -991,7 +996,7 @@ class Sky:
             twinkle = .35 * beat["dance"] * beat["hat"] if beat and (d["h"] + beat["hat_n"]) % 3 == 0 else 0.0
             pop = .28 * math.exp(-max(age - 8, 0.0) / 5) * min(max(age / 8, 0.0), 1.0) if 0 <= age < 40 else 0.0
             ang = .32 * (1 + .4 * twinkle)
-            ang = ang + (DONOR_PORT * grow * (1 + pop) - ang) * faces
+            ang = ang + (DONOR_PORT * d["disc"] * grow * (1 + pop) - ang) * faces
             ang *= 1 + .45 * wave(d["apart"], film) * every
             size = FAR * math.radians(ang) * (2.6 - 1.6 * faces)
             dance = 1 + swell(beat, film, d["h"]) * every   # (the name hangs from the size without it)
@@ -1090,6 +1095,25 @@ class Sky:
         if shots.SHOTS[shots.shot_index(t)]["opts"].get("screen"):
             gone = 0.0   # and not over the app's screen: drawn over everything, they would be
         pulse = beat["dance"] * beat["kick"] if beat and party >= 0 else 0.0
+        # under a chapter's foot card (bottom left) the logos and their names dim, so its lines stand clear of them;
+        # a platform being greeted does not (shots.foot_card_at: the card's box, in the frame's -1..1)
+        card, (bx0, bx1, by0, by1) = shots.foot_card_at(t) if film is not None else (0.0, (0.0, 0.0, 0.0, 0.0))
+        if card > 0:
+            to_cam = rot.inverted()
+            res = bpy.context.scene.render
+            tan_x = self.cam.data.sensor_width / 2 / self.cam.data.lens
+            tan_y = tan_x * res.resolution_y / res.resolution_x
+
+            def under(p, wide, high):
+                """How far the thing at p (wide and high: metres across and up, at p) lies under the card: 1 on or
+                in it, down to 0 a twentieth of the frame clear of it."""
+                d = to_cam @ (p - eye)
+                if d.z >= 0:
+                    return 0.0
+                x, y = d.x / -d.z / tan_x, d.y / -d.z / tan_y
+                hx, hy = wide / 2 / -d.z / tan_x, high / 2 / -d.z / tan_y
+                out = max(bx0 - hx - x, x - bx1 - hx, by0 - hy - y, y - by1 - hy)
+                return min(max(1 - out / .1, 0.0), 1.0)
         hugging = []
         for x in self.distros:
             age = (film - x["seen"]) if film is not None else -1
@@ -1117,13 +1141,21 @@ class Sky:
                 bottom = at - up * FAR * math.radians(h) * .55
             else:
                 bottom = at
+            text = FAR * math.radians(.62 * (1 + .5 * hello if x["ob"] is None else 1))
+            dim = 1.0
+            if card > 0 and on > .01:
+                lies = under(bottom - up * text * .6, text * .5 * len(x["p"]["name"]), text * 1.2)   # its name
+                if x["ob"] is not None:
+                    lies = max(lies, under(at, FAR * math.radians(h * x["aspect"]), FAR * math.radians(h)))
+                dim = 1 - .8 * card * lies * (1 - hello)
+            if x["ob"] is not None:
+                x["strength"].default_value *= dim
             if x["label"] is not None:   # its name, always: under its logo, bright as it hugs, softer after
                 say = max(hello, .55) * on
-                text = FAR * math.radians(.62 * (1 + .5 * hello if x["ob"] is None else 1))
                 x["label"].rotation_quaternion = rot
                 x["label"].scale = (text, text, text)
                 x["label"].location = bottom - up * text * .15
-                x["name"].default_value = 2.2 * say * (1 + .6 * pulse)
+                x["name"].default_value = 2.2 * say * (1 + .6 * pulse) * dim
                 x["label"].hide_render = say < .02
                 on_top(x["label"], eye)
             ring = x["ring"]

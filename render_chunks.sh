@@ -6,7 +6,9 @@ set -u
 cd "$(dirname "$0")"
 start=$1 end=$2 pct=${3:-25} samples=${4:-16} out=${5:-frames} tries=0
 mkdir -p "renders/$out"
-have() { [ -s "renders/$out/$(printf 'f_%04d.png' "$1")" ]; }
+# a frame is there when it is whole: a PNG ends on its IEND chunk (a frame cut off mid-write does not)
+ok() { [ -s "$1" ] && [ "$(tail -c 8 "$1" | od -An -tx1 | tr -d ' \n')" = 49454e44ae426082 ]; }
+have() { ok "renders/$out/$(printf 'f_%04d.png' "$1")"; }
 while [ "$start" -le "$end" ]; do
   stop=$((start + 299 < end ? start + 299 : end))
   # --python-exit-code: an exception in the scene script must not pass for

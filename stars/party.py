@@ -136,6 +136,38 @@ def schedule():
     return out
 
 
+_LIGHTS = None
+
+
+def answer(tc):
+    """How the world answers the bursts, tc seconds into the party: (rgb, 0 to .5), the colour the horizon's glow
+    and the lock's halo lean toward, and how far. Each burst's colour dies away as exp(-4 t) from the moment it
+    bursts; the name in gold and the hearts after the shut leave the dawn as it is. Only the hue: lean() keeps the
+    light as bright as it was (the heartbeat alone moves the exposure)."""
+    global _LIGHTS
+    if _LIGHTS is None:
+        _LIGHTS = [(t, rgb) for t, kind, c, r, rgb in schedule() if kind not in ("letters", "heart")]
+    w, c = 0.0, [0.0, 0.0, 0.0]
+    for t, rgb in _LIGHTS:
+        a = tc - t
+        if -1e-6 <= a < 1.5:   # (a burst on a frame lights that frame)
+            e = math.exp(-4 * max(a, 0.0))
+            w += e
+            c = [c[i] + rgb[i] * e for i in range(3)]
+    if w <= 0:
+        return (0.0, 0.0, 0.0), 0.0
+    return tuple(x / w for x in c), .5 * (1 - math.exp(-w))
+
+
+def lean(rgb, toward, k):
+    """rgb moved k of the way toward toward's colour, as bright as it was (the same Rec. 709 luminance)."""
+    if k <= 0:
+        return tuple(rgb)
+    y = lambda c: .2126 * c[0] + .7152 * c[1] + .0722 * c[2]
+    s = y(rgb) / max(y(toward), 1e-6)
+    return tuple(a * (1 - k) + b * s * k for a, b in zip(rgb, toward))
+
+
 def sky(az, el):
     """A point in the sky this side of the stars, az and el in degrees from the dome's centre."""
     a, e = math.radians(az), math.radians(el)

@@ -20,12 +20,13 @@ they first asked, and a small face in the crowd at the end (who has no picture
 stays a star). Who sponsor it
 are among them, from the day they began, no bigger than anyone (a comment can
 be worth more than months of giving): a thin gold ring, and "sponsor" under
-their name as they arrive. And the platforms that took QtPass in, from
+their name as they arrive (one with no picture opens into initials too). And the platforms that took QtPass in, from
 macOS on its second day to Debian, Arch and Alpine, stand on the skyline in
 the order they did, each its own logo with its name under it: on the day,
 QtPass flies up to it from the rock and it lights up (rising into the picture
 if the skyline is at its edge), one thin ring in its colour rippling out, with
-an orchestra hit (and for Debian a rave whistle).
+an orchestra hit (and for Debian a rave whistle). Under a chapter's card the
+logos dim, so its lines read clear of them.
 
 The film runs on the people's clock: the years go by as fast as people
 arrive, so the seven years from 2019, quiet in the code, are as full in the
@@ -52,7 +53,8 @@ chapters:
     close on the lock, the machines try
     it and it turns them away at its rim; every person sends a line of light
     into its keyhole, it opens, and the sky goes up in fireworks, high over
-    the faces and never on them; the camera looks along the west of the crowd
+    the faces and never on them, the horizon and the lock's glow leaning
+    toward each burst's colour; the camera looks along the west of the crowd
     and then the east, and goes close on the open lock once more for the
     song's breath, before a salvo fills the sky; every face
     dances to the kick, each its own way, while it is open; the night warms
@@ -116,7 +118,8 @@ curves along the path they flew.
   in Blender's compositor and motion blur (`NOBLUR=1`: without)
 - `render_shots.sh`: renders the film shot by shot, one Blender session a
   shot, or only the shots named; on a crash (a GPU reset) it goes on after
-  the last frame saved
+  the last frame saved (a frame is written under a hidden name and takes its
+  own once whole, so a killed session leaves no half frame; finish.sh checks)
 - `render_chunks.sh`: the same in chunks of 300 frames, from any frame to any
 - `look.sh`: test views of one frame from fixed cameras
 - `cards.py`: Lato chapter and title cards, as transparent PNGs (their

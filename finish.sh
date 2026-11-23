@@ -9,12 +9,23 @@ frames=${1:-renders/frames}
 out=${2:-qtpass-world.mp4}
 crf=${CRF:-18}
 here=$(cd "$(dirname "$0")" && pwd)
+# every frame whole (a PNG ends on its IEND chunk): one cut off mid-write would pass into the film unseen
+python3 -c '
+import glob, os, sys
+def whole(p):
+    with open(p, "rb") as f:
+        f.seek(max(os.path.getsize(p) - 8, 0))
+        return f.read() == bytes.fromhex("49454e44ae426082")
+bad = [p for p in sorted(glob.glob(sys.argv[1] + "/f_*.png")) if not whole(p)]
+if bad:
+    sys.exit("broken frames, render them again: " + " ".join(bad[:20]) + (" ..." if len(bad) > 20 else ""))
+' "$frames"
 first=$(find "$frames" -name 'f_*.png' | sort | sed -n 1p)   # (head would end the pipe early: pipefail)
 read -r width height < <(ffprobe -v error -select_streams v:0 \
   -show_entries stream=width,height -of csv=s=x:p=0 "$first" | tr x ' ')
 sigma=$((width / 90))
 fps=${FPS:-24}
-fade=${FADE:-2}
+fade=${FADE:-2}   # (the song fades on its own, from 140.83 s to the last frame: audio.py FADE)
 nframes=$(find "$frames" -name 'f_*.png' | wc -l)
 audio=${AUDIO:-$here/audio.wav}
 start=${START:-0}

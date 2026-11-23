@@ -11,7 +11,9 @@ blender=${BLENDER:-$HOME/.local/bin/blender}   # BLENDER=/path/to/blender: anoth
 [ -x "$blender" ] || blender=$(command -v blender) || { echo "no blender: set BLENDER" >&2; exit 1; }
 shift $(( $# < 3 ? $# : 3 ))
 mkdir -p "renders/$out"
-have() { [ -s "renders/$out/$(printf 'f_%04d.png' "$1")" ]; }
+# a frame is there when it is whole: a PNG ends on its IEND chunk (a frame cut off mid-write does not)
+ok() { [ -s "$1" ] && [ "$(tail -c 8 "$1" | od -An -tx1 | tr -d ' \n')" = 49454e44ae426082 ]; }
+have() { ok "renders/$out/$(printf 'f_%04d.png' "$1")"; }
 python3 -c '
 import sys, shots
 want = set(sys.argv[1:])
@@ -24,8 +26,8 @@ for sh, t in zip(shots.SHOTS, shots.STARTS):
   while [ "$start" -le "$end" ] && have "$start"; do start=$((start + 1)); done
   while [ "$start" -le "$end" ]; do
     echo "$(date +%T) $name: frames $start-$end" >&2
-    # four hours is far beyond any healthy shot (the party, the longest, is 840 frames)
-    timeout 4h "$blender" -b --factory-startup --python-exit-code 1 -P build_scene.py -- \
+    # six hours is far beyond any healthy shot (the party, the longest, is 1,000 frames: about 4.5 h)
+    timeout 6h "$blender" -b --factory-startup --python-exit-code 1 -P build_scene.py -- \
         --pct "$pct" --samples "$samples" --anim --start "$start" --end "$end" --out "$out" \
         > "renders/shot_$name.log" 2>&1 < /dev/null
     status=$?

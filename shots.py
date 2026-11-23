@@ -439,7 +439,7 @@ cut("app",
 # it was shut and tried, now it is open and beating); and wide through the salvo, the shut and the end.
 # The close frames are worked out from the lock (padlock.py): aimed at its middle, at 47 mm the lock with its shackle
 # at the top of its jump (1.25 of its lift) fits the frame's height with a little to spare (at 50 it would not), and
-# at 44.5 so does the open lock with its heart at the top of a beat
+# at 44.5 so does the open lock: its swung shackle is the top of it (the heart, 6 % up at the top of a beat, has room)
 cut("party",
     (3, OPEN_BAR, [look(0, (118, -300, 30), 0, 33.9, 40), look((OPEN_BAR - 3) * BAR, (118, -296, 31), 0, 35.9, 47)], False),
     (OPEN_BAR + 2, OPEN_BAR + 4, [look(0, (118, -300, 30), -30, 30, 34), look(2 * BAR, (118, -300, 30), -30, 30, 34)], False),
@@ -1049,3 +1049,33 @@ def card_at(t):
             return 0.0
         return min((t - a) / fin if fin else 1.0, (b - t) / fout if fout else 1.0, 1.0)
     return max([(up(a, b, fin, fout), x) for a, b, fin, fout, x in _CARDS], default=(0.0, -1.0))
+
+
+_FEET = None
+
+
+def foot_card_at(t):
+    """(0..1, (left, right, bottom, top)): how much of a chapter's foot card (bottom left) is on screen at film
+    second t, and the box its lines and their shade cover, in the frame's -1..1 (left to right, bottom to top); the
+    skyline's logos dim under it (stars/sky.py update_distros)."""
+    global _FEET
+    if _FEET is None:
+        # as cards.py sets them: from 6 % of the width and 74 % of the height down, the year in Lato Light at 8 % of
+        # the height, a line 1.08 of it, the small lines at 5.5 %, 1.25 apart; a character about .022 and .0165 of
+        # the width (a little over the widest measured), and the shade round the glyphs, 3.5 % of the height
+        lines = lambda text: [line for line in text.split("\n") if line]
+        _FEET = []
+        for c in cards():
+            if c[2] != "foot":
+                continue
+            big, small = lines(c[3]), lines(c[4])
+            right = .06 + max([.022 * len(x) for x in big] + [.0165 * len(x) for x in small]) + .0175   # (the shade)
+            bottom = min(.74 + .08 * 1.08 * len(big) + .055 * 1.25 * len(small) + .035, 1.0)
+            _FEET.append((c[0], c[1], c[5], c[6], (2 * (.06 - .0175) - 1, 2 * right - 1,
+                                                   1 - 2 * bottom, 1 - 2 * (.74 - .035))))
+
+    def up(a, b, fin, fout):
+        if not a <= t < b:
+            return 0.0
+        return min((t - a) / fin if fin else 1.0, (b - t) / fout if fout else 1.0, 1.0)
+    return max([(up(a, b, fin, fout), box) for a, b, fin, fout, box in _FEET], default=(0.0, (0.0, 0.0, 0.0, 0.0)))

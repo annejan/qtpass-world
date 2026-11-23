@@ -629,8 +629,12 @@ class World:
         m = shots.mood(C.t_of(f))   # and every era its own colour
         MOOD["night"].default_value = (*[c * 1.8 for c in m["night"]], 1)   # a blue hour, not a black one
         alarm = shots.glitch(C.t_of(f))   # the CVE's few frames: an alarm-red sky
-        MOOD["horizon"].default_value = (*[c * m["glow"] * (1 - alarm) + r * 1.4 * alarm
-                                           for c, r in zip(m["horizon"], (1.0, .06, .1))], 1)
+        horizon = [c * m["glow"] * (1 - alarm) + r * 1.4 * alarm for c, r in zip(m["horizon"], (1.0, .06, .1))]
+        # the fireworks answered: the horizon's glow and the lock's halo lean toward each burst's colour as it goes
+        # off, and back as it dies; the hue only, never the light (outside the party: nothing, to the last bit)
+        burst, k = party.answer(tc) if tc >= 0 else ((0.0, 0.0, 0.0), 0.0)
+        MOOD["horizon"].default_value = (*party.lean(horizon, burst, k), 1)
+        self.finale.halo_colour.default_value = (*party.lean(padlock.HALO, burst, k), 1)
         MOOD["aurora"].default_value = m["aurora"]
         for k, sock in enumerate(MOOD["drift"]):
             sock.default_value = C.t_of(f) * (.06, .15)[k]
@@ -673,9 +677,15 @@ def main():
     bpy.app.handlers.frame_change_pre.append(on_frame)
 
     def render(f, path):
+        """Frame f to path, whole or not at all: Blender writes the PNG where it is told, so it goes to a hidden
+        name beside it first and takes its own name only once it is written. A run that is killed (a timeout, a GPU
+        reset, out of memory) leaves no half a frame that the next run would count as done."""
         s.frame_set(f)
-        s.render.filepath = path
+        part = os.path.join(os.path.dirname(path), "." + os.path.basename(path)[:-4] + ".part.png")
+        s.render.filepath = part
         bpy.ops.render.render(write_still=True)
+        os.replace(part, path)
+        print(f"Saved as: '{path}'", flush=True)   # (the render scripts go on after the last frame named in the log)
 
     if opts["save"]:
         f = int(opts["stills"].split(",")[0]) if opts["stills"] else 1
