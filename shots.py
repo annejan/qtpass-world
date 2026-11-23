@@ -948,48 +948,85 @@ def stats():
     return st
 
 
-CHAPTERS = {   # the chapter card of every shot of the people: (big line, small line), filled from stats()
-    "first": ("30 July 2014", "the first commit · the next evening, {evening_who}"),
-    "early": ("2014 – 2015", "{early} more people · v1.0.0 a year in"),
+CHAPTERS = {   # the chapter card of every shot of the people: (big line, small line), filled from stats(); a newline
+    # in the small line starts a second one, and each line is short enough to stand clear of the names
+    "first": ("30 July 2014", "the first commit\nthe next evening, {evening_who}"),
+    "early": ("2014 – 2015", "{early} more people\nv1.0.0 a year in"),
     "builders": ("2016 – 2018", "{builders} more people"),
-    "fixes": ("2019", "{fixes} new faces, each with a fix"),
-    "weblate": ("2019 – 2020", "QtPass opens on Weblate · {weblate} people, {weblate_languages} new languages"),
-    "wait": ("2021 – 2022", "{founder_wait} commits from its founder in two years · {wait} newcomers"),
-    "1.4": ("2023", "v1.4.0 at last · {in_2023} newcomers, more than any other year"),
-    "stay": ("2024 – 2025", "{stay} more · {still} of the {since} since 2019 are still here in 2026"),
+    "fixes": ("2019", "{fixes} new faces,\neach with a fix"),
+    "weblate": ("2019 – 2020", "Weblate opens\n{weblate} people, {weblate_languages} new languages"),
+    "wait": ("2021 – 2022", "{founder_wait} commits from its founder in two years\n{wait} newcomers"),
+    "1.4": ("2023", "v1.4.0 at last\na record {in_2023} newcomers"),   # (the record: stats() asserts it)
+    "stay": ("2024 – 2025", "{stay} more\n{still} of the {since} since 2019 are still here"),
     "machines": ("2026", "{machines_2026} machines arrive, and now they write"),
-    "everyone": ("2026", "{active_2026} people, {back_2026} of them back · {commits_2026:,} commits"),
+    "everyone": ("2026", "{active_2026} people, {back_2026} of them back\n{commits_2026:,} commits"),
 }
+APP_LINES = ("First-run\nwizard", "New password\ndialog", "Menu bar", "Profiles")   # the app's captures, in turn
+READ = 3.0   # words a second: a card is up for as long as it takes to read it
+
+
+def words(*lines):
+    """How many words a card asks to be read (a '·' or a '–' between two is not one)."""
+    return sum(1 for line in lines for w in line.split() if w not in ("·", "–"))
+
+
+def framed_at(t):
+    """Film second t on its frame: a card comes and goes with the picture's frames."""
+    return round(t * FPS) / FPS
+
+
+def next_cut(t):
+    """The film second of the first cut after film second t: inside its shot, or the next shot's start."""
+    f = C.frame_at(t) + 1
+    while f <= FILM_FRAMES and _CUT[f] != f:
+        f += 1
+    return C.t_of(f)
+
+
+def chapter(t0, big, small, layout):
+    """One card from film second t0: (start, end, layout, big line, small line, fade in, fade out). It comes in
+    over a beat and stays as long as it takes to read at READ words a second, two bars at least, then goes over a
+    beat. When that would run to within a beat of the next cut it ends on the cut instead, at once, with the
+    picture: no card lies across a cut, half faded, over the close faces of the next angle."""
+    cut = next_cut(t0)
+    end = t0 + max(BEAT + words(big, small) / READ + BEAT, 2 * BAR)
+    if end > cut - BEAT:
+        return (framed_at(t0), cut, layout, big, small, BEAT, 0.0)
+    return (framed_at(t0), framed_at(end), layout, big, small, BEAT, BEAT)
 
 
 def cards():
-    """(start, end, layout, big line, small line), in film seconds: a chapter for every shot of the people,
-    one line per capture of the app, and the name at the end of the party. Layouts: "lower" (a chapter, top left), "foot"
-    (the same, bottom left), "centre" and "low" (the logo and the name, mid-frame or in the lower half); a newline
-    in the small line starts a second one."""
+    """(start, end, layout, big line, small line, fade in, fade out), in film seconds: the name on the first frame,
+    a chapter for every shot of the people, one line per capture of the app, the CVE, and the name at the end of
+    the party. Layouts (cards.py): "low" (the name in the lower third), "lower" (top left), "foot" (bottom left),
+    "alert" and "aside" (the CVE and what it was, top right), "end" (the name, the site and the counts); a newline
+    in a line starts another. A fade of 0 is none: the card is there, or gone, at once."""
     s = stats()
     out = []
+    # what the film is, on its first frame (the chat's thumbnail): no fade in, so it stands on the black the
+    # picture comes up out of; it leaves on the second bar line, and the date comes after it
+    out.append((0.0, 2 * BAR, "low", "QtPass 2.0", "a password manager, and the {people} people who made it"
+                .format(**s), 0.0, 0.9))
     for name, (big, small) in CHAPTERS.items():
         i = NAMED[name]
-        # over a sky full of names the chapter stands at the foot of the frame, on the dark plain, and only for
-        # the chapter's first bars: then the people have the screen to themselves
-        end = STARTS[i] + min(SHOTS[i]["dur"], 2.5 * BAR) - 0.3
-        out.append((round(STARTS[i] + 0.4, 2), round(end, 2),
-                    "foot" if SHOTS[i]["opts"].get("sky") else "lower", big.format(**s), small.format(**s)))
-    app = start("app")   # what it all made: one line per capture on the screen, from cut to cut (APP_CUTS)
-    bars = (0,) + APP_CUTS + (APP_BARS,)
-    out += [(round(app + a * BAR + 0.3, 2), round(app + b * BAR - 0.3, 2), "lower", "QtPass 2.0", small)
-            for a, b, small in zip(bars, bars[1:], ("the first-run wizard", "the new password dialog", "a menu bar",
-                                                     "profiles"))]
-    t0 = cve_at()   # the CVE, red, for as long as the sky is a lattice and a little after
-    out.append((round(t0, 2), round(t0 + .75 * BAR, 2), "alert", CVE["id"],
-                f"{CVE['what']} · reported by {CVE['by']} · fixed in {CVE['fixed']}"))
-    party = start("party")   # the name, two bars after the shut, as the bells ring the chord once more
-    # it stays to the end, and goes to black with the picture (finish.sh): its own fade-out falls after the film
-    out.append((round(party + TITLE_BAR * BAR, 2), round(FILM_SECONDS + 1, 2), "low", "QtPass 2.0",
-                f"{s['people']} people · {s['asked']} more who opened an issue · {s['commits']:,} commits · "
-                f"{s['locales']} locales\n"
-                "a GUI for pass, the standard Unix password manager · qtpass.org"))
+        # over a sky full of names the chapter stands at the foot of the frame, on the dark plain, from the cut
+        # (the first shot's: after the name) to the shot's first cut inside it: then the people have the screen
+        t0 = 2 * BAR + 0.4 if name == "first" else STARTS[i]
+        out.append(chapter(t0, big.format(**s), small.format(**s), "foot" if SHOTS[i]["opts"].get("sky") else "lower"))
+    app = start("app")   # what it all made: one line per capture on the screen, top left on the world, cut to cut
+    out += [chapter(app + a * BAR, line, "QtPass 2.0" if a == 0 else "", "lower")
+            for a, line in zip((0,) + APP_CUTS, APP_LINES)]
+    last = out[-1]   # the last capture's goes as the screen does, into the party
+    out[-1] = last[:6] + (BEAT,)
+    t0 = cve_at()   # the CVE, red, top right, for as long as the sky is a lattice and a little after; what it was
+    out.append((t0, framed_at(t0 + .75 * BAR), "alert", CVE["id"], "", 0.04, 0.2))   # (comes and goes in frames)
+    out.append((t0, framed_at(t0 + 1.75 * BAR), "aside", "",   # under it, a bar longer: his face stays clear
+                f"{CVE['what']}\nreported by {CVE['by']}\nfixed in {CVE['fixed']}", 0.04, BEAT))
+    party = start("party")   # the name, two bars after the shut, as the bells ring the chord once more; the site on
+    # a line of its own, then who made it; it stays to the end, standing on black after the picture's fade (finish.sh)
+    out.append((framed_at(party + TITLE_BAR * BAR), FILM_SECONDS, "end", "QtPass 2.0",
+                f"qtpass.org\n{s['people']} people · {s['asked']} more who opened an issue · {s['locales']} locales",
+                0.9, 0.6))
     return sorted(out)
 
 
@@ -1002,8 +1039,13 @@ def card_at(t):
     edge, 1 its right); the planets' names keep out of its corner."""
     global _CARDS
     if _CARDS is None:
-        # widths as cards.py sets them: Lato at 7.5 % and 4.2 % of the frame's height
-        _CARDS = [(c[0], c[1], 2 * (0.06 + max(0.019 * len(c[3]), 0.0102 * len(c[4]))) - 1)
+        # widths as cards.py sets them: Lato at 6.5 % and 5.5 % of the frame's height, the longest line of each
+        wide = lambda text, k: max((k * len(line) for line in text.split("\n")), default=0.0)
+        _CARDS = [(c[0], c[1], c[5], c[6], 2 * (0.06 + max(wide(c[3], 0.0185), wide(c[4], 0.0155))) - 1)
                   for c in cards() if c[2] == "lower"]
-    return max([(min(max(min(t - a, b - t) / 0.9, 0.0), 1.0), x) for a, b, x in _CARDS],
-               default=(0.0, -1.0))
+
+    def up(a, b, fin, fout):
+        if not a <= t < b:
+            return 0.0
+        return min((t - a) / fin if fin else 1.0, (b - t) / fout if fout else 1.0, 1.0)
+    return max([(up(a, b, fin, fout), x) for a, b, fin, fout, x in _CARDS], default=(0.0, -1.0))

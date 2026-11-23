@@ -57,6 +57,11 @@ chapters:
     to a rose dawn; it locks again, and an ember of their light stays in the
     keyhole
 
+The film opens on its name, on the black the first star comes up out of, and
+ends on it, with qtpass.org on a line of its own, standing on black after the
+picture has gone. Each chapter's card stays as long as it takes to read, and
+leaves at the shot's first cut.
+
 The song (`audio.py`) is happy 90s rave at 144 beats a minute, somewhere
 between Giorgio Moroder and Armin van Buuren with the Party Animals, the
 Chemical Brothers, Daft Punk, Orbital, Basement Jaxx and Underworld at the
@@ -108,11 +113,15 @@ curves along the path they flew.
   the last frame saved
 - `render_chunks.sh`: the same in chunks of 300 frames, from any frame to any
 - `look.sh`: test views of one frame from fixed cameras
-- `cards.py`: Lato chapter and title cards, as transparent PNGs
+- `cards.py`: Lato chapter and title cards, as transparent PNGs (their
+  words and times: `shots.cards()`)
 - `audio.py`: the song
-- `finish.sh`: grain, fades, cards and song into an MP4 (`BAKED=1`: the
-  frames have Blender's look already; without it, it adds bloom and a
-  vignette of its own, as for the earlier films)
+- `finish.sh`: grain, fades, cards and song into an MP4 in BT.709, tagged so
+  (`BAKED=1`: the frames have Blender's look already, and it only lifts the
+  shadows; without it, it adds bloom and a vignette of its own, as for the
+  earlier films)
+- `lift.py`: the shadow lift, a 3D LUT for `finish.sh`: the near-black skies
+  up so the chapters' colours show, the hue kept, nothing brighter moved
 
 ## Pipeline
 
