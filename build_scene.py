@@ -3,6 +3,7 @@
 system of its classes), all on one clock (clock.py) and cut to one song.
 
 blender -b --factory-startup -P build_scene.py -- [--stills 300,1100]
+        [--check 1,2600]   (set those frames, and the motion blur's steps round them, and render nothing)
         [--anim --start N --end M [--step 4]] [--pct 25] [--samples 16] [--out frames]
         [--res 4320x2160]   (the frame at 100 %: 2:1; 3840x1608 for scope, 3840x2160 for 16:9)
 
@@ -637,7 +638,7 @@ def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     opts = {"pct": 25, "stills": "", "anim": False, "samples": 16,
             "start": 1, "end": shots.FILM_FRAMES, "out": "frames", "save": "",
-            "prefix": "still", "step": 1, "res": "4320x2160"}
+            "prefix": "still", "step": 1, "res": "4320x2160", "check": ""}
     i = 0
     while i < len(argv):
         k = argv[i].lstrip("-")
@@ -672,6 +673,10 @@ def main():
         f = int(opts["stills"].split(",")[0]) if opts["stills"] else 1
         s.frame_set(f)
         bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, opts["save"]))
+    for f in [int(v) for v in opts["check"].split(",") if v]:   # a test of the code without the GPU
+        for sub in (-.25, .25, 0):
+            s.frame_set(f + (sub < 0) * -1, subframe=sub % 1)
+        print(f"check f{f}: ok", flush=True)
     for f in [int(v) for v in opts["stills"].split(",") if v]:
         render(f, os.path.join(HERE, "renders", f"{opts['prefix']}_{f:04d}.png"))
     if opts["anim"]:
