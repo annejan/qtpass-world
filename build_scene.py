@@ -29,6 +29,9 @@ from stars import screen  # noqa: E402
 from stars import sky as stars  # noqa: E402
 
 FPS, FRAMES = C.FPS, C.FRAMES
+# the cuts whose motion blur runs across them, from the shot before: a whip into a drop's first hit, its flash on
+# the cut frame (the drops into 2019 and into everyone). Every other cut is clean (main(): on_frame)
+WHIP = {601, 1881}
 
 # Where everything stands: see shots.py.
 CITY_AT, CITY_SCALE = shots.CITY_AT, shots.CITY_SCALE
@@ -656,8 +659,13 @@ def main():
 
     def on_frame(scene, depsgraph=None):
         """The scene's frame is the film's: set the world for it, and for each step of motion blur (EEVEE moves
-        the frame a little before and after, and back); the same frame twice running, only once."""
+        the frame a little before and after, and back); the same frame twice running, only once. A step before
+        the cut that the frame is on is the cut's own frame: a cut is clean, no smear across two cameras and two
+        clocks (but on a WHIP)."""
         f = scene.frame_current + scene.frame_subframe
+        n = int(f + .5)   # the frame being made: the steps are a quarter frame either side of it
+        if n not in WHIP:
+            f = max(f, shots.cut_frame(n))
         if w.last != f:
             w.last = f
             w.update(f)

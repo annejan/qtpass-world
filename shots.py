@@ -511,6 +511,33 @@ def shot_index(t):
     return min(max(bisect.bisect_right(STARTS, t) - 1, 0), len(SHOTS) - 1)
 
 
+def angle_at(sh, dt):
+    """The cut-away shot sh is on dt seconds in, or None: from the frame on its bar line to the one before the next
+    (with a microsecond's give: a frame's time a hair under its bar line would put the cut a frame late)."""
+    return next((a for a in sh.get("angles", ()) if a["t0"] <= dt + 1e-6 < a["t1"]), None)
+
+
+def _framings():
+    """For every film frame, the first frame of the shot or cut-away it is in: the frame its cut is on."""
+    out, last = [1], None   # (index 0: no frame)
+    for f in range(1, FILM_FRAMES + 2):
+        t = C.t_of(f)
+        i = shot_index(t)
+        a = angle_at(SHOTS[i], t - STARTS[i])
+        key = (i, SHOTS[i].get("angles", []).index(a) if a else -1)
+        out.append(f if key != last else out[-1])
+        last = key
+    return out
+
+
+_CUT = _framings()
+
+
+def cut_frame(frame):
+    """The frame of the last cut at or before a (whole) film frame: the first frame of its shot or cut-away."""
+    return _CUT[min(max(int(frame), 1), FILM_FRAMES + 1)]
+
+
 def world_sec(t):
     """The world's second at film second t."""
     i = shot_index(t)
@@ -660,14 +687,26 @@ def _hand(t, amp, seed):
 _BEATS = None
 
 
+def framed(t):
+    """A time within a hundredth of a frame of a frame's own is that frame's, exactly: beats.json keeps four decimals,
+    and 31.6667 s, a hair after f761's 31.66666 s, would be seen a frame late (_since). An open hat half a frame off
+    stays where it is."""
+    k = round(t * FPS)
+    return k / FPS if abs(t * FPS - k) < .01 else t
+
+
 def beats():
     """What the song plays that the picture dances to (audio.py writes beats.json): kicks, open hats, the drops'
     hits and the lasers, in film seconds. Empty if the song has not been made yet."""
     global _BEATS
     if _BEATS is None:
         path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "beats.json")
-        _BEATS = json.load(open(path)) if os.path.exists(path) else {"kick": [], "hat": [], "hit": [], "laser": []}
-        _BEATS["laser_t"] = [t for t, _ in _BEATS["laser"]]
+        b = json.load(open(path)) if os.path.exists(path) else {"kick": [], "hat": [], "hit": [], "laser": []}
+        for k in ("kick", "hat", "hit"):
+            b[k] = [framed(t) for t in b[k]]
+        b["laser"] = [[framed(t), pan] for t, pan in b["laser"]]
+        b["laser_t"] = [t for t, _ in b["laser"]]
+        _BEATS = b
     return _BEATS
 
 
@@ -745,9 +784,8 @@ def camera(frame):
     tgt = _track(space, keys, 2, dt, wf, STARTS[i])
     lens = _hermite(ts, [k[3] for k in keys], dt)
     fstop = _hermite(ts, [k[4] for k in keys], dt)
-    # a cut-away: its own camera, the shot's clock; from the frame on its bar line to the one before the next (with
-    # a microsecond's give: a frame's time a hair under its bar line would put the cut a frame late)
-    angle = next((a for a in sh.get("angles", ()) if a["t0"] <= dt + 1e-6 < a["t1"]), None)
+    # a cut-away: its own camera, the shot's clock (angle_at)
+    angle = angle_at(sh, dt)
     if angle:
         lt, ak = dt - angle["t0"], angle["keys"]
         ats = [k[0] for k in ak]
@@ -768,7 +806,7 @@ def camera(frame):
     kick = math.exp(-kick_age / .09)
     hat_age, hat_n = _since(B["hat"], t)
     hit = math.exp(-_since(B["hit"], t)[0] / .25)
-    lasers = [(t - lt_, pan, j) for j, (lt_, pan) in enumerate(B["laser"]) if 0 <= t - lt_ < .35]
+    lasers = [(t - lt_, pan, j) for j, (lt_, pan) in enumerate(B["laser"]) if -1e-6 <= t - lt_ < .35]
     f = min(max(int(frame), 1), FILM_FRAMES + 1)
     return {
         "cam": tuple(cam[a] + hc[a] for a in range(3)),

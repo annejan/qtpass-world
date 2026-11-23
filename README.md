@@ -76,7 +76,9 @@ chapter, for mixing.
 All of the picture is made in Blender (EEVEE): the look (fog glow, anamorphic
 streaks on what burns brightest, a little colour fringe, a vignette) in its
 compositor; real shafts where the city's searchlights cross the ground mist;
-motion blur, with the shutter open half the frame; and the fireworks in
+motion blur, with the shutter open half the frame (a cut is clean: the
+blur does not reach back across it into the shot before, but on the first
+hits of two drops, where it whips into the flash); and the fireworks in
 Geometry Nodes: every spark of the night is a point, made once, and a node
 tree works out where each one is at any moment and draws the live ones as
 curves along the path they flew.
