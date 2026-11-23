@@ -16,6 +16,9 @@ AT = (115.0, -150.0, 44.0)     # the screen's middle: this side of the town and 
 WIDE = 96.0                    # metres; the captures are 3:2
 CUTS = tuple(b * shots.BAR for b in shots.APP_CUTS)   # seconds at which the next capture starts: on the bar lines
 END = shots.SHOTS[shots.NAMED["app"]]["dur"]           # and the shot's end, where the last one stops
+GAMMA = 2.4    # the capture's light, before it is shown: white stays white, and the greys under it go down, so the
+               # view's roll-off does not flatten the UI (a field 195 against its window 180, not 195 against 189)
+GONE = .5      # seconds the screen takes to go at the shot's end: the last capture (profiles) is typed out first
 
 
 class Screen:
@@ -28,7 +31,10 @@ class Screen:
         out = node(nt, "ShaderNodeOutputMaterial", (600, 0))
         self.tex = node(nt, "ShaderNodeTexImage", (-200, 0))
         em = node(nt, "ShaderNodeEmission", (200, -100))
-        nt.links.new(self.tex.outputs["Color"], em.inputs["Color"])
+        curve = node(nt, "ShaderNodeGamma", (0, -100))
+        curve.inputs["Gamma"].default_value = GAMMA
+        nt.links.new(self.tex.outputs["Color"], curve.inputs["Color"])
+        nt.links.new(curve.outputs["Color"], em.inputs["Color"])
         tr = node(nt, "ShaderNodeBsdfTransparent", (200, 100))
         mix = node(nt, "ShaderNodeMixShader", (400, 0))
         nt.links.new(tr.outputs[0], mix.inputs[1])
@@ -57,7 +63,7 @@ class Screen:
             if self.image is not None:
                 bpy.data.images.remove(self.image)
             self.image = image
-        up = min(max(t / .9, 0.0), 1.0) * min(max((END - t) / .8, 0.0), 1.0)   # it comes on, and goes by the cut
+        up = min(max(t / .9, 0.0), 1.0) * min(max((END - t) / GONE, 0.0), 1.0)   # it comes on, and goes by the cut
         up = up * up * (3 - 2 * up)
         self.ob.hide_render = up <= 0
         self.there.default_value = .96 * up

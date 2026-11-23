@@ -365,10 +365,11 @@ SHOTS = [
         look(0.0, (244, -232, 7), 14, 21, 18),
         look(6 * BAR, (226, -250, 15), 18, 23, 18)],
         {"dance": 1.0, "exposure": 0.6, "sky": True, "now": True, "hello": 1.25}),
-    # what it made: QtPass 2.0 itself, on a screen over the plain
+    # what it made: QtPass 2.0 itself, on a screen over the plain; from the plain, in on it as the first capture
+    # plays (the wizard) and to its right, so that its line has the dark land on the left (cut("app") for the rest)
     shot("app", APP_BARS, [(0.0, 134.0), (APP_BARS * BAR, 136.0)], "world", [
         (0.0, (118, -335, 26), (115, -150, 43), 30, 0),
-        (APP_BARS * BAR, (112, -305, 30), (115, -150, 44), 30, 0)],
+        (APP_CUTS[0] * BAR, (83.6, -278.6, 36.9), (90.3, -150, 43.6), 30, 0)],
         {"dance": 0.15, "exposure": 0.6, "releases": False, "quiet": True, "screen": True}),
     # the party: up into the sky, where the stars are the people who made it; the lock opens for them
     shot("party", OUT_BAR, [(0.0, 179.9), (OUT_BAR * BAR, 179.98)], "world", [
@@ -383,12 +384,24 @@ NAMED = {sh["name"]: i for i, sh in enumerate(SHOTS)}
 
 
 def cut(name, *angles):
-    """Cut away within a shot, its clock running on: (from bar, to bar, camera keys from the cut, follow), where
-    follow turns the camera to whoever is arriving."""
-    SHOTS[NAMED[name]]["angles"] = [{"t0": b0 * BAR, "t1": b1 * BAR, "keys": keys, "follow": follow}
-                                    for b0, b1, keys, follow in angles]
+    """Cut away within a shot, its clock running on: (from bar, to bar, camera keys from the cut, follow[, glide]),
+    where follow turns the camera to whoever is arriving, and glide has it move from its first key to its last
+    without the ease at either end: under way on the cut in, and still moving on the cut out (_hermite)."""
+    SHOTS[NAMED[name]]["angles"] = [{"t0": a[0] * BAR, "t1": a[1] * BAR, "keys": a[2], "follow": a[3],
+                                     "glide": len(a) > 4 and a[4]} for a in angles]
 
 
+# 2016 - 2018 opens low on the plain, near the wall, the world in front of the sky: the lit front of the rock in
+# frame, the lines landing on it, the wall sliding past the dome as the camera goes east with the front; then up
+# to the master. It glides (cut()), so it is still moving when it cuts
+cut("builders",
+    (0, 2, [look(0, (42, -112, 2), A_BUILD - 7, 19.5, 21), look(2 * BAR, (60, -106, 3), A_BUILD - 3, 20, 21)], False,
+     True))
+# the machines: one bar close in on the patch of sky where four of them are at once, Henk de Bot named and
+# CodeRabbit, Harrie de Bot and CodeAnt AI arriving (aimed from their paths, stars/sky.py, so that all four and their
+# names stay in the frame through the bar; at 36 mm they would come within a degree of its top and bottom)
+cut("machines",
+    (3, 4, [look(0, (155, -256, 6.5), 6.0, 31.7, 34), look(BAR, (156, -255, 7), 7.0, 32.2, 35)], False))
 # the drops cut every bar or two: close on the newcomers, low under the wall, the planets, the town, the crowd
 cut("fixes",
     (2, 3, [look(0, (96, -250, 1.5), A_FIXES, 27, 18), look(BAR, (98, -251, 1.8), A_FIXES + 1, 27.5, 18)], False))
@@ -406,16 +419,19 @@ cut("everyone",
     (2, 3, [(0, (150, -175, 22), (196, -62, 22), 24, 0), (BAR, (158, -170, 24), (196, -62, 24), 24, 0)], False),
     (3, 4, [look(0, (150, -262, 4), 12, 38, 44), look(BAR, (152, -260, 4.5), 12, 38, 47)], False),
     (4, 5, [look(0, (230, -240, 8), A_2026, 28, 55), look(BAR, (229, -241, 8.5), A_2026 + 1, 28, 56)], True))
-# the app: a cut at each new capture on the screen, on its bar line: the wizard on the wide, close on the new
-# password dialog, low and aside with the town and the eruption behind it for the menu bar, close on the profiles
-_ab = (0,) + APP_CUTS + (APP_BARS,)   # its captures, bar to bar
+# the app: a cut at each new capture on the screen, on its bar line, each framed so the capture reads: from the
+# east and low, a medium on the new password dialog, pushing in; from the west and high, close on the menu bar and
+# its menus, drifting along it; from the front, a medium on profiles, easing back as the screen goes. The screen
+# stands right of the middle in all of them, the world to its left, under the capture's line (cards()), and it
+# is never edge to edge: its light is not the brightest in the film (stars/screen.py)
+_ab = APP_CUTS + (APP_BARS,)   # its captures after the first, bar to bar
 cut("app",
-    (_ab[1], _ab[2], [(0, (115, -232, 42.5), (115, -150, 44), 30, 0),
-                     ((_ab[2] - _ab[1]) * BAR, (115, -223, 43.5), (115, -150, 44), 31, 0)], False),
-    (_ab[2], _ab[3], [(0, (44, -238, 14), (108, -150, 40), 27, 0),
-                     ((_ab[3] - _ab[2]) * BAR, (54, -244, 16), (108, -150, 41), 27, 0)], False),
-    (_ab[3], _ab[4], [(0, (127, -224, 41), (111, -150, 45), 34, 0),
-                     ((_ab[4] - _ab[3]) * BAR, (122, -231, 42), (111, -150, 45), 33, 0)], False))
+    (_ab[0], _ab[1], [(0, (120.8, -276.7, 34.0), (93.9, -150, 43.1), 32, 0),
+                     ((_ab[1] - _ab[0]) * BAR, (124.4, -269.4, 34.4), (94.6, -150, 43.0), 32, 0)], False),
+    (_ab[1], _ab[2], [(0, (64.9, -220.7, 62.9), (77.3, -150, 60.3), 32, 0),
+                     ((_ab[2] - _ab[1]) * BAR, (71.2, -226.4, 63.4), (80.6, -150, 60.7), 32, 0)], False),
+    (_ab[2], _ab[3], [(0, (96.8, -283.5, 58.9), (92.2, -150, 44.9), 34, 0),
+                     ((_ab[3] - _ab[2]) * BAR, (93.0, -299.5, 60.5), (90.4, -150, 44.8), 34, 0)], False))
 # the party, bar by bar: wide as the lock comes and the faces bloom (0-3); close on the lock while the machines try it
 # and the people open it, pushing in and tilting up to the lifted shackle (3-7), and out to the wide on the downbeat
 # it swings open, from the same place, into the flash; the crowd's west wing (9-11) and its east (11-13), still
@@ -443,7 +459,9 @@ def start(name):
 OPEN_END = 0.0   # this cut does not run time back first
 
 
-def _hermite(ts, vs, t):
+def _hermite(ts, vs, t, glide=False):
+    """The camera's path through its keys: a smooth curve that eases from rest at the first key and to rest at the
+    last; with glide, it is already moving at the first and still moving at the last (as fast as to the next key)."""
     n = len(ts)
     i = min(max(bisect.bisect_right(ts, t) - 1, 0), n - 2)
     t0, t1 = ts[i], ts[i + 1]
@@ -451,7 +469,10 @@ def _hermite(ts, vs, t):
 
     def slope(j):
         if j <= 0 or j >= n - 1:
-            return 0.0
+            if not glide:
+                return 0.0
+            j0 = min(max(j, 0), n - 2)
+            return (vs[j0 + 1] - vs[j0]) / (ts[j0 + 1] - ts[j0])
         return (vs[j + 1] - vs[j - 1]) / (ts[j + 1] - ts[j - 1])
 
     m0, m1 = slope(i) * (t1 - t0), slope(i + 1) * (t1 - t0)
@@ -589,9 +610,9 @@ def meets(w):
     return on_grid(film(w), 4)
 
 
-def _track(space, keys, idx, t, frame, start):
+def _track(space, keys, idx, t, frame, start, glide=False):
     """One of camera (idx 1) or target (idx 2), in world metres, at film
-    second t into the shot and the world's frame."""
+    second t into the shot and the world's frame (glide: _hermite)."""
     ts = [k[0] for k in keys]
     p = []
     for a in range(3):
@@ -606,7 +627,7 @@ def _track(space, keys, idx, t, frame, start):
                 else:
                     v -= CANYON.cursor_x(world_sec(start + k[0]) * FPS + 1)
             vals.append(v)
-        p.append(_hermite(ts, vals, t))
+        p.append(_hermite(ts, vals, t, glide))
     if space == "world":
         return tuple(p)
     if space == "canyon":
@@ -724,16 +745,19 @@ def camera(frame):
     tgt = _track(space, keys, 2, dt, wf, STARTS[i])
     lens = _hermite(ts, [k[3] for k in keys], dt)
     fstop = _hermite(ts, [k[4] for k in keys], dt)
-    angle = next((a for a in sh.get("angles", ()) if a["t0"] <= dt < a["t1"]), None)
-    if angle:   # a cut-away: its own camera, the shot's clock
+    # a cut-away: its own camera, the shot's clock; from the frame on its bar line to the one before the next (with
+    # a microsecond's give: a frame's time a hair under its bar line would put the cut a frame late)
+    angle = next((a for a in sh.get("angles", ()) if a["t0"] <= dt + 1e-6 < a["t1"]), None)
+    if angle:
         lt, ak = dt - angle["t0"], angle["keys"]
         ats = [k[0] for k in ak]
-        cam = _track("world", ak, 1, lt, wf, STARTS[i] + angle["t0"])
-        tgt = _track("world", ak, 2, lt, wf, STARTS[i] + angle["t0"])
+        g = angle["glide"]
+        cam = _track("world", ak, 1, lt, wf, STARTS[i] + angle["t0"], g)
+        tgt = _track("world", ak, 2, lt, wf, STARTS[i] + angle["t0"], g)
         if angle["follow"]:
             tgt = follow(t, tgt)
-        lens = _hermite(ats, [k[3] for k in ak], lt)
-        fstop = _hermite(ats, [k[4] for k in ak], lt)
+        lens = _hermite(ats, [k[3] for k in ak], lt, g)
+        fstop = _hermite(ats, [k[4] for k in ak], lt, g)
     h = opts.get("hand", 0.0) * (CANYON_SCALE if space == "canyon" else 1.0)
     hc, ht = _hand(t, h, i), _hand(t, h * 0.6, i + 9)
     # the beat: a flash and a push in on every kick, a bigger one on a drop's hit, as much as the shot dances; a shot

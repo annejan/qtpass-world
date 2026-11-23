@@ -34,16 +34,19 @@ chapters:
 
 1. 30 July 2014: the first commit, and the next evening the first collaborator
 2. 2014 – 2015: 23 more, v1.0.0
-3. 2016 – 2018: 39 more
+3. 2016 – 2018: 39 more, opening low on the plain by the wall, the rock in
+   front of the sky
 4. 2019: eight new faces, each with a fix
 5. 2019 – 2020: QtPass opens on Weblate, 30 people and 10 new languages
 6. 2021 – 2022: ten commits from its founder in two years, 14 newcomers
 7. 2023: v1.4.0 at last, and more newcomers than in any other year
 8. 2024 – 2025: eight more; 12 of the 84 are still here in 2026
-9. 2026: the machines arrive
+9. 2026: the machines arrive, and for a bar the camera is close on four of
+   them at once
 10. 2026: everyone at once; who came back this year opens again into a face
 11. what it made: QtPass 2.0 itself, on a screen over the plain: four of the
-    captures on qtpass.org, two bars each
+    captures on qtpass.org, two bars each, each framed close enough to read
+    and with the world beside it
 12. the party: everyone's face in the sky, each name under its face (or over or
     beside it, where under it would lie on another) and clear of the others;
     close on the lock, the machines try
