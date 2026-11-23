@@ -122,7 +122,8 @@ def halo_material(name, rgb=None, thin=.035):
     nt.links.new(em.outputs[0], mix.inputs[2])
     nt.links.new(mix.outputs[0], out.inputs[0])
     return m, em.inputs["Strength"]
-WAVES = (13, 14)    # bars into the party in which a stadium wave runs through the crowd: west to east, and back
+# bars into the party in which a stadium wave runs through the crowd, west to east and back: the last two before the shut
+WAVES = (shots.SHUT_BAR - 2, shots.SHUT_BAR - 1)
 
 
 def on_top(ob, eye):
@@ -748,7 +749,7 @@ class Sky:
         from mathutils import Vector
         t = C.t_of(film) if film is not None else 0.0
         party = (t - shots.start("party")) / shots.BAR
-        gone = 1 - min(max((party - 12.4) / .6, 0.0), 1.0)   # out of the end title's way
+        gone = 1 - min(max((party - shots.TITLE_BAR + .6) / .6, 0.0), 1.0)   # out of the end title's way
         if shots.SHOTS[shots.shot_index(t)]["opts"].get("screen"):
             gone = 0.0   # and not over the app's screen: drawn over everything, they would be
         pulse = beat["dance"] * beat["kick"] if beat and party >= 0 else 0.0

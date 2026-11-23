@@ -39,7 +39,8 @@ chapters:
 8. 2024 – 2025: eight more; 12 of the 84 are still here in 2026
 9. 2026: the machines arrive
 10. 2026: everyone at once
-11. what it made: QtPass 2.0 itself, on a screen over the plain
+11. what it made: QtPass 2.0 itself, on a screen over the plain: four of the
+    captures on qtpass.org, two bars each
 12. the party: everyone's face in the sky; the machines try the lock and it
     says no; every person sends it a line of light, it opens, and the sky goes
     up in fireworks

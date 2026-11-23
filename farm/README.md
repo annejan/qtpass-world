@@ -67,8 +67,8 @@ fout gaat.
 | `early` | 160 | | `stay` | 160 |
 | `builders` | 240 | | `machines` | 240 |
 | `fixes` | 160 | | `everyone` | 240 |
-| `weblate` | 320 | | `app` | 480 |
-| `wait` | 160 | | `party` | 840 |
+| `weblate` | 320 | | `app` | 320 |
+| `wait` | 160 | | `party` | 1000 |
 
 Een verdeling over drie machines, ongeveer even lang:
 

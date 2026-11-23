@@ -8,11 +8,14 @@ import os
 
 import bpy
 
+import shots
+
 from .sky import HERE, node, quad
 
 AT = (115.0, -150.0, 44.0)     # the screen's middle: this side of the town and its searchlights
 WIDE = 96.0                    # metres; the captures are 3:2
-CUTS = (5.0, 10.0, 14.0)       # seconds at which the next capture starts
+CUTS = tuple(b * shots.BAR for b in shots.APP_CUTS)   # seconds at which the next capture starts: on the bar lines
+END = shots.SHOTS[shots.NAMED["app"]]["dur"]           # and the shot's end, where the last one stops
 
 
 class Screen:
@@ -45,17 +48,17 @@ class Screen:
         if t < 0 or not self.frames:
             self.ob.hide_render = True
             return
-        last = len(self.frames) / 24
-        k = min(max(int((t - .6) * 24), 0), len(self.frames) - 1)
+        # the captures run from the shot's first frame, two bars each (stars/app_frames.sh), so a new one comes
+        # up on the frame the camera cuts to it
+        k = min(max(int(t * 24 + 1e-3), 0), len(self.frames) - 1)
         image = bpy.data.images.load(self.frames[k], check_existing=True)
         if image is not self.image:
             self.tex.image = image
             if self.image is not None:
                 bpy.data.images.remove(self.image)
             self.image = image
-        up = min(max(t / .9, 0.0), 1.0) * min(max((last + 1.0 - t) / .8, 0.0), 1.0)   # it comes on, and goes
+        up = min(max(t / .9, 0.0), 1.0) * min(max((END - t) / .8, 0.0), 1.0)   # it comes on, and goes by the cut
         up = up * up * (3 - 2 * up)
-        dip = min([abs(t - .6 - c) / .25 for c in CUTS] + [1.0])                       # a blink at every cut
         self.ob.hide_render = up <= 0
         self.there.default_value = .96 * up
-        self.level.default_value = 1.15 * up * (.35 + .65 * dip)
+        self.level.default_value = 1.15 * up

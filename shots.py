@@ -77,8 +77,10 @@ def from_follow(k, p, frame):
 BPM = 144
 BEAT = 60.0 / BPM
 BAR = 4 * BEAT
-OPEN_BAR, SHUT_BAR = 7, 15   # bars into the party: the lock swings open, and snaps shut (stars/party.py)
+OPEN_BAR, SHUT_BAR = 7, 19   # bars into the party: the lock swings open, and snaps shut (stars/party.py)
 OUT_BAR = SHUT_BAR + 6       # and the film ends: six bars for the gold to rain down, the chord to ring out, and the fade
+TITLE_BAR = SHUT_BAR + 2     # the name comes up over the party, as the bells ring the chord once more (cards())
+APP_BARS, APP_CUTS = 8, (2, 4, 6)   # the app: eight bars, a capture every two, each on a bar line (stars/screen.py)
 
 
 def on_grid(t, per_beat=2):
@@ -362,9 +364,9 @@ SHOTS = [
         look(6 * BAR, (226, -250, 15), 18, 23, 18)],
         {"dance": 1.0, "exposure": 0.6, "sky": True, "now": True}),
     # what it made: QtPass 2.0 itself, on a screen over the plain
-    shot("app", 12, [(0.0, 134.0), (12 * BAR, 136.0)], "world", [
+    shot("app", APP_BARS, [(0.0, 134.0), (APP_BARS * BAR, 136.0)], "world", [
         (0.0, (118, -335, 26), (115, -150, 43), 30, 0),
-        (12 * BAR, (112, -305, 30), (115, -150, 44), 30, 0)],
+        (APP_BARS * BAR, (112, -305, 30), (115, -150, 44), 30, 0)],
         {"dance": 0.15, "exposure": 0.6, "releases": False, "quiet": True, "screen": True}),
     # the party: up into the sky, where the stars are the people who made it; the lock opens for them
     shot("party", OUT_BAR, [(0.0, 179.9), (OUT_BAR * BAR, 179.98)], "world", [
@@ -400,16 +402,24 @@ cut("everyone",
     (2, 3, [(0, (150, -175, 22), (196, -62, 22), 24, 0), (BAR, (158, -170, 24), (196, -62, 24), 24, 0)], False),
     (3, 4, [look(0, (150, -262, 4), 18, 42, 20), look(BAR, (152, -260, 4.5), 22, 43, 20)], False),
     (4, 5, [look(0, (230, -240, 8), A_2026, 28, 55), look(BAR, (229, -241, 8.5), A_2026 + 1, 28, 56)], True))
-# the app: a cut at each new capture on the screen: close on the new password dialog, low and aside with the town
-# and the eruption behind it, close on the profiles, and wide again for the last of it
+# the app: a cut at each new capture on the screen, on its bar line: the wizard on the wide, close on the new
+# password dialog, low and aside with the town and the eruption behind it for the menu bar, close on the profiles
+_ab = (0,) + APP_CUTS + (APP_BARS,)   # its captures, bar to bar
 cut("app",
-    (3, 6, [(0, (115, -232, 42.5), (115, -150, 44), 30, 0), (3 * BAR, (115, -223, 43.5), (115, -150, 44), 31, 0)], False),
-    (6, 8, [(0, (44, -238, 14), (108, -150, 40), 27, 0), (2 * BAR, (54, -244, 16), (108, -150, 41), 27, 0)], False),
-    (9, 11, [(0, (127, -224, 41), (111, -150, 45), 34, 0), (2 * BAR, (122, -231, 42), (111, -150, 45), 33, 0)], False))
+    (_ab[1], _ab[2], [(0, (115, -232, 42.5), (115, -150, 44), 30, 0),
+                     ((_ab[2] - _ab[1]) * BAR, (115, -223, 43.5), (115, -150, 44), 31, 0)], False),
+    (_ab[2], _ab[3], [(0, (44, -238, 14), (108, -150, 40), 27, 0),
+                     ((_ab[3] - _ab[2]) * BAR, (54, -244, 16), (108, -150, 41), 27, 0)], False),
+    (_ab[3], _ab[4], [(0, (127, -224, 41), (111, -150, 45), 34, 0),
+                     ((_ab[4] - _ab[3]) * BAR, (122, -231, 42), (111, -150, 45), 33, 0)], False))
+# the party: wide as the lock comes and the faces bloom; close on the lock while the machines try it and the people
+# open it, out to the wide on the downbeat it swings open; the crowd's west wing and its east, two bars each, the
+# whole crowd in frame; and close on the open lock again for the bar the song breaks on, before the salvo and the shut
 cut("party",
-    (9, 10, [look(0, (118, -300, 30), -27, 31, 36), look(BAR, (118, -299, 30.5), -26, 31.5, 37)], False),
-    (10, 11, [look(0, (118, -300, 30), 27, 31, 36), look(BAR, (118, -299, 30.5), 26, 31.5, 37)], False),
-    (11, 13, [look(0, (118, -300, 30), 0, 36.5, 44), look(2 * BAR, (118, -296, 31), 0, 36.5, 49)], False))
+    (3, OPEN_BAR, [look(0, (118, -300, 30), 0, 36.5, 40), look((OPEN_BAR - 3) * BAR, (118, -296, 31), 0, 36.5, 50)], False),
+    (OPEN_BAR + 2, OPEN_BAR + 4, [look(0, (118, -300, 30), -30, 30, 34), look(2 * BAR, (118, -299, 30.5), -29, 30.5, 34.5)], False),
+    (OPEN_BAR + 4, OPEN_BAR + 6, [look(0, (118, -300, 30), 30, 30, 34), look(2 * BAR, (118, -299, 30.5), 29, 30.5, 34.5)], False),
+    (SHUT_BAR - 4, SHUT_BAR - 3, [look(0, (118, -300, 30), 0, 36.5, 44), look(BAR, (118, -298, 30.5), 0, 36.5, 46.5)], False))
 
 STARTS = []
 for _sh in SHOTS:
@@ -869,16 +879,17 @@ def cards():
         end = STARTS[i] + min(SHOTS[i]["dur"], 2.5 * BAR) - 0.3
         out.append((round(STARTS[i] + 0.4, 2), round(end, 2),
                     "foot" if SHOTS[i]["opts"].get("sky") else "lower", big.format(**s), small.format(**s)))
-    app = start("app") + 0.6   # what it all made: one line per capture on the screen (stars/screen.py's CUTS)
-    out += [(round(app + a + 0.3, 2), round(app + b - 0.3, 2), "lower", "QtPass 2.0", small) for a, b, small in (
-        (0.0, 5.0, "the first-run wizard"), (5.0, 10.0, "the new password dialog"),
-        (10.0, 14.0, "a menu bar"), (14.0, 19.0, "profiles"))]
+    app = start("app")   # what it all made: one line per capture on the screen, from cut to cut (APP_CUTS)
+    bars = (0,) + APP_CUTS + (APP_BARS,)
+    out += [(round(app + a * BAR + 0.3, 2), round(app + b * BAR - 0.3, 2), "lower", "QtPass 2.0", small)
+            for a, b, small in zip(bars, bars[1:], ("the first-run wizard", "the new password dialog", "a menu bar",
+                                                     "profiles"))]
     t0 = cve_at()   # the CVE, red, for as long as the sky is a lattice and a little after
     out.append((round(t0, 2), round(t0 + .75 * BAR, 2), "alert", CVE["id"],
                 f"{CVE['what']} · reported by {CVE['by']} · fixed in {CVE['fixed']}"))
-    party = start("party")   # the name, for the last bars of the party and the last hit
+    party = start("party")   # the name, two bars after the shut, as the bells ring the chord once more
     # it stays to the end, and goes to black with the picture (finish.sh): its own fade-out falls after the film
-    out.append((round(party + 13 * BAR, 2), round(FILM_SECONDS + 1, 2), "low", "QtPass 2.0",
+    out.append((round(party + TITLE_BAR * BAR, 2), round(FILM_SECONDS + 1, 2), "low", "QtPass 2.0",
                 f"{s['people']} people · {s['asked']} more who opened an issue · {s['commits']:,} commits · "
                 f"{s['locales']} locales\n"
                 "a GUI for pass, the standard Unix password manager · qtpass.org"))
