@@ -509,7 +509,8 @@ def setup_look():
                  ("Saturation", .6)):
         streak.inputs[k].default_value = v
     lens = nn.new("CompositorNodeLensdist")
-    for k, v in (("Type", "Radial"), ("Distortion", 0.0), ("Dispersion", .007), ("Fit", True)):
+    # the colour fringe at the edges: small, so the names in the crowd stay sharp
+    for k, v in (("Type", "Radial"), ("Distortion", 0.0), ("Dispersion", .003), ("Fit", True)):
         lens.inputs[k].default_value = v
     ell = nn.new("CompositorNodeEllipseMask")
     ell.inputs["Size"].default_value = (1.05, 1.1)
