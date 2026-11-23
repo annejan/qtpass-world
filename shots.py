@@ -412,14 +412,19 @@ cut("app",
                      ((_ab[3] - _ab[2]) * BAR, (54, -244, 16), (108, -150, 41), 27, 0)], False),
     (_ab[3], _ab[4], [(0, (127, -224, 41), (111, -150, 45), 34, 0),
                      ((_ab[4] - _ab[3]) * BAR, (122, -231, 42), (111, -150, 45), 33, 0)], False))
-# the party: wide as the lock comes and the faces bloom; close on the lock while the machines try it and the people
-# open it, out to the wide on the downbeat it swings open; the crowd's west wing and its east, two bars each, the
-# whole crowd in frame; and close on the open lock again for the bar the song breaks on, before the salvo and the shut
+# the party, bar by bar: wide as the lock comes and the faces bloom (0-3); close on the lock while the machines try it
+# and the people open it, pushing in and tilting up to the lifted shackle (3-7), and out to the wide on the downbeat
+# it swings open, from the same place, into the flash; the crowd's west wing (9-11) and its east (11-13), still
+# frames at 34 mm with the whole crowd in them; close on the open lock again for the bar the song breaks on (15-16:
+# it was shut and tried, now it is open and beating); and wide through the salvo, the shut and the end.
+# The close frames are worked out from the lock (padlock.py): aimed at its middle, at 47 mm the lock with its shackle
+# at the top of its jump (1.25 of its lift) fits the frame's height with a little to spare (at 50 it would not), and
+# at 44.5 so does the open lock with its heart at the top of a beat
 cut("party",
-    (3, OPEN_BAR, [look(0, (118, -300, 30), 0, 36.5, 40), look((OPEN_BAR - 3) * BAR, (118, -296, 31), 0, 36.5, 50)], False),
-    (OPEN_BAR + 2, OPEN_BAR + 4, [look(0, (118, -300, 30), -30, 30, 34), look(2 * BAR, (118, -299, 30.5), -29, 30.5, 34.5)], False),
-    (OPEN_BAR + 4, OPEN_BAR + 6, [look(0, (118, -300, 30), 30, 30, 34), look(2 * BAR, (118, -299, 30.5), 29, 30.5, 34.5)], False),
-    (SHUT_BAR - 4, SHUT_BAR - 3, [look(0, (118, -300, 30), 0, 36.5, 44), look(BAR, (118, -298, 30.5), 0, 36.5, 46.5)], False))
+    (3, OPEN_BAR, [look(0, (118, -300, 30), 0, 33.9, 40), look((OPEN_BAR - 3) * BAR, (118, -296, 31), 0, 35.9, 47)], False),
+    (OPEN_BAR + 2, OPEN_BAR + 4, [look(0, (118, -300, 30), -30, 30, 34), look(2 * BAR, (118, -300, 30), -30, 30, 34)], False),
+    (OPEN_BAR + 4, OPEN_BAR + 6, [look(0, (118, -300, 30), 30, 30, 34), look(2 * BAR, (118, -300, 30), 30, 30, 34)], False),
+    (OPEN_BAR + 8, OPEN_BAR + 9, [look(0, (118, -300, 30), 0, 34.8, 42), look(BAR, (118, -298, 30.5), 0, 34.8, 44.5)], False))
 
 STARTS = []
 for _sh in SHOTS:

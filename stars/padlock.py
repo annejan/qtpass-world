@@ -1,17 +1,22 @@
 """The ending: the padlocked heart in the sky, with the motion it has on qtpass.org.
 
-The machines try it first: their cold streaks hit the lock and it shakes its head, as at a wrong password (the
+The machines try it first: their cold streaks stop at the heart's rim, each on the side it came from, with a
+cold spark, and glance off; the keyhole stays dark, and the lock shakes its head, as at a wrong password (the
 site's 404 page). Then the people: every star sends one warm streak into the keyhole, the oldest first, and
-stays tied to it by a thread. The keyhole fills with light, the shackle lifts and swings open round its long
-leg, the heart beats free (each beat a pulse of light over the world) through the party, and it locks again.
-All of it on the song's bars (shots.BAR). Geometry and timing
-are those of the site's javascripts/unlock.js; the heart is its images/heart.svg.
+stays tied to it by a thread. The keyhole fills with light, the shackle jumps up and swings open round its long
+leg, past open and back with a wobble, the heart beats free (each beat a pulse of light over the world) through
+the party, and it locks again: the shackle drops home with a click. What the people lit stays: an ember in the
+keyhole, a glow round the heart, and from the end title on a soft beat once a bar. All of it on the song's bars
+(shots.BAR). Geometry and timing are those of the site's javascripts/unlock.js, with more weight to the open;
+the heart is its images/heart.svg.
 """
 import math
 import os
 
 import bpy
-from mathutils import Vector
+from mathutils import Euler, Matrix, Vector
+
+import shots
 
 from . import swoosh
 from .sky import CENTRE, FAR, HERE, LOCK_EL, LOCK_HALF, node, quad
@@ -22,7 +27,16 @@ SIZE = 2 * NEAR * math.tan(math.radians(LOCK_HALF))  # metres across the logo's 
 K = SIZE / 3230.0              # metres per unit of the logo
 KEYHOLE = (0.0, 290.0)         # the keyhole's round, in logo units (x, y up from the shackle's foot)
 # seconds into the party, on the song's bars: see party.py
-from .party import APPEAR, BEAT, CLOSE, HEART, LIFT, LOCK, MACHINES, PEOPLE, SHAKE, SPAN, SWING, VOLLEY  # noqa: E402
+from .party import APPEAR, BAR, BEAT, CLOSE, HEART, LIFT, LOCK, MACHINES, PEOPLE, SHAKE, SHUT, SPAN, SWING, VOLLEY  # noqa: E402,E501
+
+FRAME = 1 / shots.FPS          # seconds
+TRAVEL = .16 * 3230            # logo units the shackle lifts
+DROP = SHUT - 2 * FRAME        # it falls home in two frames, and is home on the downbeat
+TITLE = shots.TITLE_BAR * BAR  # the end title comes up (cards()) and the bells ring: the shut heart's first soft beat
+COLD = (.55, .9, 1.0)          # the machines' colour
+EMBER, EMBER_SIZE = 2.5, .13   # the keyhole once it is shut again: a warm ember (4 open, 10 as the people fill it)
+HALO_AFTER = .25               # and the glow round the heart (.8 open)
+SPARKS = 3                     # sparks at the rim at once, at most: each lasts two frames, they come 2.5 frames apart
 
 
 def ease(a, b, t):
@@ -33,12 +47,43 @@ def smooth(u):
     return u * u * (3 - 2 * u)
 
 
-def beat(t, start, period):
-    """A heartbeat, lub-dub, every period seconds from start on (as on the site)."""
-    if t < start:
+def beat(t, start, period, k=14):
+    """A heartbeat, lub-dub, every period seconds from start on (as on the site); k: how fast each dies away."""
+    if t < start - 1e-6:
         return 0.0
-    p = (t - start) % period
-    return math.exp(-14 * p) + (0.6 * math.exp(-14 * max(0.0, p - 0.18)) if p > 0.18 else 0.0)
+    p = (t - start + 1e-6) % period   # (a beat on a frame falls on that frame, not the next)
+    return math.exp(-k * p) + (0.6 * math.exp(-k * max(0.0, p - 0.18)) if p > 0.18 else 0.0)
+
+
+def lifted(tc):
+    """How far the shackle is up, of its travel: it jumps past the top in three frames, settles back by the
+    eighth, and when it is shut it falls the whole way in two and bounces twice on the catch."""
+    u = tc - LIFT
+    if u <= 0:
+        return 0.0
+    if u < 3 * FRAME:
+        up = 1.25 * (1 - (1 - u / (3 * FRAME)) ** 2)
+    else:
+        up = 1 + .25 * (1 - smooth(min((u - 3 * FRAME) / (5 * FRAME), 1.0)))
+    if tc >= DROP:   # falling, faster and faster, until it is home
+        up *= max(0.0, 1 - ((tc - DROP) / (SHUT - DROP)) ** 2)
+    if tc > SHUT:   # the click: it bounces off the catch, twice, a little
+        up += .04 * 3230 / TRAVEL * abs(math.sin((tc - SHUT) * 30)) * math.exp(-(tc - SHUT) * 9)
+    return up
+
+
+def swung(tc):
+    """Degrees the shackle has turned round its long leg: at full speed on the downbeat, easing out past open
+    to 195, back to 180 with two damped wobbles; and back to shut before it drops."""
+    u = tc - SWING
+    if u <= 0:
+        return 0.0
+    if u < .5:
+        a = 195 * (1 - (1 - u / .5) ** 2)
+    else:   # a damped spring from 195 at rest: 15 degrees past, then 5 short, then 2 past, about 0.18 s apart
+        v, k, w = u - .5, 6.0, math.tau / .35
+        a = 180 + 15 * math.exp(-k * v) * (math.cos(w * v) + k / w * math.sin(w * v))
+    return a * (1 - smooth(ease(CLOSE, CLOSE + .6, tc)))
 
 
 def emission(name, rgb, strength, image=None, blended=False):
@@ -78,6 +123,30 @@ def emission(name, rgb, strength, image=None, blended=False):
     else:
         nt.links.new(em.outputs[0], out.inputs[0])
     return m, em.inputs["Strength"]
+
+
+def rim(path, n=180):
+    """The heart's outline as seen from the keyhole: for n directions round it (0 to the east, counter-clockwise),
+    how far the heart reaches, in logo units. Read from the alpha of heart.png, which spans the logo's square."""
+    import numpy as np
+    im = bpy.data.images.load(path, check_existing=True)
+    w, h = im.size
+    px = np.empty(w * h * 4, dtype=np.float32)
+    im.pixels.foreach_get(px)
+    alpha = px.reshape(h, w, 4)[:, :, 3]   # rows from the bottom up
+
+    def inside(x, y):
+        i, j = int(w / 2 + x * w / 3230), int(h / 2 + (y - 571) * h / 3230)
+        return 0 <= i < w and 0 <= j < h and alpha[j, i] > .5
+
+    out = []
+    for k in range(n):
+        a = math.tau * k / n
+        r = 0.0
+        while inside(KEYHOLE[0] + (r + 8) * math.cos(a), KEYHOLE[1] + (r + 8) * math.sin(a)):
+            r += 8
+        out.append(r)
+    return out
 
 
 class Finale:
@@ -127,11 +196,15 @@ class Finale:
         self.glow.rotation_mode = "XYZ"
         self.glow.parent = self.root
         self.glow.location = (KEYHOLE[0], KEYHOLE[1], 40)
-        dm, self.denied_glow = emission("Denied", (.5, .85, 1.0), 0.0, blended=True)   # a cold flash: no
-        self.denied = quad("Denied", dm)
-        self.denied.rotation_mode = "XYZ"
-        self.denied.parent = self.root
-        self.denied.location = (KEYHOLE[0], KEYHOLE[1], 50)
+        # where a machine's try stops: a cold spark on the heart's rim, a few at a time, in front of the heart
+        self.sparks = []
+        for k in range(SPARKS):
+            sm2, strength = emission(f"Turned away {k}", COLD, 0.0, blended=True)
+            ob = quad(f"Turned away {k}", sm2)
+            ob.rotation_mode = "XYZ"
+            ob.parent = self.root
+            self.sparks.append((ob, strength))
+        self.rim = rim(os.path.join(HERE, "heart.png"))
         hm2, self.halo_glow = emission("Halo", (1.0, .45, .55), 0.0, blended=True)
         self.halo = quad("Halo", hm2)
         self.halo.rotation_mode = "XYZ"
@@ -141,15 +214,18 @@ class Finale:
         # one swoosh and thread per person, in their colour, and one per machine
         self.people = swoosh.ribbons("Person", swoosh.material("To the lock", 3.0, .3), len(sky.stars))
         self.machines = swoosh.ribbons("Machine", swoosh.material("Tried the lock", 4.0, .6), len(sky.machines))
+        self.glance = swoosh.ribbons("Glanced off", swoosh.material("Glanced off", 4.0, .6), len(sky.machines))
         order = sorted(range(len(sky.stars)), key=lambda i: sky.stars[i]["p"]["first"])
         self.when = {i: PEOPLE + SPAN * (r / max(len(order) - 1, 1)) ** .75 for r, i in enumerate(order)}
 
     def update(self, tc, eye):
         """tc: seconds into the credits (negative: not yet). Returns the pulse of light (0..1) for the world."""
         show = tc >= APPEAR
-        for ob in [self.heart, self.shackle, self.glow, self.halo, self.denied] + ([] if show else self.people + self.machines):
+        for ob in [self.heart, self.shackle, self.glow, self.halo] + ([] if show else self.people + self.machines):
             ob.hide_render = not show
         if not show:
+            for ob in self.glance + [ob for ob, _ in self.sparks]:
+                ob.hide_render = True
             return 0.0
         eye = Vector(eye)
         come = smooth(ease(APPEAR, APPEAR + 1.5, tc))
@@ -159,36 +235,61 @@ class Finale:
                  * math.exp(-max(tc - volley - .3, 0.0) * 2.2)) if tc > SHAKE else 0.0
         self.root.rotation_euler = (self.tilt, shake, 0)
         self.root.scale = [K * (.6 + .4 * come)] * 3
-        lift = (smooth(ease(LIFT, LIFT + .4, tc)) - smooth(ease(LOCK, LOCK + .25, tc))) * .16 * 3230
-        swing = smooth(ease(SWING, SWING + .8, tc)) * (1 - smooth(ease(CLOSE, CLOSE + .6, tc)))
-        opened = ease(SWING + .5, SWING + .8, tc) * (1 - ease(CLOSE, CLOSE + .3, tc))
-        click = math.sin((tc - LOCK - .25) * 60) * .012 * 3230 if LOCK + .25 < tc < LOCK + .45 else 0.0
-        self.shackle.location = (-630, lift + click, -260)   # the whole bar behind the heart: its legs go into it
-        self.shackle.rotation_euler = (0, swing * math.pi, 0)
-        pulse = beat(tc, HEART, 2 * BEAT) * opened
-        self.heart.scale = (3230 * (1 + .06 * pulse), 3230 * (1 + .06 * pulse), 1)
-        self.heart_glow.default_value = come * (1.0 + 2.5 * pulse + 1.2 * opened)
-        key = self.root.matrix_world @ Vector((KEYHOLE[0], KEYHOLE[1], 60))
-        # the machines: a cold streak each, in quick succession; it hits and is gone
-        denied = 0.0
-        for i, (ob, m) in enumerate(zip(self.machines, self.sky.machines)):
+        # the lock's own matrix, as it is now (its matrix_world is still the last frame's until the scene updates)
+        lock = Matrix.LocRotScale(self.at, Euler((self.tilt, shake, 0), "XYZ"), Vector(self.root.scale))
+        self.shackle.location = (-630, lifted(tc) * TRAVEL, -260)   # the whole bar behind the heart: its legs go into it
+        self.shackle.rotation_euler = (0, math.radians(swung(tc)), 0)
+        held = ease(SWING + .5, SWING + .8, tc)          # it has opened (and stays so, for the light it leaves)
+        opened = held * (1 - ease(CLOSE, CLOSE + .3, tc))
+        pulse = beat(tc, HEART, 2 * BEAT) * opened       # the light of each beat, over the world
+        # the heart itself beats bigger and slower than its light; and once it is shut, from the end title on, once
+        # a bar, softly: the heart only, never the world's light (no kick under it)
+        soft = .4 * beat(tc, TITLE, BAR, 6)
+        swell = 1 + .14 * (beat(tc, HEART, 2 * BEAT, 6) * opened + soft)
+        self.heart.scale = (3230 * swell, 3230 * swell, 1)
+        self.heart_glow.default_value = come * (1.0 + 2.5 * (pulse + .4 * beat(tc, TITLE, BAR)) + 1.2 * opened)
+        key = lock @ Vector((KEYHOLE[0], KEYHOLE[1], 60))
+        # the machines: a cold streak each, in quick succession; it stops at the heart's rim on its own side, with a
+        # cold spark, and glances off outward. The keyhole stays dark: it does not let them in
+        to_lock = lock.inverted()
+        for ob, _ in self.sparks:
+            ob.hide_render = True
+        for i, (ob, back, m) in enumerate(zip(self.machines, self.glance, self.sky.machines)):
             t = tc - (MACHINES + i * VOLLEY)
             if m["ob"].hide_render or not -.25 <= t < 1.1:
-                ob.hide_render = True
+                ob.hide_render = back.hide_render = True
                 continue
             flare = math.exp(-abs(t) * 6)                 # the machine lights up as it fires
             m["em"].default_value *= 1 + 5 * flare
             m["ob"].scale = [x * (1 + 1.2 * flare) for x in m["ob"].scale]
             if t < 0:
-                ob.hide_render = True
+                ob.hide_render = back.hide_render = True
                 continue
-            if t >= .4:
-                denied = max(denied, math.exp(-(t - .4) * 7))   # it hits, and the lock says no
-            swoosh.draw(ob, m["ob"].location, key, eye, min(t / .4, 1.0), min(max(t / .4 - .5, 0.0), 1.0),
-                        .0018, (.55, .9, 1.0), 1.0, .1 if i % 2 else -.1)
-        self.denied_glow.default_value = 9 * denied
-        d = 3230 * (.22 + .3 * denied)
-        self.denied.scale = (d, d, 1)
+            at = to_lock @ m["ob"].location               # where it is, in the lock's plane
+            a = math.atan2(at.y - KEYHOLE[1], at.x - KEYHOLE[0])
+            r = self.rim[int(round(a / math.tau * len(self.rim))) % len(self.rim)]
+            out = Vector((math.cos(a), math.sin(a)))
+            stop = Vector(KEYHOLE) + out * r
+            swoosh.draw(ob, m["ob"].location, lock @ Vector((stop.x, stop.y, 60)), eye, min(t / .4, 1.0),
+                        min(max(t / .4 - .5, 0.0), 1.0), .0018, COLD, 1.0, .1 if i % 2 else -.1)
+            u = (t - .4) / (2 * FRAME)   # it hits: a spark for two frames, the ones on the beat a little bigger
+            if 0 <= u < 1:
+                sp, strength = self.sparks[i % SPARKS]
+                sp.hide_render = False
+                sp.location = (stop.x, stop.y, 70)
+                d = 3230 * (.1 if i % 4 == 0 else .08) * (.8 + .2 * u)
+                sp.scale = (d, d, 1)
+                strength.default_value = 5 * (1 - u) ** 1.5
+            v = (t - .4) / .25           # and glances off, outward, 30 to 50 degrees aside from where it came
+            if 0 <= v < 1:
+                turn = math.radians((30 + 20 * ((i * 7) % 5) / 4) * (1 if i % 2 else -1))
+                ca, sa = math.cos(turn), math.sin(turn)
+                away = Vector((out.x * ca - out.y * sa, out.x * sa + out.y * ca))
+                end = stop + away * 900
+                swoosh.draw(back, lock @ Vector((stop.x, stop.y, 60)), lock @ Vector((end.x, end.y, 60)), eye,
+                            1 - (1 - v) ** 2, .95 * v ** 1.5, .0012, COLD, 1 - v, .05 if i % 2 else -.05)
+            else:
+                back.hide_render = True
         # the people: a warm streak each, the oldest first, and a thread that stays until it opens
         hit = 0
         for i, (ob, s) in enumerate(zip(self.people, self.sky.stars)):
@@ -208,10 +309,11 @@ class Finale:
                         .08 if s["h"] % 2 else -.08)
         fill = hit / max(len(self.people), 1)
         left = 1 - ease(CLOSE, LOCK + .5, tc)
-        # once it is open the keyhole has done its work: it settles to an ember, and beats softly with the heart
-        settle = 1 - .6 * opened
-        self.key_glow.default_value = (10 * fill * settle + 4 * pulse) * left
-        g = 3230 * (.1 + .16 * fill * settle + .04 * pulse)
+        # once it is open the keyhole has done its work: it settles to a glow, and beats softly with the heart; as it
+        # shuts it dims to an ember, and the glow round the heart to a little, and so they stay
+        settle = 1 - .6 * held
+        self.key_glow.default_value = (10 * fill * settle + 4 * pulse) * left + EMBER * (1 - left)
+        g = 3230 * ((.1 + .16 * fill * settle + .04 * pulse) * left + EMBER_SIZE * (1 - left))
         self.glow.scale = (g, g, 1)
-        self.halo_glow.default_value = (.8 * opened + 1.5 * pulse) * left
+        self.halo_glow.default_value = (.8 * held + 1.5 * pulse) * left + HALO_AFTER * (1 - left)
         return pulse

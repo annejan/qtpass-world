@@ -41,9 +41,10 @@ chapters:
 10. 2026: everyone at once
 11. what it made: QtPass 2.0 itself, on a screen over the plain: four of the
     captures on qtpass.org, two bars each
-12. the party: everyone's face in the sky; the machines try the lock and it
-    says no; every person sends it a line of light, it opens, and the sky goes
-    up in fireworks
+12. the party: everyone's face in the sky; close on the lock, the machines try
+    it and it turns them away at its rim; every person sends a line of light
+    into its keyhole, it opens, and the sky goes up in fireworks; it locks
+    again, and an ember of their light stays in the keyhole
 
 The song (`audio.py`) is happy 90s rave at 144 beats a minute, somewhere
 between Giorgio Moroder and Armin van Buuren with the Party Animals, the
