@@ -165,6 +165,17 @@ SPAN = (48.0, 17.0, 42.5)
 TITLE = (19.0, 24.5)           # and this clear for the end title: degrees to either side of the middle, up to      # the portraits stay within this: degrees to either side, lowest, highest
 
 
+def clearing(p, half, faces):
+    """How much of a machine's name shows at p (on the dome; half its width, degrees): none in the clearing round
+    the padlock (HOLE) once the faces are open, fading in over two degrees at its edge, so no name hangs on the
+    heart; the same everywhere before the faces open."""
+    v = [p[k] - CENTRE[k] for k in range(3)]
+    el = math.degrees(math.atan2(v[2], math.hypot(v[0], v[1])))
+    across = max(abs(math.degrees(math.atan2(v[0], v[1]))) * math.cos(math.radians(el)) - half, 0.0)
+    k = min(max((math.hypot(across, el - HOLE[0]) - HOLE[1] + 1) / 2, 0.0), 1.0)
+    return 1 - faces * (1 - k * k * (3 - 2 * k))
+
+
 def spread(points, radii, rounds=160):
     """Push points on the dome apart until no two are closer than their radii (metres) together; keep them
     out of the padlock's clearing and inside what the ending's camera sees. Unequal radii pack unevenly,
@@ -591,6 +602,7 @@ class Sky:
             m["label"].rotation_quaternion = rot
             m["label"].scale = (text, text, text)
             m["label"].location = m["ob"].location - up * (size * .5 + text * 1.2)
+            shown *= clearing(m["label"].location, len(m["name"]) * .27 * math.degrees(text / FAR), faces)
             on_top(m["label"], eye)
             m["lname"].default_value = 2.0 * shown * on
             m["label"].hide_render = shown * on < .02

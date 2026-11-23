@@ -769,6 +769,11 @@ MOODS = {
     "app":      ((.006, .008, .020), (.12, .09, .12), .4, 0.0),    # the screen's the light
     "party":    ((.006, .012, .040), (.40, .10, .32), .85, 0.0),   # pink
 }
+# and the party's dawn: from the downbeat the lock opens on to the one it shuts, the horizon warms from pink to rose,
+# and stays; the night and the zenith as they were, for the stars, the gold and the fireworks. Held to about three
+# times the pink's light along the horizon and no more: there the end title's small lines (cards()) keep 7:1 and
+# the names over it 5:1 (worked out through AgX from the v7 frames, not yet seen in a render)
+DAWN = ((.006, .012, .040), (1.0, .28, .30), .85, 0.0)
 
 
 def mood(t):
@@ -781,6 +786,11 @@ def mood(t):
         k = k * k * (3 - 2 * k)
         m = tuple(tuple(a + (b - a) * k for a, b in zip(x, y)) if isinstance(x, tuple) else x + (y - x) * k
                   for x, y in zip(p, m))
+    if SHOTS[i]["name"] == "party":   # the dawn the opened lock lets in
+        u = min(max((t - STARTS[i] - OPEN_BAR * BAR) / ((SHUT_BAR - OPEN_BAR) * BAR), 0.0), 1.0)
+        u = u * u * (3 - 2 * u)
+        m = tuple(tuple(a + (b - a) * u for a, b in zip(x, y)) if isinstance(x, tuple) else x + (y - x) * u
+                  for x, y in zip(m, DAWN))
     return {"night": m[0], "horizon": m[1], "glow": m[2], "aurora": m[3]}
 
 

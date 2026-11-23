@@ -1,7 +1,8 @@
 """The party: the lock's beats, and fireworks in the sky round it once it is open, on the song's bars.
 
 From the downbeat on which the lock swings open to the one on which it snaps shut, a burst goes off on every
-first and third beat and a small one on the and of four, and the last bar is a salvo; as it snaps shut, one
+first and third beat, a pair on the first, and a small one low on the and of four, each where the camera of
+its bar sees it and none over the faces it is close on, and the last bar is a salvo across the whole sky; as it snaps shut, one
 shell high over the lock bursts into the name, QtPass, in gold, that hangs a moment and rains down slowly over
 the crowd until the film ends; and two bars on, as the bells ring the chord once more, a heart on either side. They burst in the free
 sky above the crowd of faces and low beside the end title, each in a colour of the stars. The timing and
@@ -37,41 +38,96 @@ TRAIL = {"peony": .11, "chrysanthemum": .34, "willow": .8, "palm": .5, "strobe":
          "letters": .07, "heart": .12}
 GOLD_TAIL = {"chrysanthemum", "willow", "palm"}   # their streaks burn gold behind a coloured head
 STREAK = .07    # degrees, half across, a spark's head: a dot in a drawing
-THIN = .6       # and a burst's streaks, of that: hairlines
+THIN = .6       # and a low burst's streaks, of that, where they may cross faces: hairlines
+THICK = .9      # and a high one's, in the free sky above the faces
+# the bars the camera is close on the faces (shots.py cut("party")): the crowd's west wing for two bars, then its
+# east, and the lock for the song's break bar; and the last phrase, with everything, into the salvo
+WEST, EAST, BREAK, LAST = OPEN_BAR + 2, OPEN_BAR + 4, OPEN_BAR + 8, SHUT_BAR - 3
+CUTS = (WEST * BAR, EAST * BAR, BREAK * BAR, SHUT)   # and the shut, as the name bursts
+# the salvo's five big shells, the middle first and outward (degrees round from the lock, up, and across): the
+# wide camera of the last bar sees them centred a seventh of its width apart, from a fifth in to a fifth from
+# the far side, their tops at the frame's top and their lower edges on the faces' top row
+SALVO = ((0, 57.0, 11.5), (-29, 54.5, 11.0), (29, 54.5, 11.0), (-49, 48.0, 10.0), (49, 48.0, 10.0))
 
 
 def schedule():
     """[(film seconds into the party, kind, (x, y, z), radius in metres, rgb)], kind "peony", "chrysanthemum",
-    "palm", "strobe", "crackle" or "willow", and at the end "letters" and "heart". The same every time."""
+    "palm", "strobe", "crackle" or "willow", and at the end "letters" and "heart". The same every time.
+
+    Bar by bar, as the camera sees them (shots.py cut("party")): on the wide, a pair high on the first beat, left
+    and right of the lock, one high on the third, on the two sides in turn, and a small one low on the and of
+    four. Nothing still burning when the camera cuts in to the faces may hang over them: the bar before the west
+    wing goes off in the east and high over the lock; in the wings one small shell bursts in the corner of the sky
+    the wing leaves open, and the rest go off where it is not looking (heard, not seen), and in the wing's last
+    bar straight up over the lock, where neither wing looks; the bar before the song's break puts one high over
+    the lock and three low, under the close-up; in the break, close on the beating heart, one small one in the sky
+    over its right shoulder and nothing more; in the last phrase a pair on the third beat as well, and one low on
+    the and of two; and the last bar before the shut is the salvo, five big shells across the sky an eighth apart
+    from the middle out, and two small ones low. Nothing that would still be raining down (a willow, a palm) as
+    the camera cuts in or the name bursts goes up before it."""
     rnd = random.Random(2026)
-    beats = []
+    plan = []                                      # (bar, beat, where)
+    side = 1
     for bar in range(OPEN_BAR, SHUT_BAR):
-        hits = ((0, True), (2, True), (3.5, False))
-        if bar == SHUT_BAR - 1:   # the last bar: a salvo, an eighth apart
-            hits = tuple((b / 2, True) for b in range(7))
-        beats += [(bar * shots.BAR + b * shots.BEAT, big) for b, big in hits]
+        if bar == SHUT_BAR - 1:   # the salvo: five big ones, the middle first and outward, an eighth apart
+            plan += [(bar, k / 2, "salvo%d" % k) for k in range(5)] + [(bar, 2.5, "low-1"), (bar, 3.0, "low+1")]
+        elif bar == BREAK:
+            plan += [(bar, 0, "break")]
+        elif bar == BREAK - 1:    # into the close-up: high over the lock, out of its frame, and low, under it
+            plan += [(bar, 0, "top"), (bar, 1.5, "low%+d" % side), (bar, 2, "low-1"), (bar, 2, "low+1")]
+        elif bar == WEST - 1:     # into the west wing: in the east, and high over the lock
+            plan += [(bar, 0, "top"), (bar, 0, "high+1"), (bar, 2, "high+1"), (bar, 3.5, "low+1")]
+        elif WEST <= bar < EAST + 2:   # the wings: the camera turned west (az -30), then east (+30)
+            away = 1 if bar < EAST else -1          # the side it is not looking at
+            if bar == EAST - 1:   # the west wing's last bar: what still burns as it cuts east is out of both
+                plan += [(bar, 0, "corner%+d" % -away), (bar, 0, "top"), (bar, 2, "top")]
+            else:
+                plan += [(bar, 0, "corner%+d" % -away), (bar, 0, "high%+d" % away), (bar, 2, "high%+d" % away),
+                         (bar, 3.5, "low%+d" % away)]
+        else:
+            plan += [(bar, 0, "high-1"), (bar, 0, "high+1")]
+            if bar >= LAST:       # the last phrase: a pair on the third beat too, and one low on the and of two
+                plan += [(bar, 1.5, "low%+d" % side), (bar, 2, "high-1"), (bar, 2, "high+1")]
+            else:
+                plan += [(bar, 2, "high%+d" % side)]
+            side = -side
+            plan += [(bar, 3.5, "low%+d" % side)]
     out, odd = [], 0
-    for n, (t, big) in enumerate(beats):
-        if n % 3 == 2 or not big:   # low, beside the title, behind the mesas' rim
-            az = rnd.choice((-1, 1)) * rnd.uniform(25, 44)
-            el = rnd.uniform(13, 19)
-        else:                       # high, above the faces, and to one side of the lock: not over it, or its
-            az = rnd.choice((-1, 1)) * rnd.uniform(20, 40)   # sparks would fall across the shackle as it swings
-            el = rnd.uniform(45, 51)
-        a, e = math.radians(az), math.radians(el)
-        c = (shots.SKY_CENTRE[0] + NEAR * math.sin(a) * math.cos(e), shots.SKY_CENTRE[1] + NEAR * math.cos(a) * math.cos(e),
-             shots.SKY_CENTRE[2] + NEAR * math.sin(e))
+    for n, (bar, beat, where) in enumerate(plan):
+        t = bar * BAR + beat * BEAT
+        sign = -1 if where.endswith("-1") else 1 if where.endswith("+1") else rnd.choice((-1, 1))
+        if where.startswith("salvo"):   # across three quarters of the frame, each a fifth of its width, low enough
+            az, el, deg = SALVO[int(where[5:])]   # to graze the faces' top row, high enough not to leave the top
+            deg += rnd.uniform(-.25, .25)
+        elif where.startswith("high"):  # high, above the faces, and to one side of the lock: not over it, or its
+            # sparks would fall across the shackle as it swings; the left wider, past the shackle open
+            az = rnd.uniform(20, 30) if sign > 0 else -rnd.uniform(24, 32)
+            el, deg = rnd.uniform(54, 55), rnd.uniform(8, 8.5)
+        elif where.startswith("corner"):   # the top corner of the sky a wing leaves open, over no one's name
+            az, el, deg = sign * rnd.uniform(60, 61), rnd.uniform(35, 36), rnd.uniform(3.4, 3.7)
+        elif where == "top":            # straight up over the lock (it stands open and still in these bars), out
+            az, el, deg = rnd.uniform(-3, 3), rnd.uniform(59, 61), rnd.uniform(8, 8.5)   # of the wings' and the
+            # close-up's frames; in the wide, between the two clouds of faces
+        elif where == "break":          # over the open heart's right shoulder, clear of the shackle on its left
+            az, el, deg = rnd.uniform(8, 10), rnd.uniform(43, 44), rnd.uniform(3.5, 3.8)
+        else:                           # low, beside the title, behind the mesas' rim
+            az, el, deg = sign * rnd.uniform(25, 44), rnd.uniform(13, 19), rnd.uniform(3.2, 4.2)
+        big = not where.startswith("low")
+        c = sky(az, el)
         kind = "willow" if rnd.random() < .22 else "odd" if rnd.random() < .25 else "peony"
         if kind == "odd":   # (once a flat ring, which looked like a hoop on a stick) a palm or a strobe, in turn
             kind, odd = ("palm", "strobe")[odd % 2], odd + 1
-        if kind == "peony":   # (a peony, and in turn a chrysanthemum; the small ones on the and of four crackle)
-            kind = "crackle" if not big else ("peony", "chrysanthemum")[n % 2]
+        if kind in ("willow", "palm") and any(t < cut < t + Party.life(kind) for cut in CUTS):   # it would rain
+            kind = "peony"   # on the faces close up, or on the name
+        if kind == "peony" or bar == SHUT_BAR - 1:   # (a peony, and in turn a chrysanthemum; the small ones low
+            kind = "crackle" if not big else ("peony", "chrysanthemum")[n % 2]   # crackle; and so the salvo's)
+        if where == "top":   # over the lock: a peony, short, that leaves no long tails over the heart or the shackle
+            kind = "peony"
         hue = rnd.random() if kind != "willow" else 0.0   # (drawn for a palm and a strobe too, as for the ring
         rgb = ((1.0, .78, .4) if kind == "willow" else (1.0, .7, .32) if kind == "palm"   # they were: the bursts
                else (.92, .95, 1.0) if kind == "strobe" else (1.0, .9, .7) if kind == "crackle"
                else colorsys.hsv_to_rgb(hue, .85, 1.0))   # after stay put)
-        r = NEAR * math.tan(math.radians(rnd.uniform(6.3, 9.0) if big else rnd.uniform(3.2, 4.2)))
-        out.append((t, kind, c, r, rgb))
+        out.append((t, kind, c, NEAR * math.tan(math.radians(deg)), rgb))
     # the lock snaps shut: one shell high over it bursts into the name, in gold, and rains down slowly
     out.append((SHUT, "letters", sky(0, 53.5), NEAR * math.tan(math.radians(15)), (1.0, .72, .3)))
     # and two bars on, as the bells ring the chord once more: a heart on either side, an eighth apart
@@ -85,6 +141,12 @@ def sky(az, el):
     a, e = math.radians(az), math.radians(el)
     return (shots.SKY_CENTRE[0] + NEAR * math.sin(a) * math.cos(e), shots.SKY_CENTRE[1] + NEAR * math.cos(a) * math.cos(e),
             shots.SKY_CENTRE[2] + NEAR * math.sin(e))
+
+
+def high(c):
+    """Whether a burst at c goes off high, in the free sky above the faces (not low, by the mesas' rim)."""
+    v = [a - b for a, b in zip(c, shots.SKY_CENTRE)]
+    return math.degrees(math.atan2(v[2], math.hypot(v[0], v[1]))) > 30
 
 
 def shape(kind, rnd):
@@ -183,7 +245,7 @@ class Party:
                 warm=DIM.get(kind, 1.0), rgb=rgb, second=second if kind == "peony" else rgb,
                 tail=(1.0, .7, .35) if kind in GOLD_TAIL else rgb, strobe=float(kind == "strobe"),
                 crackle=float(kind == "crackle"), glitter=float(kind in ("willow", "chrysanthemum")), jit=jit, own=own,
-                thick=1.0 if kind in self.HOLD else THIN)
+                thick=1.0 if kind in self.HOLD else THICK if high(c) else THIN)
             # and the shell that climbs to it: a short gold streak, gone as it bursts
             add(1, c=c, t0=t, life=-1e-3, a0=-RISE, s=2.2 * r, trail=.12, warm=1.0, rgb=(1, .8, .5),
                 second=(1, .8, .5), tail=(1, .6, .3), shell=1.0, thick=THIN)
