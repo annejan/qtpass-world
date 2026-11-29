@@ -66,7 +66,9 @@ chapters:
     the faces and never on them, the horizon and the lock's glow leaning
     toward each burst's colour; the camera looks along the west of the crowd
     and then the east, and goes close on the open lock once more for the
-    song's breath, before a salvo fills the sky; every face
+    song's breath (close, a laser goes only to a satellite that keeps the
+    whole beam out of the frame, so none cuts across the faces), before a
+    salvo fills the sky; every face
     dances to the kick, each its own way, while it is open; the night warms
     to a rose dawn; it locks again, and an ember of their light stays in the
     keyhole

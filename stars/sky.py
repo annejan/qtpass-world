@@ -1354,11 +1354,31 @@ class Sky:
             a["face"].default_value = opens
             a["level"].default_value = on * 3.5 * (1 + 4 * flare + 2 * twinkle)
 
-    def update_lasers(self, beat, eye):
+    def update_lasers(self, beat, rot, eye, film=None):
         """A laser for every pew of the song: from the party in town up to the satellite on the side the pew is
-        panned to, quick, then gone."""
+        panned to, quick, then gone. Close on the crowd or the lock (the party's cut-aways: the wings, the break),
+        the town is out of the frame, and a beam from it would cut across the faces: there it goes only to a
+        satellite out past the same edge of the frame as the town, so all of it stays out of the picture (both
+        ends past one edge: the line between them is too); with none there, no beam (the pew still sounds)."""
         from mathutils import Vector
         seen = sorted((m for m in self.machines if not m["ob"].hide_render), key=lambda m: m["ob"].location[0])
+        t = C.t_of(film) if film is not None else 0.0
+        i = shots.shot_index(t)
+        if film is not None and i == shots.NAMED["party"] and shots.angle_at(shots.SHOTS[i], t - shots.STARTS[i]):
+            at = looking(rot, eye)
+            res = bpy.context.scene.render
+            tan_x = self.cam.data.sensor_width / 2 / self.cam.data.lens
+            tan_y = tan_x * res.resolution_y / res.resolution_x
+
+            def edges(p):   # the edges of the frame p lies out past (a little: the beam has a width)
+                q = at(p)
+                if q is None:
+                    return set()
+                x, y = q[0] / tan_x, q[1] / tan_y
+                return {e for e, out in (("right", x > 1.03), ("left", x < -1.03), ("top", y > 1.03),
+                                         ("foot", y < -1.03)) if out}
+            town = edges(TOWN)
+            seen = [m for m in seen if town & edges(m["ob"].location)]
         shots_ = beat["lasers"] if beat and seen else []
         for k, ob in enumerate(self.lasers):
             if k >= len(shots_):
@@ -1489,7 +1509,7 @@ class Sky:
         self.update_asked(f, faces, rot, beat, film)
         self.update_donors(f, faces, rot, up, eye, beat, film)
         self.update_distros(f, rot, up, eye, beat, film, front)
-        self.update_lasers(beat, eye)
+        self.update_lasers(beat, rot, eye, film)
         recent.sort(key=lambda r: r[0])
         for k, ob in enumerate(self.streaks):
             if front is None or k >= len(recent) or faces > .5:
