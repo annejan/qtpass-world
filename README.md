@@ -42,7 +42,7 @@ chapters:
 1. 30 July 2014: the first commit, and the next evening the first collaborator
 2. 2014 – 2015: 23 more, v1.0.0
 3. 2016 – 2018: 39 more, opening low on the plain by the wall, the rock in
-   front of the sky and the top of the crowd whole above it
+   front of the sky and the highest faces greeted in it whole above it
 4. 2019: eight new faces, each with a fix
 5. 2019 – 2020: QtPass opens on Weblate, 30 people and 10 new languages
 6. 2021 – 2022: ten commits from its founder in two years, 14 newcomers
