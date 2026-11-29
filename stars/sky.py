@@ -102,7 +102,9 @@ def text_label(name, body, rgb):
 
 
 def halo_material(name, rgb=None, thin=.035):
-    """A thin ring that glows (for a quad), gold unless rgb: the material and its strength."""
+    """A thin ring that glows (for a quad), gold unless rgb: the material and its strength. It only adds light: on
+    its line the sky shows through and the ring's glow on top of it, so as it fades it fades to nothing, not to a
+    black line over whatever is behind it."""
     m = bpy.data.materials.new(name)
     m.surface_render_method = "BLENDED"
     nt = m.node_tree
@@ -126,10 +128,13 @@ def halo_material(name, rgb=None, thin=.035):
     em = node(nt, "ShaderNodeEmission", (300, -150))
     em.inputs["Color"].default_value = (*(rgb or GOLD), 1)
     tr = node(nt, "ShaderNodeBsdfTransparent", (300, 100))
+    add = node(nt, "ShaderNodeAddShader", (450, -50))   # on the line: what is behind it, and the glow added
+    nt.links.new(tr.outputs[0], add.inputs[0])
+    nt.links.new(em.outputs[0], add.inputs[1])
     mix = node(nt, "ShaderNodeMixShader", (600, 0))
     nt.links.new(band.outputs["Result"], mix.inputs["Fac"])
     nt.links.new(tr.outputs[0], mix.inputs[1])
-    nt.links.new(em.outputs[0], mix.inputs[2])
+    nt.links.new(add.outputs[0], mix.inputs[2])
     nt.links.new(mix.outputs[0], out.inputs[0])
     return m, em.inputs["Strength"]
 # bars into the party in which a stadium wave runs through the crowd, west to east and back: the last two before the shut
