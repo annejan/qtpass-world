@@ -18,7 +18,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = sys.argv[1] if len(sys.argv) > 1 else os.path.expanduser("~/Projects/QtPass")
-REV = sys.argv[2] if len(sys.argv) > 2 else "e2a9dea8a"
+REV = sys.argv[2] if len(sys.argv) > 2 else "88b3714de"
 WEBLATE = re.compile(r"using Weblate \(((?:[^()]|\([^()]*\))*)\)")
 LOCALE = re.compile(r"localization_(\w+)\.ts$")
 SHORT = {"English (United Kingdom)": "English (UK)", "English (United States)": "English (US)",
