@@ -113,8 +113,13 @@ tree works out where each one is at any moment and draws the live ones as
 curves along the path they flew, as fine in the close frames as in the
 wide. The high bursts go off small and high and fall half as far, so they
 burn out over the faces' top row; the small low ones go off under its
-bottom row, by the mesas' rim; and nothing with long tails (a willow, a
-palm, a chrysanthemum) still burns as the camera cuts in or the name bursts.
+bottom row, by the mesas' rim; a high palm's fronds reach out less wide than
+a low one's, and the shell straight up over the lock bursts no wider than
+the high ones, so they stay in the wide's frame; nothing with long tails (a
+willow, a palm, a chrysanthemum) still burns as the camera cuts in or the
+name bursts; and what does still burn as the lock snaps shut (the salvo)
+goes out with it in a quarter of a second, so none of it rains on the faces
+under the name.
 
 ## Files
 

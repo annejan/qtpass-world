@@ -241,13 +241,13 @@ class Party:
         from .sky import node
         rnd = random.Random(15)
         cols = {k: [] for k in ("c", "t0", "life", "a0", "d", "k", "g", "h", "s", "trail", "warm", "rgb", "second",
-                                "tail", "strobe", "crackle", "shell", "glitter", "jit", "own", "thick")}
+                                "tail", "strobe", "crackle", "shell", "glitter", "jit", "own", "thick", "end")}
 
         vec = ("c", "d", "rgb", "second", "tail")
 
-        def add(n, **kw):   # n seeds; a value per seed, or one for all
+        def add(n, **kw):   # n seeds; a value per seed, or one for all (and no end: they burn their life)
             for k, col in cols.items():
-                v = np.asarray(kw.get(k, (0.0, 0.0, 0.0) if k in vec else 0.0), dtype=float)
+                v = np.asarray(kw.get(k, (0.0, 0.0, 0.0) if k in vec else 1e9 if k == "end" else 0.0), dtype=float)
                 col.append(np.broadcast_to(v, (n, 3) if k in vec else (n,)))
 
         for t, kind, c, r, rgb in schedule():
@@ -282,7 +282,12 @@ class Party:
             else:
                 k, fall = {"willow": (2.6, 1.1), "palm": (1.2, .9), "chrysanthemum": (1.9, .7),
                            "crackle": (2.2, .5)}.get(kind, (1.6, .55))
-                reach = r * (1.5 if kind == "palm" else .8 if kind == "crackle" else 1.0)
+                # a palm's fronds reach out wide, but a high one's less: at half as wide again they ran out of the
+                # wide's top and fell toward the faces' top row; a tenth wider than its shell's radius, the whole
+                # burst closes in on where it goes off, so they stay in the frame and over the faces
+                reach = r * ((1.1 if elevation(c) > 45 else 1.5) if kind == "palm" else .8 if kind == "crackle" else 1.0)
+                if elevation(c) > 58:   # straight up over the lock, the highest of all: its sparks reach out only as
+                    reach *= .8         # far as a high one's, or the wide's frame cuts the top of its sphere off
                 # high over the faces, a burst falls half as far, so its sparks burn out over the faces' top row, not
                 # on it; but a willow, which is meant to droop (the only high one is in a wing's open corner)
                 g, h = .5 * reach * fall * (.5 if high(c) and kind != "willow" else 1.0), 0.0
@@ -290,7 +295,10 @@ class Party:
                 warm=DIM.get(kind, 1.0), rgb=rgb, second=second if kind == "peony" else rgb,
                 tail=(1.0, .7, .35) if kind in GOLD_TAIL else rgb, strobe=float(kind == "strobe"),
                 crackle=float(kind == "crackle"), glitter=float(kind in ("willow", "chrysanthemum")), jit=jit, own=own,
-                thick=1.0 if kind in self.HOLD else THICK if elevation(c) > 45 else SLIM if high(c) else THIN)
+                thick=1.0 if kind in self.HOLD else THICK if elevation(c) > 45 else SLIM if high(c) else THIN,
+                # what still burns as the lock snaps shut (the salvo, the last low ones) goes out with it, at once
+                # but not in a frame, so none of its sparks still rains on the faces as the name bursts over them
+                end=SHUT if kind not in self.HOLD and t < SHUT else 1e9)
             # and the shell that climbs to it: a short gold streak, gone as it bursts
             add(1, c=c, t0=t, life=-1e-3, a0=-RISE, s=2.2 * r, trail=.12, warm=1.0, rgb=(1, .8, .5),
                 second=(1, .8, .5), tail=(1, .6, .3), shell=1.0, thick=THIN)
@@ -377,6 +385,7 @@ class Party:
         bang = E.mul(E.lt(pop, 1.0), E.add(1.0, E.mul(E.mul(5.0, E.exp(E.mul(-3.0, E.abs(pop)))), E.gt(pop, -1.0))))
         hot = E.mul(hot, E.add(1.0, E.mul(A("crackle"), E.sub(bang, 1.0))))
         hot = E.mix(hot, .5, A("shell"))
+        hot = E.mul(hot, E.clamp(E.div(E.sub(E.add(A("end"), .25), T), .25)))   # out over a quarter second at its end
         head = E.vmix(V("rgb"), V("second"), E.clamp(E.div(E.sub(E.div(tau, life), .35), .15)))   # a peony turns
         head = E.vmix(head, (1.0, 1.0, .9), E.mul(A("crackle"), E.lt(E.abs(pop), 1.0)))
         gone = E.node("GeometryNodeDeleteGeometry", [("Geometry", pts),
