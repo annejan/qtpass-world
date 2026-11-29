@@ -5,6 +5,7 @@ system of its classes), all on one clock (clock.py) and cut to one song.
 blender -b --factory-startup -P build_scene.py -- [--stills 300,1100]
         [--check 1,2600]   (set those frames, and the motion blur's steps round them, and render nothing)
         [--anim --start N --end M [--step 4]] [--pct 25] [--samples 16] [--out frames]
+        (--anim skips a frame already whole in --out; --step -1 goes from M back to N)
         [--res 4320x2160]   (the frame at 100 %: 2:1; 3840x1608 for scope, 3840x2160 for 16:9)
 
 The camera follows shots.py; CAM=x,y,z,tx,ty,tz,lens overrides it for
@@ -679,12 +680,22 @@ def main():
 
     bpy.app.handlers.frame_change_pre.append(on_frame)
 
+    def whole(path):
+        """A frame is there when it is whole: a PNG ends on its IEND chunk (as render_shots.sh's ok())."""
+        try:
+            with open(path, "rb") as fh:
+                fh.seek(-8, 2)
+                return fh.read() == bytes.fromhex("49454e44ae426082")
+        except OSError:
+            return False
+
     def render(f, path):
         """Frame f to path, whole or not at all: Blender writes the PNG where it is told, so it goes to a hidden
         name beside it first and takes its own name only once it is written. A run that is killed (a timeout, a GPU
         reset, out of memory) leaves no half a frame that the next run would count as done."""
         s.frame_set(f)
-        part = os.path.join(os.path.dirname(path), "." + os.path.basename(path)[:-4] + ".part.png")
+        # (its own hidden name per session: two renders of one frame at once must not take each other's)
+        part = os.path.join(os.path.dirname(path), "." + os.path.basename(path)[:-4] + f".{os.getpid()}.part.png")
         s.render.filepath = part
         bpy.ops.render.render(write_still=True)
         os.replace(part, path)
@@ -702,8 +713,12 @@ def main():
         render(f, os.path.join(HERE, "renders", f"{opts['prefix']}_{f:04d}.png"))
     if opts["anim"]:
         s.render.image_settings.file_format = "PNG"
-        for f in range(int(opts["start"]), int(opts["end"]) + 1, int(opts["step"])):   # step: every nth, a preview
-            render(f, os.path.join(HERE, "renders", opts["out"], f"f_{f:04d}.png"))
+        a, b, step = int(opts["start"]), int(opts["end"]), int(opts["step"])   # step: every nth, a preview;
+        for f in range(a, b + 1, step) if step > 0 else range(b, a - 1, step):  # below 0: from the end back
+            path = os.path.join(HERE, "renders", opts["out"], f"f_{f:04d}.png")
+            if whole(path):   # made already (by another render of the same frames, from the other end)
+                continue
+            render(f, path)
 
 
 main()
