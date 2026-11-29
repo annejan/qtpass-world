@@ -45,7 +45,8 @@ chapters:
 8. 2024 – 2025: eight more; 12 of the 84 are still here in 2026
 9. 2026: the machines arrive, and for a bar the camera is close on four of
    them at once
-10. 2026: everyone at once; who came back this year opens again into a face
+10. 2026: everyone at once; who came back this year opens again into a face,
+    and a bar close on the newcomers, each whole with their name
 11. what it made: QtPass 2.0 itself, on a screen over the plain: four of the
     captures on qtpass.org, two bars each, each framed close enough to read
     and with the world beside it; once it is up the screen is solid, and

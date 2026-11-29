@@ -385,8 +385,9 @@ NAMED = {sh["name"]: i for i, sh in enumerate(SHOTS)}
 
 def cut(name, *angles):
     """Cut away within a shot, its clock running on: (from bar, to bar, camera keys from the cut, follow[, glide]),
-    where follow turns the camera to whoever is arriving, and glide has it move from its first key to its last
-    without the ease at either end: under way on the cut in, and still moving on the cut out (_hermite)."""
+    where follow turns the camera to whoever is arriving (True, or a number of degrees for each key: how far
+    under the middle of them it looks, eased from key to key), and glide has it move from its first key to its
+    last without the ease at either end: under way on the cut in, and still moving on the cut out (_hermite)."""
     SHOTS[NAMED[name]]["angles"] = [{"t0": a[0] * BAR, "t1": a[1] * BAR, "keys": a[2], "follow": a[3],
                                      "glide": len(a) > 4 and a[4]} for a in angles]
 
@@ -416,11 +417,14 @@ cut("1.4",
     (3, 4, [(0, (95, -215, 6), (45, 1080, 330), 30, 0), (BAR, (99, -212, 7), (45, 1080, 334), 31, 0)], False),
     (4, 5, [look(0, (172, -255, 8), A_2023 + 2, 28, 75), look(BAR, (173, -254, 8.5), A_2023 + 3, 28, 76)], True))
 # (bars 3-4: close over the people back in 2026, open again since the card that counts them, stars/sky.py; aimed so
-# that eight of them stand whole in it, and none is cut by its edge but a sliver of Priit Jõerüüt's disc at the right)
+# that eight of them stand whole in it, and none is cut by its edge but a sliver of Priit Jõerüüt's disc at the right;
+# bars 4-5: the newcomers, looking 1.8 degrees under the middle of them as it cuts in and .85 as it ends, so that
+# burne-code, the lowest, stands whole with his name over the bottom edge from the first frame, Daniel Nylander's
+# disc stays under the top, and Claude Sonnet 5's name, over the top right, stays out of it)
 cut("everyone",
     (2, 3, [(0, (150, -175, 22), (196, -62, 22), 24, 0), (BAR, (158, -170, 24), (196, -62, 24), 24, 0)], False),
     (3, 4, [look(0, (150, -262, 4), 12, 38, 44), look(BAR, (152, -260, 4.5), 12, 38, 47)], False),
-    (4, 5, [look(0, (230, -240, 8), A_2026, 28, 55), look(BAR, (229, -241, 8.5), A_2026 + 1, 28, 56)], True))
+    (4, 5, [look(0, (230, -240, 8), A_2026, 28, 55), look(BAR, (229, -241, 8.5), A_2026 + 1, 28, 56)], (1.8, .85)))
 # the app: a cut at each new capture on the screen, on its bar line, each framed so the capture reads: from the
 # east and low, a medium on the new password dialog, pushing in; from the west and high, close on the menu bar and
 # its menus, drifting along it; from the front, a medium on profiles, easing back as the screen goes. The screen
@@ -772,6 +776,15 @@ def follow(t, fallback):
     return tuple(v / w0 for v in acc)
 
 
+def _under(cam, tgt, deg):
+    """The target tgt seen from cam, turned deg degrees down (as far from cam, the same way round)."""
+    d = [tgt[k] - cam[k] for k in range(3)]
+    flat, far = math.hypot(d[0], d[1]), math.sqrt(sum(v * v for v in d))
+    el = math.atan2(d[2], flat) - math.radians(deg)
+    k = far * math.cos(el) / max(flat, 1e-9)
+    return (cam[0] + d[0] * k, cam[1] + d[1] * k, cam[2] + far * math.sin(el))
+
+
 def camera(frame):
     """{cam, tgt, lens, fstop, exposure, labels, roll, shot, world, beat} at a film frame; world is the world's
     (fractional) frame to show, beat what the picture dances to."""
@@ -796,6 +809,8 @@ def camera(frame):
         tgt = _track("world", ak, 2, lt, wf, STARTS[i] + angle["t0"], g)
         if angle["follow"]:
             tgt = follow(t, tgt)
+            if angle["follow"] is not True:   # and looks a little under them
+                tgt = _under(cam, tgt, _hermite(ats, list(angle["follow"]), lt, g))
         lens = _hermite(ats, [k[3] for k in ak], lt, g)
         fstop = _hermite(ats, [k[4] for k in ak], lt, g)
     h = opts.get("hand", 0.0) * (CANYON_SCALE if space == "canyon" else 1.0)
