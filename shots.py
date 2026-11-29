@@ -1063,15 +1063,25 @@ def foot_card_at(t):
     global _FEET
     if _FEET is None:
         # as cards.py sets them: from 6 % of the width and 74 % of the height down, the year in Lato Light at 8 % of
-        # the height, a line 1.08 of it, the small lines at 5.5 %, 1.25 apart; a character about .022 and .0165 of
-        # the width (a little over the widest measured), and the shade round the glyphs, 3.5 % of the height
+        # the height, a line 1.08 of it, the small lines in Lato at 5.5 %, 1.25 apart and a little in; each line
+        # as wide as cards.py draws it (measured in the same fonts at the same sizes and tracking, on a frame of
+        # 2160 lines), and the shade round the glyphs, 3.5 % of the height. (The box is the English card's: a
+        # translated one, CARDS_LANG, is laid on later and may run a little wider.)
+        import cards as CARDS
+        from PIL import Image, ImageDraw, ImageFont
+        w, h = 4320, 2160
+        draw = ImageDraw.Draw(Image.new("L", (1, 1)))
+        bsize, ssize = int(h * .08), int(h * .055)
+        bf, sf = ImageFont.truetype(CARDS.BIG_FACE, bsize), ImageFont.truetype(CARDS.SMALL_FACE, ssize)
         lines = lambda text: [line for line in text.split("\n") if line]
         _FEET = []
         for c in cards():
             if c[2] != "foot":
                 continue
             big, small = lines(c[3]), lines(c[4])
-            right = .06 + max([.022 * len(x) for x in big] + [.0165 * len(x) for x in small]) + .0175   # (the shade)
+            ink = max([CARDS.width_of(draw, x, bf, bsize * .02) for x in big]
+                      + [int(bsize * .04) + CARDS.width_of(draw, x, sf, ssize * .1) for x in small])
+            right = .06 + ink / w + .0175   # (the shade)
             bottom = min(.74 + .08 * 1.08 * len(big) + .055 * 1.25 * len(small) + .035, 1.0)
             _FEET.append((c[0], c[1], c[5], c[6], (2 * (.06 - .0175) - 1, 2 * right - 1,
                                                    1 - 2 * bottom, 1 - 2 * (.74 - .035))))

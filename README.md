@@ -26,7 +26,8 @@ the order they did, each its own logo with its name under it: on the day,
 QtPass flies up to it from the rock and it lights up (rising into the picture
 if the skyline is at its edge), one thin ring in its colour rippling out, with
 an orchestra hit (and for Debian a rave whistle). Under a chapter's card the
-logos dim, so its lines read clear of them.
+logos dim, so its lines read clear of them; only the logos under its lines and
+their shade, measured as the card draws them, not the ones beside it.
 
 The film runs on the people's clock: the years go by as fast as people
 arrive, so the seven years from 2019, quiet in the code, are as full in the
