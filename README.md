@@ -47,7 +47,8 @@ chapters:
 10. 2026: everyone at once; who came back this year opens again into a face
 11. what it made: QtPass 2.0 itself, on a screen over the plain: four of the
     captures on qtpass.org, two bars each, each framed close enough to read
-    and with the world beside it
+    and with the world beside it; once it is up the screen is solid, and
+    nothing of the sky shows through it
 12. the party: everyone's face in the sky, each name under its face (or over or
     beside it, where under it would lie on another) and clear of the others;
     close on the lock, the machines try
@@ -91,7 +92,8 @@ streaks on what burns brightest, a little colour fringe, a vignette) in its
 compositor; real shafts where the city's searchlights cross the ground mist;
 motion blur, with the shutter open half the frame (a cut is clean: the
 blur does not reach back across it into the shot before, but on the first
-hits of two drops, where it whips into the flash); and the fireworks in
+hits of two drops, where it whips into the flash; and a hit inside a shot,
+the shut, is as clean as a cut, its lens push not smeared); and the fireworks in
 Geometry Nodes: every spark of the night is a point, made once, and a node
 tree works out where each one is at any moment and draws the live ones as
 curves along the path they flew.

@@ -661,16 +661,18 @@ def main():
     setup_look()
     w = World()
     s = bpy.context.scene
+    HITS = {int(round(h * FPS)) + 1 for h in shots.beats()["hit"]}   # the frames the drops' hits come on
 
     def on_frame(scene, depsgraph=None):
         """The scene's frame is the film's: set the world for it, and for each step of motion blur (EEVEE moves
         the frame a little before and after, and back); the same frame twice running, only once. A step before
         the cut that the frame is on is the cut's own frame: a cut is clean, no smear across two cameras and two
-        clocks (but on a WHIP)."""
+        clocks (but on a WHIP). A drop's hit that falls inside a shot (the shut, 3201) is kept as clean as a
+        cut: its lens push would come on inside the shutter and smear the frame out from the middle."""
         f = scene.frame_current + scene.frame_subframe
         n = int(f + .5)   # the frame being made: the steps are a quarter frame either side of it
         if n not in WHIP:
-            f = max(f, shots.cut_frame(n))
+            f = max(f, shots.cut_frame(n), n if n in HITS else 0)
         if w.last != f:
             w.last = f
             w.update(f)

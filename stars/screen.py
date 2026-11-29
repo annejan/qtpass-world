@@ -66,5 +66,5 @@ class Screen:
         up = min(max(t / .9, 0.0), 1.0) * min(max((END - t) / GONE, 0.0), 1.0)   # it comes on, and goes by the cut
         up = up * up * (3 - 2 * up)
         self.ob.hide_render = up <= 0
-        self.there.default_value = .96 * up
+        self.there.default_value = up   # up, it is solid: nothing from the sky shows through the app
         self.level.default_value = 1.15 * up
