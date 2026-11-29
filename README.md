@@ -100,7 +100,11 @@ is drawn into the depth, so the shackle's legs behind it leave no ghost of
 their blur on it as it jumps); and the fireworks in
 Geometry Nodes: every spark of the night is a point, made once, and a node
 tree works out where each one is at any moment and draws the live ones as
-curves along the path they flew.
+curves along the path they flew, as fine in the close frames as in the
+wide. The high bursts go off small and high and fall half as far, so they
+burn out over the faces' top row; the small low ones go off under its
+bottom row, by the mesas' rim; and nothing with long tails (a willow, a
+palm, a chrysanthemum) still burns as the camera cuts in or the name bursts.
 
 ## Files
 

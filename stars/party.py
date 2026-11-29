@@ -40,6 +40,8 @@ GOLD_TAIL = {"chrysanthemum", "willow", "palm"}   # their streaks burn gold behi
 STREAK = .07    # degrees, half across, a spark's head: a dot in a drawing
 THIN = .6       # and a low burst's streaks, of that, where they may cross faces: hairlines
 THICK = .9      # and a high one's, in the free sky above the faces
+SLIM = .4       # and a high-ish one's that only the close frames see (a wing's corner, the break): as fine there as
+                # a high one's in the wide (THICK x 17/34 mm)
 # the bars the camera is close on the faces (shots.py cut("party")): the crowd's west wing for two bars, then its
 # east, and the lock for the song's break bar; and the last phrase, with everything, into the salvo
 WEST, EAST, BREAK, LAST = OPEN_BAR + 2, OPEN_BAR + 4, OPEN_BAR + 8, SHUT_BAR - 3
@@ -64,7 +66,8 @@ def schedule():
     over its right shoulder and nothing more; in the last phrase a pair on the third beat as well, and one low on
     the and of two; and the last bar before the shut is the salvo, five big shells across the sky an eighth apart
     from the middle out, and two small ones low. Nothing that would still be raining down (a willow, a palm) as
-    the camera cuts in or the name bursts goes up before it."""
+    the camera cuts in or the name bursts goes up before it, and a chrysanthemum that would becomes a peony, which
+    burns out sooner and leaves no long gold tails."""
     rnd = random.Random(2026)
     plan = []                                      # (bar, beat, where)
     side = 1
@@ -100,9 +103,10 @@ def schedule():
             az, el, deg = SALVO[int(where[5:])]   # to graze the faces' top row, high enough not to leave the top
             deg += rnd.uniform(-.25, .25)
         elif where.startswith("high"):  # high, above the faces, and to one side of the lock: not over it, or its
-            # sparks would fall across the shackle as it swings; the left wider, past the shackle open
+            # sparks would fall across the shackle as it swings; the left wider, past the shackle open; so high and
+            # so small that their lower edges stay clear of the faces' top row, and their tops in the wide's frame
             az = rnd.uniform(20, 30) if sign > 0 else -rnd.uniform(24, 32)
-            el, deg = rnd.uniform(54, 55), rnd.uniform(8, 8.5)
+            el, deg = rnd.uniform(56.5, 57.5), rnd.uniform(6.5, 7)
         elif where.startswith("corner"):   # the top corner of the sky a wing leaves open, over no one's name
             az, el, deg = sign * rnd.uniform(60, 61), rnd.uniform(35, 36), rnd.uniform(3.4, 3.7)
         elif where == "top":            # straight up over the lock (it stands open and still in these bars), out
@@ -110,8 +114,8 @@ def schedule():
             # close-up's frames; in the wide, between the two clouds of faces
         elif where == "break":          # over the open heart's right shoulder, clear of the shackle on its left
             az, el, deg = rnd.uniform(8, 10), rnd.uniform(43, 44), rnd.uniform(3.5, 3.8)
-        else:                           # low, beside the title, behind the mesas' rim
-            az, el, deg = sign * rnd.uniform(25, 44), rnd.uniform(13, 19), rnd.uniform(3.2, 4.2)
+        else:                           # low, beside the title, behind the mesas' rim: under the faces' bottom row
+            az, el, deg = sign * rnd.uniform(25, 44), rnd.uniform(8, 10), rnd.uniform(3.2, 4.2)   # (sky.SPAN)
         big = not where.startswith("low")
         c = sky(az, el)
         kind = "willow" if rnd.random() < .22 else "odd" if rnd.random() < .25 else "peony"
@@ -121,6 +125,8 @@ def schedule():
             kind = "peony"   # on the faces close up, or on the name
         if kind == "peony" or bar == SHUT_BAR - 1:   # (a peony, and in turn a chrysanthemum; the small ones low
             kind = "crackle" if not big else ("peony", "chrysanthemum")[n % 2]   # crackle; and so the salvo's)
+        if kind == "chrysanthemum" and any(t < cut < t + Party.life(kind) for cut in CUTS):   # its long gold tails
+            kind = "peony"   # would still burn on the faces close up, or as the name bursts: a peony is gone by then
         if where == "top":   # over the lock: a peony, short, that leaves no long tails over the heart or the shackle
             kind = "peony"
         hue = rnd.random() if kind != "willow" else 0.0   # (drawn for a palm and a strobe too, as for the ring
@@ -175,10 +181,15 @@ def sky(az, el):
             shots.SKY_CENTRE[2] + NEAR * math.sin(e))
 
 
+def elevation(c):
+    """How high a burst at c goes off: degrees up, from the dome's centre."""
+    v = [a - b for a, b in zip(c, shots.SKY_CENTRE)]
+    return math.degrees(math.atan2(v[2], math.hypot(v[0], v[1])))
+
+
 def high(c):
     """Whether a burst at c goes off high, in the free sky above the faces (not low, by the mesas' rim)."""
-    v = [a - b for a, b in zip(c, shots.SKY_CENTRE)]
-    return math.degrees(math.atan2(v[2], math.hypot(v[0], v[1]))) > 30
+    return elevation(c) > 30
 
 
 def shape(kind, rnd):
@@ -272,12 +283,14 @@ class Party:
                 k, fall = {"willow": (2.6, 1.1), "palm": (1.2, .9), "chrysanthemum": (1.9, .7),
                            "crackle": (2.2, .5)}.get(kind, (1.6, .55))
                 reach = r * (1.5 if kind == "palm" else .8 if kind == "crackle" else 1.0)
-                g, h = .5 * reach * fall, 0.0
+                # high over the faces, a burst falls half as far, so its sparks burn out over the faces' top row, not
+                # on it; but a willow, which is meant to droop (the only high one is in a wing's open corner)
+                g, h = .5 * reach * fall * (.5 if high(c) and kind != "willow" else 1.0), 0.0
             add(len(d), c=c, t0=t, life=self.life(kind), d=d * reach, k=k, g=g, h=h, trail=TRAIL.get(kind, .11),
                 warm=DIM.get(kind, 1.0), rgb=rgb, second=second if kind == "peony" else rgb,
                 tail=(1.0, .7, .35) if kind in GOLD_TAIL else rgb, strobe=float(kind == "strobe"),
                 crackle=float(kind == "crackle"), glitter=float(kind in ("willow", "chrysanthemum")), jit=jit, own=own,
-                thick=1.0 if kind in self.HOLD else THICK if high(c) else THIN)
+                thick=1.0 if kind in self.HOLD else THICK if elevation(c) > 45 else SLIM if high(c) else THIN)
             # and the shell that climbs to it: a short gold streak, gone as it bursts
             add(1, c=c, t0=t, life=-1e-3, a0=-RISE, s=2.2 * r, trail=.12, warm=1.0, rgb=(1, .8, .5),
                 second=(1, .8, .5), tail=(1, .6, .3), shell=1.0, thick=THIN)
