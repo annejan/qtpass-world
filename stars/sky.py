@@ -493,7 +493,9 @@ def two_lines(name):
 
 
 LOGO_EL = 34.0   # where in the sky the faces gather into the logo
-NAME_PICTURE = .7   # how tall a name drawn as a picture stands, of a line of Lato: a capital's height
+NAME_PICTURE = .55  # how tall a name drawn as a picture stands, of a line of Lato: under a capital's height, as
+                    # a CJK glyph fills its whole square and its line runs unbroken, so at a capital's height it
+                    # reads a size bigger than the Latin names beside it
 
 
 def logo_slots(n):
