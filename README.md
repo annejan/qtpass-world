@@ -14,7 +14,12 @@ a moment into their face and name, with the language they brought if they came
 to translate, and a line runs from it to the rock their first commit is in.
 Who has no picture opens into a smaller disc of their star's colour with their
 initials on it.
-The machines are satellites, square and cold. Who opened an issue (a bug
+The machines are satellites, square and cold, and they give way to the
+people: by a face standing open on its own, greeted or back in 2026, a
+machine's name goes and its light dims; at the party, with the faces open,
+a machine in the crowd is small and dim and its name goes (but while it
+tries the lock, when it flares and says its name); and at the end none stays
+in the gold of the name or the hearts. Who opened an issue (a bug
 found, a wish, a question) is a star too: a small, pale one, lit on the day
 they first asked, and a small face in the crowd at the end (who has no picture
 stays a star). Who sponsor it

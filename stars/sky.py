@@ -226,6 +226,51 @@ def clearing(p, half, faces):
     return 1 - faces * (1 - k * k * (3 - 2 * k))
 
 
+def smooth(k):
+    """0 up to 0, 1 from 1, and an S between: so nothing pops."""
+    k = min(max(k, 0.0), 1.0)
+    return k * k * (3 - 2 * k)
+
+
+def crowd(p, half):
+    """How far a machine's name or square at p (on the dome; half its width, degrees) lies in the crowd of open
+    faces: 1 inside SPAN with room round it for a face, and under its bottom row for the names that hang there,
+    fading to 0 over two degrees past that, so a name moving out of the crowd comes up and one moving in goes."""
+    v = [p[k] - CENTRE[k] for k in range(3)]
+    el = math.degrees(math.atan2(v[2], math.hypot(v[0], v[1])))
+    across = max(abs(math.degrees(math.atan2(v[0], v[1]))) * math.cos(math.radians(el)) - half, 0.0)
+    out = max(across - (SPAN[0] + 3), SPAN[1] - 4 - el, el - (SPAN[2] + 3))
+    return 1 - smooth(out / 2)
+
+
+def trying(i, film):
+    """How far the machine i is trying the lock at film frame film: 1 from just before it fires until its streak
+    has struck the heart's rim, 0 before and after (padlock.py: one after another, a sixteenth apart)."""
+    from .party import MACHINES, VOLLEY
+    if film is None:
+        return 0.0
+    t = C.t_of(film) - shots.start("party") - (MACHINES + i * VOLLEY)
+    return smooth((t + .3) / .25) * smooth((.6 - t) / .2)
+
+
+def looking(rot, eye):
+    """Where a point falls in the picture of the camera at eye, turned rot: a function of the point that gives its
+    across and up (as tangents: x / depth) and its depth, or None behind the camera."""
+    from mathutils import Vector
+    to_cam = rot.inverted()
+
+    def at(p):
+        d = to_cam @ (Vector(p) - eye)
+        return (d.x / -d.z, d.y / -d.z, -d.z) if d.z < 0 else None
+    return at
+
+
+def apart(a, b):
+    """How far apart two boxes in the picture are, each (across, up, half its width, half its height) in tangents:
+    0 where they touch or overlap. A point is a box of no size."""
+    return math.hypot(max(abs(a[0] - b[0]) - a[2] - b[2], 0.0), max(abs(a[1] - b[1]) - a[3] - b[3], 0.0))
+
+
 def ink(lines, shape):
     """A name's ink, line by line, in units of its text size: (width, top, foot) each, up from where the name
     hangs (its object's origin). Lato's lines are measured (as wide as Blender sets them, INK); a name drawn as a
@@ -831,6 +876,7 @@ class Sky:
             lm.node_tree.nodes["Mix Shader"].inputs["Fac"].default_value = .8
             self.lasers += pool(f"Laser {k}", lm, 1)
         self.machines = self.build_machines()
+        self._drawings = self.drawings()
         self.distros = self.build_distros()
         self.find_back()   # (after every greeting, so none moves)
 
@@ -905,12 +951,69 @@ class Sky:
                         "speed": (2.2 + (h // 1000 % 100) / 100 * 2.4) * (1 if h // 7 % 2 else -1), "i": i})
         return out
 
+    def drawings(self):
+        """The drawings in the fireworks after the shut (party.py): the name in gold, and a heart either side. Each
+        its burst's second into the party and the corners of the box its shape fills, as it faces the crowd."""
+        import random
+        from mathutils import Vector
+        from . import party
+        out = []
+        for t, kind, c, r, _ in party.schedule():
+            if kind not in ("letters", "heart"):
+                continue
+            pts = party.shape(kind, random.Random(0))
+            xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+            v = (Vector(c) - Vector(CENTRE)).normalized()
+            across = v.cross(Vector((0, 0, 1))).normalized()
+            up = across.cross(v)
+            out.append((t, [Vector(c) + (across * x + up * y) * r
+                            for x in (min(xs), max(xs)) for y in (min(ys), max(ys))]))
+        return out
+
     def update_machines(self, f, sweep, faces, gather, front, rot, up, eye, film=None):
+        """The machines, after the stars (whose faces and names they keep off, this frame's)."""
         import bisect
         from mathutils import Vector
         el0 = math.radians(LOGO_EL)
         centre = Vector((CENTRE[0], CENTRE[1] + FAR * math.cos(el0), CENTRE[2] + FAR * math.sin(el0)))
         ring = FAR * math.tan(math.radians(21)) * 1.45
+        at = looking(rot, eye)
+        gap, fall = math.radians(GAP), math.radians(1)
+        # who stands open on their own (greeted, the CVE's reporter, or back in 2026): a machine's name and its core
+        # give way to their face and name, as far as they are open
+        alone = []
+        for s in self.stars:
+            o = s.get("alone", 0.0)
+            c, n = (at(s["ob"].location), at(s["label"].location)) if o > .02 else (None, None)
+            if c is None or n is None:
+                continue
+            t = s["label"].scale[2] / n[2]
+            alone.append((o, (c[0], c[1], 0.0, 0.0), s["ob"].scale[0] * .47 / c[2],
+                          [(n[0], n[1] + t * (top + foot) / 2, t * w / 2, t * (top - foot) / 2)
+                           for w, top, foot in s["block"]]))
+
+        def near(box):
+            """How much an open face or name lies on (or within a degree of) the box in the picture: by how open."""
+            out = 0.0
+            for o, mid, r, lines in alone:
+                d = min([apart(mid, box) - r] + [apart(line, box) for line in lines])
+                out = max(out, o * (1 - smooth((d - gap) / fall)))
+            return out
+        # after the shut: the name in gold and the hearts burn over the crowd, and no machine sits in them or within a
+        # degree of them (their sparks' glow, and the first of their drip), fading back over the next; as each bursts,
+        # over twelve frames. What drips further falls into the crowd, where the machines are faded anyway
+        tc = C.t_of(film) - shots.start("party") if film is not None else -1e9
+        drawn = []
+        for t, corners in self._drawings:
+            w = smooth((tc - t) * C.FPS / 12)
+            pts = [at(p) for p in corners] if w > 0 else [None]
+            if None not in pts:
+                x0, x1 = min(p[0] for p in pts), max(p[0] for p in pts)
+                y0, y1 = min(p[1] for p in pts), max(p[1] for p in pts)
+                drawn.append((w, ((x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2)))
+
+        def burning(box):
+            return max([w * (1 - smooth((apart(b, box) - gap - fall) / fall)) for w, b in drawn] or [0.0])
         recent = []
         for m in self.machines:
             on = min(max((f - m["born"]) / 12, 0.0), 1.0)
@@ -938,15 +1041,37 @@ class Sky:
             age = (film - m["seen"]) if film is not None else -1
             hello = min(max(age / 6, 0.0), 1.0) * min(max((96 - age) / 24, 0.0), 1.0) if age >= 0 else 0.0
             shown = max(faces, hello)
-            size = FAR * math.radians(.16 + .26 * m["big"]) * (1 + shown * 1.4)
-            m["ob"].scale = (size, size, size)
+            # with the faces open, a machine in the crowd is small and dim, and does not hide a name; but while it
+            # tries the lock it flares as large as out in the open sky, and says its name
+            tries = trying(m["i"], film) if faces > 0 else 0.0
+            clear = max(1 - crowd(m["ob"].location, 0.0), tries)
+            size = FAR * math.radians(.16 + .26 * m["big"]) * (1 + 1.4 * max(hello, faces * clear))
             blink = .75 + .25 * math.sin(sweep * 7 + m["i"] * 2.1)             # they blink; people do not
-            m["em"].default_value = on * (14 + 30 * m["big"]) * blink * (1 + 2.5 * pulse) * (1 + 3 * hello)
+            em = on * (14 + 30 * m["big"]) * blink * (1 + 2.5 * pulse) * (1 + 3 * hello)
+            em *= 1 - .8 * faces * (1 - clear)
             text = FAR * math.radians(.5 * (1 + 1.1 * hello))
             m["label"].rotation_quaternion = rot
             m["label"].scale = (text, text, text)
             m["label"].location = m["ob"].location - up * (size * .5 + text * 1.2)
-            shown *= clearing(m["label"].location, len(m["name"]) * .27 * math.degrees(text / FAR), faces)
+            half = len(m["name"]) * .27 * math.degrees(text / FAR)
+            shown *= clearing(m["label"].location, half, faces)
+            shown *= 1 - faces * crowd(m["label"].location, half) * (1 - tries)   # (names in the crowd go)
+            # in the picture: its name (from its baseline up a capital's height) and its square
+            name, core, gone = at(m["label"].location), at(m["ob"].location), 1.0
+            if name is not None and core is not None:
+                t = text / name[2]
+                name = (name[0], name[1] + .36 * t, len(m["name"]) * .27 * t, .36 * t)
+                core = (core[0], core[1], size / 2 / core[2], size / 2 / core[2])
+                if alone:
+                    shown *= 1 - near(name)
+                    em *= 1 - .8 * near(core)
+                if drawn:
+                    shown *= 1 - burning(name)
+                    gone = 1 - burning(core)
+            size *= gone   # (in the gold it goes altogether: dark, it would be a black square on the dawn)
+            m["ob"].scale = (size, size, size)
+            m["ob"].hide_render = gone < .02
+            m["em"].default_value = em * gone
             on_top(m["label"], eye)
             m["lname"].default_value = 2.0 * shown * on
             m["label"].hide_render = shown * on < .02
@@ -1265,7 +1390,6 @@ class Sky:
         up, right = rot @ Vector((0, 1, 0)), rot @ Vector((1, 0, 0))
         lattice = shots.glitch(C.t_of(film)) if film is not None else 0.0
         self.lattice = lattice
-        self.update_machines(f, sweep, faces, gather, front, rot, up, eye, film)
         recent, greeting = [], []
         for s in self.stars:
             on = min(max((f - s["born"]) / 24, 0.0), 1.0)
@@ -1287,6 +1411,8 @@ class Sky:
             grow = s["hi"] if greet > every and greet >= faces else 1.0   # saying hello: as large as the shot has it
             if hello > 0 and every < .5:
                 greeting.append((age, hello, s))
+            # how far it stands open on its own, out of the crowd (greeted, the CVE, back): machines give way to it
+            s["alone"] = max(greet, cve, back) * on if every < .5 else 0.0
             i = bisect.bisect_right(s["frames"], f)
             since = f - s["frames"][i - 1] if i else 1e9
             pulse = max(1 - since / 18, 0.0) if since >= 0 else 0.0
@@ -1358,6 +1484,8 @@ class Sky:
             # over everything: the mesas between the sky and the rock do not hide it
             swoosh.draw(ob, a, b, eye, min(age / 10, 1.0), min(max((age - 5) / 14, 0.0), 1.0), .0016, warm, 1.0,
                         .18 if s["h"] % 2 else -.18, over=True)
+        # the machines after the stars: they give way to the faces and names open this frame, where they are now
+        self.update_machines(f, sweep, faces, gather, front, rot, up, eye, film)
         self.update_asked(f, faces, rot, beat, film)
         self.update_donors(f, faces, rot, up, eye, beat, film)
         self.update_distros(f, rot, up, eye, beat, film, front)
