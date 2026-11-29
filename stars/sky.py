@@ -306,11 +306,13 @@ SIDES = ("below", "above", "left", "right")
 def figure(port, text, block, drop, sides=SIDES):
     """Someone in the crowd as spread() packs them, in degrees: their face (a radius), and for each side their
     name may hang on, its lines as capsules (across, up from the face's middle; half their length; radius), a
-    row of small circles each; GAP round all of it."""
+    row of small circles each; GAP round all of it. A capsule's round ends reach past the line's ends far enough
+    to hold its corners too (a capital at the start, a descender at the end), so two names in a row keep GAP
+    between them end to end as well as above and below."""
     names = {}
     for side in sides:
         x, y = hang(side, port, text, block, drop)
-        names[side] = [(x, y + text * (top + foot) / 2, max(text * (w - (top - foot)) / 2, 0.0),
+        names[side] = [(x, y + text * (top + foot) / 2, max(text * w / 2 - .4 * text * (top - foot) / 2, 0.0),
                         text * (top - foot) / 2 + GAP / 2) for w, top, foot in block]
     return {"face": port * .47 + GAP / 2, "names": names}
 
@@ -554,7 +556,24 @@ def three_lines(name):
 
 
 SMALLEST = .5   # a name's text, at least, of a line of Lato (the most is .74): never under about two thirds of the
-                # size of the names round it, so even the longest reads in the wides
+                # size of the names round it in the crowd, so even the longest reads in the wides
+
+
+def name_forms(name, port, shape):
+    """How a name is set under a face port degrees across (shape: a line of Lato, or a picture, as ink()), on its
+    own and in the crowd: each its body, its text size (of a line of Lato), its ink and its number of lines. On its
+    own (greeted, back in 2026) it stands on two lines at most, as large as the face's width allows, so a long name
+    stays small and clear of what is round it; in the crowd it is never under SMALLEST, and a name too long for
+    two lines at that size goes on three."""
+    def form(body, least):
+        lines = body.split("\n")
+        wide = shape[0] if shape[2] else max(len(x) for x in lines) * .5
+        return {"body": body, "text": max(least, min(.74, (port + 1.5) / wide)), "block": ink(lines, shape),
+                "lines": len(lines)}
+    if shape[2]:   # (a picture: one line, its own width)
+        return form(name, 0.0), form(name, SMALLEST)
+    alone = form(two_lines(name), 0.0)
+    return alone, form(two_lines(name) if alone["text"] >= SMALLEST else three_lines(name), SMALLEST)
 
 
 LOGO_EL = 34.0   # where in the sky the faces gather into the logo
@@ -731,28 +750,22 @@ class Sky:
             port = (2.3 + 2.1 * big) * (.86 + .3 * (h // 10 ** 6 % 1000) / 1000)   # degrees across, as a portrait
             cu = bpy.data.curves.new("Name " + p["name"], "FONT")
             cu.body, cu.align_x, cu.align_y = two_lines(p["name"]), "CENTER", "TOP"
-            if (port + 1.5) / (max(len(x) for x in cu.body.split("\n")) * .5) < SMALLEST:   # too long for two lines
-                cu.body = three_lines(p["name"])
             cu.space_line = .92
             cu.font = bpy.data.fonts.load(LATO, check_existing=True)
             cu.materials.append(lm)
-            lines = cu.body.split("\n")
             shape, strength = (1.0, 1.0, 0.0), e.inputs["Strength"]                  # label: width, height, drop
             if p["name"] in pictures:
                 label, strength, aspect = name_image(pictures[p["name"]])
                 # the picture is the glyphs' own height, which is more than Lato's capitals (about .72 of the
                 # line) and CJK glyphs fill their square: a little under a capital's height reads the same size
-                lines, wide = [p["name"]], aspect * NAME_PICTURE
-                shape = (wide, NAME_PICTURE, NAME_PICTURE / 2)
+                shape = (aspect * NAME_PICTURE, NAME_PICTURE, NAME_PICTURE / 2)
             else:
-                wide = max(len(x) for x in lines) * .5
                 label = bpy.data.objects.new("Name " + p["name"], cu)
                 label.rotation_mode = "QUATERNION"
                 label.visible_shadow = False
                 bpy.context.scene.collection.objects.link(label)
-            text = max(SMALLEST, min(.74, (port + 1.5) / wide))                      # as wide as its place allows
+            alone, many = name_forms(p["name"], port, shape)   # on its own, and in the crowd (update sets which)
             disc = 1.0 if p["face"] else DISC   # (no picture: a smaller disc, and their initials on it)
-            block = ink(lines, shape)
             lang = lang_em = None
             if p["language"]:   # a translator: their language, small and warm, under the name while they arrive
                 gm = bpy.data.materials.new("Language " + p["name"])
@@ -774,10 +787,12 @@ class Sky:
                 lang_em = ge.inputs["Strength"]
             self.stars.append({"p": p, "ob": ob, "face": face, "level": level, "big": big, "label": label, "tint": tint, "rgb": rgb,
                                "name": strength, "born": C.frame_of_date(p["first"]),
-                               "seen": shots.greets(C.t_of(C.frame_of_date(p["first"])), p["name"]) * C.FPS + 1, "port": port, "text": text, "shape": shape,
-                               "disc": disc, "block": block, "figure": figure(port * disc, text, block, shape[2]),
+                               "seen": shots.greets(C.t_of(C.frame_of_date(p["first"])), p["name"]) * C.FPS + 1, "port": port, "shape": shape,
+                               "forms": (alone, many), "form": alone, "text": alone["text"],
+                               "block": alone["block"], "lines": alone["lines"],
+                               "disc": disc, "figure": figure(port * disc, many["text"], many["block"], shape[2]),
                                "lang": lang, "lang_em": lang_em,
-                               "lines": len(lines), "picture": p["name"] in pictures,
+                               "picture": p["name"] in pictures,
                                "now": any(datetime.fromtimestamp(u).year == 2026 for u in p["times"]),
                                "h": int(hashlib.sha1(p["name"].encode()).hexdigest()[:8], 16),
                                "frames": sorted(C.frame_of_date(t) for t in p["times"]),
@@ -1062,13 +1077,15 @@ class Sky:
                 t = text / name[2]
                 name = (name[0], name[1] + .36 * t, len(m["name"]) * .27 * t, .36 * t)
                 core = (core[0], core[1], size / 2 / core[2], size / 2 / core[2])
-                if alone:
+                if alone:   # by a face or name open on its own, its square shrinks away, as in the gold
                     shown *= 1 - near(name)
-                    em *= 1 - .8 * near(core)
+                    gone = 1 - near(core)
                 if drawn:
                     shown *= 1 - burning(name)
-                    gone = 1 - burning(core)
-            size *= gone   # (in the gold it goes altogether: dark, it would be a black square on the dawn)
+                    gone = min(gone, 1 - burning(core))
+            # it goes altogether, smaller as it fades: only dimmed it burns white on the face, and dark (an emission
+            # at nothing) it would be a black square on the face or the dawn
+            size *= gone
             m["ob"].scale = (size, size, size)
             m["ob"].hide_render = gone < .02
             m["em"].default_value = em * gone
@@ -1465,7 +1482,14 @@ class Sky:
             s["ob"].scale = (size * dance, size * dance, size * dance)
             s["face"].default_value = faces
             s["level"].default_value = on * (5 + 22 * s["big"]) * (1 + 3 * pulse + 2 * bounce)
-            # alone in the sky a name can be large; among all the others it takes the room it has
+            # alone in the sky a name can be large; among all the others it takes the room it has, and never less
+            # than SMALLEST (name_forms): the crowd's form from the moment the crowd opens, while its name is still
+            # too faint to see (under 2 % lit), and the one of its own before that
+            form = s["forms"][1 if every > 0 else 0]
+            if form is not s["form"]:
+                s["form"], s["text"], s["block"], s["lines"] = form, form["text"], form["block"], form["lines"]
+                if not s["picture"]:
+                    s["label"].data.body = form["body"]
             text = FAR * math.radians(s["text"] * grow * (1 + .3 * max(faces - every, 0.0)))
             s["label"].rotation_quaternion = rot
             s["label"].scale = (text * s["shape"][0], text * s["shape"][1], text)

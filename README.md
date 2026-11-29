@@ -16,8 +16,8 @@ Who has no picture opens into a smaller disc of their star's colour with their
 initials on it.
 The machines are satellites, square and cold, and they give way to the
 people: by a face standing open on its own, greeted or back in 2026, a
-machine's name goes and its light dims; at the party, with the faces open,
-a machine in the crowd is small and dim and its name goes (but while it
+machine's name goes and its square shrinks away; at the party, with the faces
+open, a machine in the crowd is small and dim and its name goes (but while it
 tries the lock, when it flares and says its name); and at the end none stays
 in the gold of the name or the hearts. Who opened an issue (a bug
 found, a wish, a question) is a star too: a small, pale one, lit on the day
@@ -58,8 +58,9 @@ chapters:
     nothing of the sky shows through it
 12. the party: everyone's face in the sky, each name under its face (or over or
     beside it, where under it would lie on another) and clear of the others,
-    none under two thirds of the size of the names round it (the longest on
-    three lines);
+    end to end as well, none under two thirds of the size of the names round
+    it (the longest on three lines: only there, as greeted on its own a name
+    stays on two lines, as large as its face's width allows);
     close on the lock, the machines try
     it and it turns them away at its rim; every person sends a line of light
     into its keyhole, it opens, and the sky goes up in fireworks, high over
