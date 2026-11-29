@@ -497,6 +497,21 @@ def two_lines(name):
     return name[:cut] + "\n" + name[cut + 1:]
 
 
+def three_lines(name):
+    """A very long name on three lines, split at the two spaces that leave its longest line shortest (or as
+    two_lines, with fewer than two spaces in it)."""
+    spaces = [i for i, c in enumerate(name) if c == " "]
+    if len(spaces) < 2:
+        return two_lines(name)
+    a, b = min(((a, b) for n, a in enumerate(spaces) for b in spaces[n + 1:]),
+               key=lambda c: max(c[0], c[1] - c[0] - 1, len(name) - c[1] - 1))
+    return name[:a] + "\n" + name[a + 1:b] + "\n" + name[b + 1:]
+
+
+SMALLEST = .5   # a name's text, at least, of a line of Lato (the most is .74): never under about two thirds of the
+                # size of the names round it, so even the longest reads in the wides
+
+
 LOGO_EL = 34.0   # where in the sky the faces gather into the logo
 NAME_PICTURE = .62  # how tall a name drawn as a picture stands, of a line of Lato: under a capital's height, as
                     # a CJK glyph fills its whole square and its line runs unbroken, so at a capital's height it
@@ -667,14 +682,16 @@ class Sky:
             e.inputs["Color"].default_value = (.92, .95, 1, 1)
             lm.node_tree.links.new(e.outputs[0], o.inputs[0])
             unblurred(lm)
+            h = int(hashlib.sha1(p["name"].encode()).hexdigest(), 16)
+            port = (2.3 + 2.1 * big) * (.86 + .3 * (h // 10 ** 6 % 1000) / 1000)   # degrees across, as a portrait
             cu = bpy.data.curves.new("Name " + p["name"], "FONT")
             cu.body, cu.align_x, cu.align_y = two_lines(p["name"]), "CENTER", "TOP"
+            if (port + 1.5) / (max(len(x) for x in cu.body.split("\n")) * .5) < SMALLEST:   # too long for two lines
+                cu.body = three_lines(p["name"])
             cu.space_line = .92
             cu.font = bpy.data.fonts.load(LATO, check_existing=True)
             cu.materials.append(lm)
             lines = cu.body.split("\n")
-            h = int(hashlib.sha1(p["name"].encode()).hexdigest(), 16)
-            port = (2.3 + 2.1 * big) * (.86 + .3 * (h // 10 ** 6 % 1000) / 1000)   # degrees across, as a portrait
             shape, strength = (1.0, 1.0, 0.0), e.inputs["Strength"]                  # label: width, height, drop
             if p["name"] in pictures:
                 label, strength, aspect = name_image(pictures[p["name"]])
@@ -688,7 +705,7 @@ class Sky:
                 label.rotation_mode = "QUATERNION"
                 label.visible_shadow = False
                 bpy.context.scene.collection.objects.link(label)
-            text = min(.74, (port + 1.5) / wide)                                     # as wide as its place allows
+            text = max(SMALLEST, min(.74, (port + 1.5) / wide))                      # as wide as its place allows
             disc = 1.0 if p["face"] else DISC   # (no picture: a smaller disc, and their initials on it)
             block = ink(lines, shape)
             lang = lang_em = None

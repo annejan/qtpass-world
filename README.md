@@ -52,7 +52,9 @@ chapters:
     and with the world beside it; once it is up the screen is solid, and
     nothing of the sky shows through it
 12. the party: everyone's face in the sky, each name under its face (or over or
-    beside it, where under it would lie on another) and clear of the others;
+    beside it, where under it would lie on another) and clear of the others,
+    none under two thirds of the size of the names round it (the longest on
+    three lines);
     close on the lock, the machines try
     it and it turns them away at its rim; every person sends a line of light
     into its keyhole, it opens, and the sky goes up in fireworks, high over
