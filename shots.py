@@ -393,9 +393,11 @@ def cut(name, *angles):
 
 # 2016 - 2018 opens low on the plain, near the wall, the world in front of the sky: the lit front of the rock in
 # frame, the lines landing on it, the wall sliding past the dome as the camera goes east with the front; then up
-# to the master. It glides (cut()), so it is still moving when it cuts
+# to the master. It glides (cut()), so it is still moving when it cuts. Tilted up and wide enough (19 mm) that
+# the highest faces greeted in it, Karl Grzeszczak, Philip Rinn and Scott Wehrenberg, stand whole under its top
+# edge, with the lit rock and the lines landing on it still in the bottom of the frame
 cut("builders",
-    (0, 2, [look(0, (42, -112, 2), A_BUILD - 7, 19.5, 21), look(2 * BAR, (60, -106, 3), A_BUILD - 3, 20, 21)], False,
+    (0, 2, [look(0, (42, -112, 2), A_BUILD - 7, 22, 19), look(2 * BAR, (60, -106, 3), A_BUILD - 3, 22.5, 19)], False,
      True))
 # the machines: one bar close in on the patch of sky where four of them are at once, Henk de Bot named and
 # CodeRabbit, Harrie de Bot and CodeAnt AI arriving (aimed from their paths, stars/sky.py, so that all four and their
