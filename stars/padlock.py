@@ -155,6 +155,9 @@ class Finale:
         self.root.rotation_euler = (self.tilt, 0, 0)
         self.root.scale = (K, K, K)
         hm, self.heart_glow = emission("Heart", (1, 1, 1), 1.0, image="heart.png")
+        # drawn into the depth (not blended over it), so the shackle's legs hidden behind it leave no ghost of their
+        # motion blur on it as the shackle jumps up on the lift and drops home on the shut
+        hm.surface_render_method = "DITHERED"
         self.heart = quad("Heart", hm)
         self.heart.rotation_mode = "XYZ"
         self.heart.parent = self.root
