@@ -66,11 +66,19 @@ class Liquid:
                 self.reset(p)
 
     def reset(self, p):
+        """Back to the sphere as it was made: its points, and no custom normals (nor the sharp edges setting them
+        leaves, nor their mark), so a planet that bent earlier in the session is the same as one that never did,
+        and a frame is the same whichever frames the session made before it (a forward run, REVERSE=1, a resumed
+        run, stills)."""
         base = self.base[p.k]
         me = p.ob.data
         me.vertices.foreach_set("co", base.astype(np.float32).ravel())
-        me.normals_split_custom_set_from_vertices(base.tolist())
-        normals_from(me, base)
+        for name in ("custom_normal", "sharp_edge"):
+            a = me.attributes.get(name)
+            if a is not None:
+                me.attributes.remove(a)
+        if "custom_normals_from" in me:
+            del me["custom_normals_from"]
         me.update()
         self.bent.discard(p.k)
 

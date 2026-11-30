@@ -704,7 +704,7 @@ def main():
         except OSError:
             return False
 
-    lander = pngland.Lander(FP.write, FP.forget, say=print)
+    lander = pngland.Lander(FP.write, FP.forget, say=print, digest=FP.png_digest)
     atexit.register(lander.wait)   # (a run that stops on an error still lands the frames it has made)
 
     def render(f, path, recorder=None):
@@ -774,7 +774,9 @@ def main():
                 print(f"{'Took' if fp else 'Cannot take'}: '{path}'{' (as it was)' if fp and fp == old else ''}",
                       flush=True)
                 continue
-            now = FP.frame(s, f) if old else None   # (no frame or no fingerprint: it renders, so no need)
+            # (no frame or no fingerprint: it renders, so no need; a frame that changed: only up to the first step
+            # that shows it)
+            now = FP.frame(s, f, old) if old else None
             why = "no frame" if not have else "no fingerprint" if not old else "changed" if now != old else None
             if why is None:
                 kept += 1
@@ -785,7 +787,7 @@ def main():
                 print(f"Would render: '{path}' ({why})", flush=True)
                 continue
             fp = render(f, path, recorder)
-            if now and fp and fp != now:   # (the render's own steps and the frame set without it must agree)
+            if now and now.whole and fp and fp != now:   # (the render's own steps and the frame set without it agree)
                 print(f"fingerprint: frame {f} as rendered is not as it was taken before the render", flush=True)
         runs = []
         for f in sorted(todo):

@@ -4,8 +4,10 @@ libpng picks, then deflated at zlib level 1, as Blender's compression 15) and on
 its fingerprint beside it. Every chunk but the image data is kept as Blender wrote it (colour space, the stamp).
 
 Whole or not at all, as before: the packed file is written under a hidden name and takes the frame's own with
-os.replace, so a run that is killed leaves no half a frame under it (only hidden .part files, as before); and the
-fingerprint is written only once its PNG is there. "Saved as" is printed then too, so the render scripts go on
+os.replace, so a run that is killed leaves no half a frame under it (only hidden .part files, as before). The
+fingerprint the frame had goes before its PNG is replaced, and the new one is written only once its PNG is there,
+with the digest of the PNG's bytes as they were written (so a sidecar never stands beside another picture: a run
+killed between the two leaves a frame without one, and two runs on one frame leave a sidecar that does not match). "Saved as" is printed then too, so the render scripts go on
 after the last frame that is really there. wait(): every frame handed over, landed (at the end of the run)."""
 import os
 import queue
@@ -77,22 +79,26 @@ def repack(src, dst):
                 put = True
         else:
             out.append(whole)
+    out = b"".join(out)
     with open(dst, "wb") as fh:
-        fh.write(b"".join(out))
+        fh.write(out)
+    return out
 
 
 class Lander:
     """One thread, the frames in the order handed over: pack, give the frame its name, then its fingerprint."""
 
-    def __init__(self, write_fp, forget_fp, say=print):
+    def __init__(self, write_fp, forget_fp, say=print, digest=None):
+        """write_fp(path, fp, digest), forget_fp(path); digest(data=...): a PNG's digest, as write_fp takes it."""
         self.jobs = queue.Queue()
+        self.digest = digest
         self.write_fp, self.forget_fp, self.say = write_fp, forget_fp, say
         self.thread = threading.Thread(target=self.run, name="pngland", daemon=True)   # (atexit: wait())
         self.thread.start()
 
     def land(self, part, path, fp, recorded):
-        """part: the uncompressed PNG; path: its own name; fp: its fingerprint, or None (recorded: one was
-        taken, so with none an old one goes)."""
+        """part: the uncompressed PNG; path: its own name; fp: its fingerprint, or None (the one it had goes in
+        any case; recorded: whether one was taken, kept for the callers)."""
         self.jobs.put((part, path, fp, recorded))
 
     def run(self):
@@ -102,17 +108,18 @@ class Lander:
                 return
             part, path, fp, recorded = job
             packed = part[:-4] + ".packed.png"
+            self.forget_fp(path)   # (first: never the old picture's sidecar beside the new picture)
             try:
-                repack(part, packed)
+                data = repack(part, packed)
                 os.replace(packed, path)
                 os.remove(part)
             except Exception as e:   # (the frame as Blender wrote it, uncompressed: the same pixels)
                 self.say(f"pngland: cannot pack '{path}' ({e!r}): left uncompressed", flush=True)
+                with open(part, "rb") as fh:
+                    data = fh.read()
                 os.replace(part, path)
             if fp:
-                self.write_fp(path, fp)
-            elif recorded:
-                self.forget_fp(path)
+                self.write_fp(path, fp, self.digest(data=data) if self.digest else None)
             self.say(f"Saved as: '{path}'", flush=True)
             self.jobs.task_done()
 

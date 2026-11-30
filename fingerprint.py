@@ -5,14 +5,17 @@ It is taken in Blender after the scene is set to the frame, and to each step of 
 the same sub-frames, in the same order, as the render evaluates them), from the evaluated depsgraph: the camera;
 every object instance that renders, with its matrix, its visibility, its geometry (every attribute, hashed with
 numpy) or its curve or text, and its materials; the lights; the world; every node tree (each node's own settings,
-each socket's value, the links, the groups inside), the images (the file, its size and time) and the fonts; the
-modifiers and their inputs; the collections and their light linking; and the scene's render, colour, film and
-compositor settings, and the Blender it runs in.
+each socket's value, the links, the groups inside), the images (the file: where it is in the project and what it
+holds) and the fonts; the modifiers and their inputs; the collections (what of what renders is in each) and their
+light linking; and the scene's render, colour, film and compositor settings, and the Blender it runs in.
 
 Doubt is a render: what it cannot hash cleanly (an object type it does not know, an attribute it cannot read, a
 shutter that is not even) puts something in that never matches, so the frame is rendered every time.
 
-The fingerprint is a line in f_NNNN.fp beside f_NNNN.png: VERSION, then the hash. A new VERSION makes every old
+The fingerprint is f_NNNN.fp beside f_NNNN.png: a line with VERSION, then the hash; a line with the digest of the
+PNG it was taken for ("png ..."), so a sidecar beside another picture (a run killed between the PNG and its sidecar,
+two runs on one frame, a frame copied or made again by other code) counts as none; and a line with each shutter
+step's own hash ("steps ..."), so a check can stop at the first step that differs. A new VERSION makes every old
 sidecar stale, so a change to what this hashes (or how) renders everything again.
 """
 import hashlib
@@ -23,7 +26,7 @@ import threading
 import bpy
 import numpy as np
 
-VERSION = "qtpass-fp-1"
+VERSION = "qtpass-fp-2"
 
 # never what a frame shows: book-keeping, UI, and state that depends on what the session did before the frame
 SKIP = frozenset((
@@ -40,6 +43,8 @@ IMAGE_SKIP = frozenset(("name", "filepath", "filepath_raw", "pixels", "bindcode"
                         "packed_files", "tiles", "is_multiview", "is_stereo_3d"))
 STRUCT_DEPTH = 4         # how deep into a node's own structs (a colour ramp's elements, a curve's points)
 _props = {}              # the properties hashed per RNA type: (identifier, kind)
+_files = {}              # a file's content digest, by (path, size, time): read once a session
+HERE = os.path.dirname(os.path.abspath(__file__))   # the project: files are named from here
 
 
 def _prop_list(st, base=frozenset()):
@@ -139,7 +144,7 @@ class Hasher:
                           bpy.types.Light, bpy.types.Camera)):
             self.queue(v)
         if isinstance(v, bpy.types.Collection):
-            return ("collection", v.name, tuple(sorted(o.name for o in v.all_objects)))
+            return ("collection", v.name)   # (what is in it, of what renders: settings() in the shaded step)
         return ("ID", type(v).__name__, v.name)
 
     def queue(self, idb):
@@ -197,14 +202,26 @@ class Hasher:
     # ---------------------------------------------------------- files
     @staticmethod
     def file_key(path, library=None):
+        """A file by where it is in the project (or, outside it, where it is) and what it holds: not by its time or
+        the folder the project is in, so a worktree, a clone or a checkout that touches it keeps every frame."""
         if not path or path.startswith("<"):
             return path
         p = os.path.normpath(bpy.path.abspath(path, library=library))
+        rel = os.path.relpath(p, HERE)
+        name = rel if not rel.startswith("..") else p
         try:
             st = os.stat(p)
-            return (p, st.st_size, st.st_mtime_ns)
         except OSError:
-            return (p, "missing")
+            return (name, "missing")
+        key = (p, st.st_size, st.st_mtime_ns)
+        d = _files.get(key)
+        if d is None:
+            h = hashlib.blake2b(digest_size=16)
+            with open(p, "rb") as fh:
+                for b in iter(lambda: fh.read(1 << 20), b""):
+                    h.update(b)
+            d = _files[key] = h.hexdigest()
+        return (name, st.st_size, d)
 
     def image_key(self, im):
         if im.packed_file is not None:
@@ -273,7 +290,7 @@ class Hasher:
     # ---------------------------------------------------------- geometry
     def attributes(self, attrs, owner):
         out = []
-        for a in attrs:
+        for a in _sorted(attrs):
             spec = _ATTR.get(a.data_type)
             n = len(a.data)
             if spec is None:
@@ -299,7 +316,7 @@ class Hasher:
     def arrays(self, attrs, owner):
         """Every attribute's values, by domain: {domain: [(name, data type, array (elements, ...))]}."""
         got = {}
-        for a in attrs:
+        for a in _sorted(attrs):
             spec = _ATTR.get(a.data_type)
             n = len(a.data)
             if spec is None:
@@ -456,8 +473,9 @@ class Hasher:
             ev = cam.evaluated_get(dg)
             put("camera", cam.name, plain(ev.matrix_world))
             self.walk(ev.data, 3)
-        self.instances()
+        shown = self.instances()
         if shaded:
+            self.collections(shown)
             self.ids()
 
     def settings(self, scene):
@@ -483,17 +501,19 @@ class Hasher:
             for c in lc.children:
                 layers(c)
         layers(vl.layer_collection)
-        for c in bpy.data.collections:
-            # (as sets: the order objects are linked in is not the same in every session, and nothing shows it)
-            links = getattr(c, "collection_objects", None)
-            kids = getattr(c, "collection_children", None)
-            put("collection", c.name, c.hide_render,
-                tuple(sorted(zip((o.name for o in c.objects),
-                                 (x.light_linking.link_state for x in links) if links is not None
-                                 else [None] * len(c.objects)))),
-                tuple(sorted(zip((k.name for k in c.children),
-                                 (x.light_linking.link_state for x in kids) if kids is not None
-                                 else [None] * len(c.children)))))
+        # the other view layers: one that renders too is more than this hashes
+        put("view layers", tuple(sorted((x.name, x.use) for x in scene.view_layers)))
+        if not scene.render.use_single_layer and any(x.use and x.name != vl.name for x in scene.view_layers):
+            self.doubt("a second view layer")
+        # the sequencer: a strip would stand in for the render, or over it, and this does not hash strips
+        se = scene.sequence_editor
+        if se is not None and scene.render.use_sequencer:
+            strips = getattr(se, "strips_all", None)
+            if strips is None:
+                strips = getattr(se, "sequences_all", ())
+            if len(strips):
+                self.doubt("the sequencer's strips")
+        self.custom(scene)   # (an Attribute node of the view layer's type falls back to them)
         comp = getattr(scene, "compositing_node_group", None)
         if comp is not None:
             put("compositor", comp.name)
@@ -501,23 +521,57 @@ class Hasher:
         if getattr(scene, "node_tree", None) is not None:   # (before 5.0, the compositor's tree)
             self.queue(scene.node_tree)
 
+    def collections(self, shown):
+        """Every collection: whether it renders, and what of what renders in the frame is in it, with its light
+        linking (a light's receivers and blockers are a collection). Only what renders: an object that is hidden in
+        the frame, or in the whole shot, is in nothing the frame shows, so adding, renaming or removing it changes
+        no other frame. (As sets: the order objects are linked in is not the same in every session, and nothing
+        shows it.)"""
+        for c in bpy.data.collections:
+            links = getattr(c, "collection_objects", None)
+            kids = getattr(c, "collection_children", None)
+            states = (x.light_linking.link_state for x in links) if links is not None else [None] * len(c.objects)
+            self.put("collection", c.name, c.hide_render,
+                     tuple(sorted((o.name, st) for o, st in zip(c.objects, states) if o.name in shown)),
+                     tuple(sorted(zip((k.name for k in c.children),
+                                      (x.light_linking.link_state for x in kids) if kids is not None
+                                      else [None] * len(c.children)))))
+
     def instances(self):
-        """Every object instance that renders: where it is, how it shows, what it is made of."""
+        """Every object instance that renders: where it is, how it shows, what it is made of. Returns the names
+        of the objects that render (an object hidden from the render is not hashed at all: it shows nothing)."""
         dg = self.dg
         put = self.put
         seen_obs = {}
         entries = []
+        shown = set()
         for inst in dg.object_instances:
             ob = inst.object
-            if not inst.is_instance and ob.hide_render:
-                entries.append(((ob.name, "", ()), ("hidden", ob.name)))
+            # nothing of what is hidden from the render (nor the instances of what is hidden: a hidden text's
+            # letters), nor an empty, which shows nothing of its own (its instances come as instances, and what
+            # refers to it takes where it is): their state may be what an earlier frame of the session left
+            if inst.is_instance and inst.parent is not None and inst.parent.hide_render:
                 continue
+            if not inst.is_instance and (ob.hide_render or ob.type == "EMPTY"):
+                continue
+            shown.add(ob.name)
             pid = tuple(inst.persistent_id) if inst.is_instance else ()
             key = (ob.name, inst.parent.name if inst.parent else "", pid)
             e = [ob.name, ob.type, inst.is_instance, pid, inst.random_id if inst.is_instance else 0,
                  inst.show_self, inst.show_particles, plain(inst.matrix_world),
                  inst.parent.name if inst.parent else None]
-            p = ob.as_pointer()
+            # an object once a step; but every instance (a text's letters, geometry nodes' instances) comes as one
+            # temporary object Blender fills for each in turn, so an instance is known by its name and what it is
+            # made of, not by the object's pointer
+            p = (ob.name, ob.data.as_pointer() if ob.data is not None else 0) if inst.is_instance else ob.as_pointer()
+            par = inst.parent
+            if (inst.is_instance and par is not None and par.type in _TESSELLATED and not par.modifiers
+                    and par.original == ob.original):
+                # a text's or a curve's own geometry, made from it (its letters, its bevel) and from nothing else:
+                # its own entry hashes what it is made from (the body, the font, the points, the materials), so
+                # what it is made into is not hashed again (a mesh per letter object, every step)
+                p = ("tessellated", par.name)
+                seen_obs[p] = ("tessellated", par.name)
             od = seen_obs.get(p)
             if od is None:
                 sub = Hasher(dg)
@@ -543,6 +597,7 @@ class Hasher:
         entries.sort(key=lambda kv: kv[0])
         put("instances", len(entries))
         self.out.extend(e for _, e in entries)
+        return shown
 
     def ids(self):
         """Every ID met on the way (materials, node trees, images, textures, the world), once each, in the order of
@@ -599,7 +654,11 @@ _OBJECT_SKIP = frozenset(("modifiers", "constraints", "material_slots", "vertex_
                           "collision", "rigid_body", "rigid_body_constraint", "soft_body", "motion_path", "pose", "empty_display_size",
                           "empty_display_type", "show_name", "show_axis", "show_texture_space", "show_wire",
                           "show_all_edges", "show_in_front", "show_bounds", "hide_select", "hide_viewport",
-                          "active_material_index"))
+                          "active_material_index",
+                          "dimensions"))   # (its bounding box: from the geometry, hashed; a text's is 0 deep
+                                           # until the session's first render, and its extrusion's depth after)
+# objects whose own geometry, without modifiers, is made from their data alone (it comes as instances of them)
+_TESSELLATED = frozenset(("FONT", "CURVE", "SURFACE", "META"))
 # an attribute's data: its RNA property, components per element, and numpy type
 _ATTR = {
     "FLOAT": ("value", 1, np.float32), "INT": ("value", 1, np.int32), "FLOAT_VECTOR": ("vector", 3, np.float32),
@@ -612,6 +671,12 @@ _ATTR = {
 
 def hash_bytes(b):
     return hashlib.blake2b(b, digest_size=16).hexdigest()
+
+
+def _sorted(attrs):
+    """A geometry's attributes in the order of their domains and names: the order Blender lists them in is not the
+    same from one evaluation to the next (the Fireworks' geometry nodes), and nothing shows it."""
+    return sorted(attrs, key=lambda a: (a.domain, a.name))
 
 
 _M1, _M2 = np.uint64(0xbf58476d1ce4e5b9), np.uint64(0x94d049bb133111eb)
@@ -701,12 +766,22 @@ def shutter_steps(scene):
     return [(times[i], i % 2 == 1) for i in order]
 
 
+class Print(str):
+    """A fingerprint ("VERSION hash"), with each step's own hash (steps: (offset, shaded, digest) each; None when
+    unknown) and whole: False for a check that stopped at a step that differs (not a fingerprint: it only differs)."""
+
+    def __new__(cls, text, steps=None, whole=True):
+        p = str.__new__(cls, text)
+        p.steps, p.whole = steps, whole
+        return p
+
+
 def _combine(f, steps, digests):
     h = hashlib.blake2b(digest_size=16)
     h.update(repr((VERSION, bpy.app.version_string, bpy.app.build_hash, bpy.app.build_commit_date, f)).encode())
     for (off, shaded), d in zip(steps, digests):
         h.update(repr((off, shaded, d)).encode())
-    return f"{VERSION} {h.hexdigest()}"
+    return Print(f"{VERSION} {h.hexdigest()}", [(off, shaded, d) for (off, shaded), d in zip(steps, digests)])
 
 
 def _hash(dg, scene, shaded):
@@ -719,21 +794,29 @@ def _step(scene, shaded):
     return _hash(bpy.context.evaluated_depsgraph_get(), scene, shaded)
 
 
-def frame(scene, f):
+def frame(scene, f, old=None):
     """Frame f's fingerprint, without rendering it: the scene is set to the frame (as the render sets it first),
     then to each step of the shutter, and the evaluated state hashed at each. The scene is left at the frame. None:
-    a frame that renders every time (a shutter this does not follow)."""
+    a frame that renders every time (a shutter this does not follow).
+    old: the fingerprint it had (read()): at the first step whose hash is not that step's in old, it stops, and
+    what it gives is only not old (whole False), the scene left at that step: a frame that changed costs the steps
+    up to the first that shows it (most often the first, a motion step and the cheapest), not all of them."""
     steps = shutter_steps(scene)
     if steps is None:
         print("fingerprint: the shutter curve is not flat: every frame renders", flush=True)
         return None
+    was = getattr(old, "steps", None)
+    if was is not None and [(o, sh) for o, sh, _ in was] != list(steps):
+        was = None
     scene.frame_set(f)
     digests = []
-    for off, shaded in steps:
+    for k, (off, shaded) in enumerate(steps):
         t = f + off
         fr = math.floor(t)
         scene.frame_set(fr, subframe=t - fr)
         digests.append(_step(scene, shaded))
+        if was is not None and digests[-1] != was[k][2]:
+            return Print(f"{VERSION} differs at step {k}", None, whole=False)
     if steps[-1][0] != 0.0:
         scene.frame_set(f)
     return _combine(f, steps, digests)
@@ -817,20 +900,58 @@ def sidecar(png):
     return png[:-4] + ".fp"
 
 
+def png_digest(png=None, data=None):
+    """The digest of a PNG's bytes (of the file, or of the bytes given)."""
+    h = hashlib.blake2b(digest_size=16)
+    if data is not None:
+        h.update(data)
+    else:
+        with open(png, "rb") as fh:
+            for b in iter(lambda: fh.read(1 << 20), b""):
+                h.update(b)
+    return h.hexdigest()
+
+
 def read(png):
+    """The fingerprint beside the frame (a Print, with its steps), or None: none, an old VERSION's, or one taken
+    for another picture than the PNG that is there now."""
     try:
         with open(sidecar(png)) as fh:
-            return fh.read().strip()
+            lines = fh.read().split("\n")
     except OSError:
         return None
+    fp, rest = lines[0].strip(), {}
+    for ln in lines[1:]:
+        k, _, v = ln.strip().partition(" ")
+        if k:
+            rest[k] = v
+    if not fp.startswith(VERSION + " ") or "png" not in rest:
+        return None
+    try:
+        if png_digest(png) != rest["png"]:
+            return None
+    except OSError:
+        return None
+    steps = None
+    try:
+        steps = [(float(o), sh == "1", d) for o, sh, d in (x.split(":") for x in rest.get("steps", "").split())]
+    except ValueError:
+        pass
+    return Print(fp, steps or None)
 
 
-def write(png, fp):
-    """Beside the frame, whole or not at all: a hidden name first, then its own (two runs into one folder)."""
+def write(png, fp, digest=None):
+    """Beside the frame, whole or not at all: a hidden name first, then its own (two runs into one folder). digest:
+    the PNG's (png_digest), of the bytes as they were written; without it, the file's as it is now."""
+    if digest is None:
+        digest = png_digest(png)
     path = sidecar(png)
     part = os.path.join(os.path.dirname(path), "." + os.path.basename(path) + f".{os.getpid()}.part")
+    lines = [str(fp), f"png {digest}"]
+    if getattr(fp, "steps", None):
+        lines.append("steps " + " ".join(f"{o!r}:{int(sh)}:{d}" for o, sh, d in fp.steps))
     with open(part, "w") as fh:
-        fh.write(fp + "\n")
+        fh.write("\n".join(lines) + "\n")
     os.replace(part, path)
 
 

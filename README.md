@@ -235,8 +235,9 @@ under the name.
 - `fingerprint.py`: a frame's fingerprint, a hash of everything it shows (the
   camera, every object, its geometry and materials, the lights, the world,
   the images, the render and compositor settings, at each step of the motion
-  blur), kept as `f_NNNN.fp` beside the frame; a frame whose fingerprint is
-  the same as now is not rendered again
+  blur), kept as `f_NNNN.fp` beside the frame with the digest of the PNG it
+  was taken for (a sidecar beside another picture counts as none); a frame
+  whose fingerprint is the same as now is not rendered again
 - `render_chunks.sh`: the same in chunks of 300 frames, from any frame to any
 - `look.sh`: test views of one frame from fixed cameras
 - `cards.py`: Lato chapter and title cards, as transparent PNGs (their

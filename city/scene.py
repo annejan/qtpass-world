@@ -529,6 +529,9 @@ class Searchlights:
             ob.hide_render = on <= 0
             lamp.energy = SHAFT_POWER * on
             if on <= 0:
+                # off: the beam hidden and its lamp dark, and both stood up straight, not where an earlier frame of
+                # the session left them (nothing shows it; a frame is then the same whichever frames came before)
+                ob.rotation_euler = (0, 0, 0)
                 continue
             fade.default_value = 0.12 * on   # (the cone the core of it; the mist makes the shaft)
             tilt = math.radians(22 + 8 * math.sin(s * speed * 0.7 + ph)) * (1 - 0.9 * TL.peak(t))
