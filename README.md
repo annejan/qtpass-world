@@ -91,7 +91,7 @@ chapters:
     the faces and never on them, the horizon and the lock's glow leaning
     toward each burst's colour; the camera looks along the west of the crowd
     and then the east, and goes close on the open lock once more for the
-    song's breath (close, a laser goes only to a satellite that keeps the
+    song's last build (close, a laser goes only to a satellite that keeps the
     whole beam out of the frame, so none cuts across the faces), before a
     salvo fills the sky; every face
     dances to the kick, each its own way, while it is open; the night warms
@@ -118,14 +118,19 @@ new faces of 2019; drops for Weblate, 1.4.0 and everyone, the last a tone
 higher, with wobs, lasers and an air horn; an acid line for the machines; a
 pause-menu groove for the app; and the last drop on the downbeat the lock
 opens, out of a beat of silence and the click of its shackle. That drop runs
-twelve bars: the anthem, a bar's build on the lock's heartbeat, and a
-third phrase that climbs into the shut. In that bar the anthem rests but the
-band drives on under the heart: the kick on every beat (the heart's lub on
-one and three, which the picture beats with), a rolling bass and an
-arpeggio on B minor, the pads, hats ticking in, a snare roll, a riser and a
-hardcore roll, the filter opening through the bar, so it is no quieter than
-the anthem (a dB under it) and rises into the third phrase. It ends on one hit of everything at
-once, as the lock snaps shut, and the heart beats on softly under the name.
+twelve bars: the anthem, a bar's build on the lock's heartbeat, and a third
+phrase that climbs into the shut. In that bar the anthem rests but the band
+drives on under the heart, and the heart stays on top: its lub on one and
+three (which the sweep of the lights steps with) and its dub after them, a
+softer kick on two and four that only keeps time, a rolling bass and a dry
+arpeggio on B minor that duck deep under each lub and dub, the pads, hats
+ticking in, a snare roll, a riser and a hardcore roll, the filter opening
+through the bar, so it is no quieter than the anthem (a dB under it) and rises
+into the third phrase; on its last sixteenth the bass, the pads and the
+arpeggio drop out, so the third phrase lands. The faces bounce on all four of
+its kicks (on two and four less) and its open hats twinkle the sky as the
+song's do. It ends on one hit of everything at once, as the lock snaps shut,
+and the heart beats on softly under the name.
 Every firework is heard: its whistle, its crack and its crackle. And they
 sparkle: a willow's long gold tails, and a chrysanthemum's where they are
 more gold than colour, glitter in beads that hang where they were shed, a few

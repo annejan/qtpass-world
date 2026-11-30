@@ -805,8 +805,8 @@ def beats():
     if _BEATS is None:
         path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "beats.json")
         b = json.load(open(path)) if os.path.exists(path) else {"kick": [], "hat": [], "hit": [], "laser": []}
-        for k in ("kick", "hat", "hit"):
-            b[k] = [framed(t) for t in b[k]]
+        for k in ("kick", "hat", "hit", "pump", "pump_hat"):
+            b[k] = [framed(t) for t in b.get(k, [])]
         b["laser"] = [[framed(t), pan] for t, pan in b["laser"]]
         b["laser_t"] = [t for t, _ in b["laser"]]
         _BEATS = b
@@ -817,6 +817,18 @@ def _since(times, t):
     """Seconds since the last of times at or before t, and which one it was."""
     i = bisect.bisect_right(times, t + 1e-6) - 1
     return (t - times[i], i) if i >= 0 else (1e9, -1)
+
+
+def hat_since(t):
+    """Seconds since the last open hat at or before t, and a count of them: the song's hats ("hat"), and the breath's
+    ("pump_hat", the last drop's build bar), which count on from the hat before them, so a hat after the breath has
+    the count it always had."""
+    B = beats()
+    age, n = _since(B["hat"], t)
+    age2, j = _since(B["pump_hat"], t)
+    if age2 < age:
+        return age2, n + 1 + j - bisect.bisect_right(B["pump_hat"], t - age + 1e-6)
+    return age, n
 
 
 def dance_at(i, dt):
@@ -917,8 +929,9 @@ def camera(frame):
     d = dance_at(i, dt)
     B = beats()
     kick_age = _since(B["kick"], t)[0]
-    kick = math.exp(-kick_age / .09)
-    hat_age, hat_n = _since(B["hat"], t)
+    pump_age = _since(B["pump"], t)[0]   # the breath's kicks on two and four: softer, and the sweep does not step on them
+    kick = max(math.exp(-kick_age / .09), .6 * math.exp(-pump_age / .09))
+    hat_age, hat_n = hat_since(t)
     hit = math.exp(-_since(B["hit"], t)[0] / .25)
     lasers = [(t - lt_, pan, j) for j, (lt_, pan) in enumerate(B["laser"]) if -1e-6 <= t - lt_ < .35]
     f = min(max(int(frame), 1), FILM_FRAMES + 1)
@@ -936,7 +949,7 @@ def camera(frame):
         "credits": dt if opts.get("credits") else -1.0,
         "screen": dt if opts.get("screen") else -1.0,
         "beat": {"dance": d, "kick": kick, "hit": hit, "hat": math.exp(-hat_age / .07), "hat_n": hat_n, "lasers": lasers,
-                 "now": bool(opts.get("now")), "swell": math.exp(-kick_age / .12)},   # (the faces': stars/sky.py)
+                 "now": bool(opts.get("now")), "swell": max(math.exp(-kick_age / .12), .6 * math.exp(-pump_age / .12))},   # (the faces': stars/sky.py)
         "calm": calm(frame),
         "card": card_at(t),
         "sweep": _SWEEP[f] + _sway()[f],

@@ -856,5 +856,5 @@ class Party:
         self.keep.update()
         # the open hat, as it is on the frame (the same at each step of the motion blur): the heads flare on it
         t = shots.start("party") + round(tc * shots.FPS) / shots.FPS
-        self.mod[self.k_hat] = math.exp(-shots._since(shots.beats()["hat"], t)[0] / .07)
+        self.mod[self.k_hat] = math.exp(-shots.hat_since(t)[0] / .07)
         self.ob.update_tag()

@@ -59,7 +59,9 @@ BUS = {k: np.zeros((N, 2)) for k in BUSES}
 SEND = np.zeros((N, 2))              # to the room
 ECHO = np.zeros((N, 2))              # to the dotted-eighth delay
 KICKS = []                           # when the kick hits: the pads and the bass duck under it
-PUMPS = []                           # kicks the mix ducks under that the picture does not dance to (the breath)
+PUMPS = []                           # the breath's kicks on two and four: the mix ducks under them half as deep
+HEART = []                           # the breath's lub and dub: the bass ducks deeper under them, so the heart is on top
+BREATH_HATS = []                     # the breath's open hats (beats.json "pump_hat"; "pump" is PUMPS)
 HATS, HITS, LASERS = [], [], []      # the open hats, the drops' hits, the lasers: the picture dances to them too
 
 
@@ -491,14 +493,14 @@ def stabs(bar, name, key, amp=1.0, voice="piano"):
                 echo=.15 if voice == "piano" else 0)
 
 
-def arp(bar, name, key, amp=1.0, cut=3000, voice="pluck"):
+def arp(bar, name, key, amp=1.0, cut=3000, voice="pluck", echo=.25):
     vo = voicing(name, key, 66, 81)
     up = vo + [vo[0] + 12]
     seq = up + up[-2:0:-1]
     for k in range(16):
         m = seq[k % len(seq)]
         g = pluck(m, STEP * .9, cut, 3) if voice == "pluck" else chip(m + 12, STEP * .8, .125)
-        put("arps", at(bar, k / 4), g, .5, .12 * amp, wet=.1, echo=.25)
+        put("arps", at(bar, k / 4), g, .5, .12 * amp, wet=.1, echo=echo)
 
 
 def riff(bar, name, key, amp=1.0, voice="pluck", cut=7000):
@@ -1078,22 +1080,28 @@ mark(breath, "Bm", E)
 pads(breath, "Bm", E, 1.1, 6000)
 for beat in (0, 2):
     kick_at(at(breath, beat), .95)
-    put("drums", at(breath, beat) + .18, kick(.6), .5, 1.0, wet=0)
-for beat in (1, 3):
-    put("drums", at(breath, beat), kick(.7 + .05 * beat), .5, 1.0, wet=0)
+    put("drums", at(breath, beat) + .18, kick(.7), .5, 1.0, wet=0)
+    HEART.extend([at(breath, beat), at(breath, beat) + .18])
+# the band under the heart has its own noise, so every sound made after it keeps the noise it has
+_rng, rng = rng, np.random.default_rng(1080)
+for beat in (1, 3):   # the kick on two and four keeps time, well under the heart's lub (.95) and dub (.7)
+    put("drums", at(breath, beat), kick(.38), .5, 1.0, wet=0)
     PUMPS.append(at(breath, beat))
 for beat in range(4):
     put("drums", at(breath, beat + .5), hat(.3 + .1 * beat, opened=True), .72)
+    BREATH_HATS.append(at(breath, beat + .5))
     for s in (1, 3):
         put("drums", at(breath, beat + s / 4), hat(.1 + .05 * beat), .15 if s == 1 else .85, wet=0)
 hardbass(breath, "Bm", E, .5)
 rolling(breath, "Bm", E, .7, 700)
-arp(breath, "Bm", E, 1.0, 4500)
+arp(breath, "Bm", E, 1.0, 4500, echo=0.0)   # dry: no echo tails into the third phrase's G
 build(at(breath), at(third), .9)
 for k, b in enumerate((.75, .5, .25)):   # and a hardcore roll in the last beat, up to the third phrase
     gabber(at(third) - b * BEAT, .45 + .1 * k)
+rng = _rng
 for k, m in enumerate(PENTA_E + [m + 12 for m in PENTA_E[:3]]):
     put("bells", at(breath, k / 2), bell(m + 12, 1.6), .25 + .5 * (k % 2), .12, wet=.5, echo=.25)
+crash(.7)   # the reverse crash that went up into the third phrase before the build: drawn, so the rng runs on as it did
 # the third phrase: everything at once, the anthem higher, a choir under it, a hoover on every bar
 for k, (c, line) in enumerate(THIRD):
     bar = third + k
@@ -1293,15 +1301,26 @@ low = BUS["wob"] - top
 haas = int(.011 * SR)
 BUS["wob"] = low + np.stack([top[:, 0], np.concatenate([np.zeros(haas), top[:-haas, 1]])], axis=1)
 # the kick ducks the pads and the bass
-duck = np.zeros(N)
-for t in KICKS + PUMPS:
-    if int(t * SR) < N:
-        duck[int(t * SR)] = 1.0
+# (half as deep under the breath's kicks on two and four; under the heart's lub and dub in the breath the bass
+# goes down further, so the heart stands on top of the band)
+duck, heart = np.zeros(N), np.zeros(N)
+for ts, g, into in ((KICKS, 1.0, duck), (PUMPS, .5, duck), (HEART, 1.0, duck), (HEART, 1.0, heart)):
+    for t in ts:
+        if int(t * SR) < N:
+            into[int(t * SR)] = max(into[int(t * SR)], g)
 kern = np.exp(-np.arange(int(.25 * SR)) / SR / .09)
 duck = np.minimum(signal.fftconvolve(duck, kern)[:N], 1.0)
+heart = np.minimum(signal.fftconvolve(heart, kern)[:N], 1.0)
 BUS["pads"] *= (1 - .75 * duck)[:, None]
-BUS["bass"] *= (1 - .45 * duck)[:, None]
+BUS["bass"] *= ((1 - .45 * duck) * (1 - .6 * heart))[:, None]
 BUS["wob"] *= (1 - .5 * duck)[:, None]
+# and the last sixteenth of the breath the bass, the pads and the arpeggio drop out, so the third phrase lands
+g0, g1, r = int((at(third) - STEP) * SR), int(at(third) * SR), int(.004 * SR)
+gap = np.ones(N)
+gap[g0:g1] = 0.0
+gap[g0 - r:g0] = np.linspace(1, 0, r)
+for k in ("bass", "pads", "arps"):
+    BUS[k] *= gap[:, None]
 # the delay: dotted eighths, ping-pong, fading
 d = int(3 * STEP * SR)
 echo = np.zeros((N, 2))
@@ -1402,6 +1421,7 @@ if os.environ.get("AUDIO_STEMS"):   # and the last drop bar by bar, as heard (dB
 # what the picture dances to (shots.py reads it): the same beats the song plays
 with open(os.path.join(HERE, "beats.json"), "w") as fh:
     json.dump({"kick": sorted(set(round(t, 4) for t in KICKS)), "hat": sorted(round(t, 4) for t in HATS),
+               "pump": sorted(round(t, 4) for t in PUMPS), "pump_hat": sorted(round(t, 4) for t in BREATH_HATS),
                "hit": sorted(round(t, 4) for t in HITS), "laser": sorted((round(t, 4), pan) for t, pan in LASERS)},
               fh, indent=0)
 
