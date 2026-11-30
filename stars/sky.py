@@ -1105,6 +1105,24 @@ class Sky:
                         min(max(since / 6 - .25, 0.0), 1.0), .0008, (.55, .9, 1.0), .8,
                         .14 if m["i"] % 2 else -.14, over=True)
 
+    def machine_names(self):
+        """Where the machines' names that show stand, this frame: points along each, a little under half a degree
+        apart, at half a capital's height, and its square (party.py keeps its sparkle off them)."""
+        out = []
+        for m in self.machines:
+            lb = m["label"]
+            if lb.hide_render:
+                continue
+            text = lb.scale[0]
+            half = len(m["name"]) * .27 * text
+            from mathutils import Vector
+            right, up = lb.rotation_quaternion @ Vector((1, 0, 0)), lb.rotation_quaternion @ Vector((0, 1, 0))
+            n = max(int(2 * half / (.8 * text)) + 1, 2)
+            out += [lb.location + right * (-half + 2 * half * i / (n - 1)) + up * (.36 * text) for i in range(n)]
+            if not m["ob"].hide_render:
+                out.append(m["ob"].location.copy())
+        return out
+
     def build_donors(self):
         """Who sponsor QtPass (shots.DONORS): a star each, no bigger than anyone's (a comment can be worth more
         than months of giving), with a thin gold ring round it; on the day they began, a greeting like a
