@@ -122,16 +122,20 @@ twelve bars: the anthem, a bar's breath on the lock's heartbeat alone, and a
 third phrase that climbs into the shut. It ends on one hit of everything at
 once, as the lock snaps shut, and the heart beats on softly under the name.
 Every firework is heard: its whistle, its crack and its crackle. And they
-sparkle: a willow's long gold tails, and a chrysanthemum's where they turn
-gold, glitter in beads that hang where they were shed, a few flaring white and
-the rest all but out (a chrysanthemum's coloured cone stays whole, and a palm's
-few fronds stay whole too); a dying spark twinkles, and on every frame a few
-flitter white and swell, more of them high in the sky and on the open hat, so
-the salvo glitters as it dies; the chrysanthemums, palms and small low bursts
-crackle at the end, each pop a white flash at the spark's head and three to
-five tiny rays, and a chrysanthemum's or a palm's spark burns on after it, so
-the burst keeps its body; and every pop you see you hear, a sharp click as it
-goes, left or right as it flew. The name and the hearts shimmer as they rain
+sparkle: a willow's long gold tails, and a chrysanthemum's where they are
+more gold than colour, glitter in beads that hang where they were shed, a few
+flaring white-gold and bigger, a willow's others all but out and a
+chrysanthemum's only dimmed, so its coloured cone stays whole and the burst
+keeps its body (a palm's few fronds stay whole too); a dying spark twinkles,
+and on every frame a few flitter and swell, lighter but in their burst's own
+colour, more of them high in the sky and on the open hat; and of those, a new
+few every frame glint, a small four-pointed star facing the camera, white-hot
+at its core and the burst's colour along its arms, big enough to read on a
+phone, so the dying bursts and the salvo twinkle; the chrysanthemums, palms
+and small low bursts crackle at the end, each pop a white flash that swells
+the spark's head and three to five small rays, and a chrysanthemum's or a
+palm's spark burns on after it; and every pop you see you hear, a sharp click
+as it goes, left or right as it flew. The name and the hearts shimmer as they rain
 down. None of it comes down by the faces, where the sparks burn as steady as
 before, and none of it on a machine's name. A laser goes up from the town to a
 satellite on every pew, on the side the pew is panned to, but never across a

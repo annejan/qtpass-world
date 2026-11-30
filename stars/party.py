@@ -43,16 +43,27 @@ GOLD_TAIL = {"chrysanthemum", "willow", "palm"}   # their streaks burn gold behi
 # and they sparkle as they burn out, none of it down by the faces (TOP_ROW, below) or on a machine's name: how much
 # a gold tail beads into glitter (0: steady; a peony's is too short to see it, and a palm's few fronds stay whole)
 GLITTER = {"willow": 1.0, "chrysanthemum": .8}
-GOLD_FROM = {"chrysanthemum": .45}   # how far back along its streak a tail is gold enough to glitter (a willow's all)
+# how far back along its streak a tail is gold enough to glitter (a willow's all): a chrysanthemum's from where its
+# streak is more gold than its colour, so the coloured cone at its head stays whole
+GOLD_FROM = {"chrysanthemum": .6}
+# a bead of glitter: how bright the dark ones burn and the flaring ones flare, of the streak (a willow's dark beads
+# all but out, so its tails read broken; a chrysanthemum's only dimmed, so its tails keep their body)
+BEADS = {"willow": (.4, 3.5), "chrysanthemum": (.72, 3.0)}
 VEIL = {"willow": .7}   # how far a willow's dark beads go from sight, so its long tails read broken, in beads
 # how much (+-) a dying head twinkles, and how often it flitters white (a drawing's never, a strobe blinks already)
 TWINKLE = {"peony": .45, "chrysanthemum": .35, "palm": .3, "willow": .3, "crackle": .2, "letters": .15, "heart": .15,
            "version": .4}   # (a release's number glitters as it droops: it has the sky to itself)
 FLITTER = {"peony": 1.3, "chrysanthemum": .9, "palm": .8, "willow": .8, "crackle": .6}
+WHITEN = .3     # how far a flittering head goes toward white: it keeps its burst's colour (white only in a glint's core)
+# and of the flittering heads, how many on a frame glint: a little four-pointed star of the burst's own colour round a
+# white-hot core, its arms this many degrees long (as the camera sees it, so it reads as a point on a phone), and
+# shorter where it nears the faces or a name
+GLINT, GLINT_DEG = .3, .38   # (in the wide; the close frames see a lower burst's thinner, as its streaks)
 CRACKLING = {"chrysanthemum": .4, "palm": .3, "crackle": 1.0}   # of the sparks clear of the faces, how many pop
 # when in its life a spark pops (from, over), how bright, and how bright it burns on after it (a small low burst's
 # are gone; a chrysanthemum's and a palm's burn on, so the burst keeps its body); the others' (.55, .25, 3.5, .5)
-POP = {"crackle": (.62, .3, 5.0, 0.0)}
+POP = {"crackle": (.62, .3, 5.0, 0.0), "chrysanthemum": (.55, .25, 4.0, .75)}
+POP_SWELL = 2.2   # how much wider a spark's head swells as it pops, so a pop reads as a bright point, not a pixel
 MICRO = .08     # a pop's three to five tiny rays: how far they fly, of the burst's reach
 LABEL = 1.0     # degrees: no sparkle within this of a machine's name (and fading in over another)
 # where the sparkle stops, over the faces: the top edges of the faces' top row stand 43 to 45 degrees up, from 45
@@ -405,7 +416,8 @@ class Party:
     """The sparks, as fireworks are: each a streak along the path it flew, bright at its head and burning out
     behind it, gold behind the coloured head of a willow, a chrysanthemum or a palm; a peony's sparks change colour
     half way; the gold tails glitter in beads that hang where they were shed; a dying head twinkles, and on every
-    frame a few flitter white, more high in the sky and on the open hat; a chrysanthemum's and a palm's highest
+    frame a few flitter, lighter in their own colour, more high in the sky and on the open hat, and some of those
+    glint, a little four-pointed star round a white-hot core; a chrysanthemum's and a palm's highest
     sparks, and every spark of the small low bursts, crackle at the end, each pop a white flash and a little star
     of rays; the name and the hearts shimmer as they drip; none of it down by the faces, nor on a machine's name.
 
@@ -423,7 +435,7 @@ class Party:
         cols = {k: [] for k in ("c", "t0", "life", "a0", "d", "k", "g", "h", "s", "trail", "warm", "rgb", "second",
                                 "tail", "strobe", "crackle", "shell", "glitter", "jit", "own", "thick", "end",
                                 "n", "bead", "tw", "flk", "step", "flit", "pop0", "popw", "bang", "after", "rho", "rad", "fade",
-                                "gold0", "veilk")}
+                                "gold0", "veilk", "dark", "flare")}
 
         vec = ("c", "d", "rgb", "second", "tail")
 
@@ -452,6 +464,7 @@ class Party:
                 # only as it twinkles), its pop, its pop's rays, and whether it comes down by the faces (a high
                 # burst, a drawing: there, none of it; but a willow, which droops only in a wing's open corner)
                 n=n, bead=3.5 * TRAIL.get(kind, .11) / (n - 1), gold0=GOLD_FROM.get(kind, -1.0),
+                dark=BEADS.get(kind, (.4, 3.5))[0], flare=BEADS.get(kind, (.4, 3.5))[1],
                 veilk=VEIL.get(kind, 0.0), tw=TWINKLE.get(kind, 0.0),
                 flk=0.0 if kind in self.HOLD else .18, step=3 if kind in self.HOLD else 2,
                 flit=FLITTER.get(kind, 0.0), pop0=pop0, popw=popw, bang=bang, after=after,
@@ -636,13 +649,14 @@ class Party:
                                                      ("Selection", E.where(E.mul(alive, hot), .003, "LESS_EQUAL"))],
                       domain="POINT")
         pts = E.store(gone.outputs[0], "tau", tau)
+        pts = E.store(pts, "pp", E.mul(E.mul(cr, A("clear")), E.div(bang, E.max(A("bang"), 1e-4))))   # (its pop, 0..1)
         pts = E.store(pts, "hot", hot)
         pts = E.store(pts, "pw", E.mul(E.mul(E.mul(cr, A("clear")), sharp),
                                        E.mul(E.exp(E.mul(-3.0, pop)), E.mul(E.gt(pop, 0.0), E.lt(pop, 1.0)))))
         # how it sparkles, none of it down by the faces' top row (a high burst's, a drawing's) nor on a machine's
         # name: how far from those (safe: over TOP_ROW within BAND, past it high in its burst; and clear of the
         # names), each spark's own flicker on twos, and as it dies (late) its twinkle, and on a few frames, more of
-        # them high in the sky and on the open hat, a flitter: a flare, white and a little bigger
+        # them high in the sky and on the open hat, a flitter: a flare, lighter (in its own colour) and a little bigger
         sid = A("sid")
         now = where(tau)
         px, py, pz = E.node("ShaderNodeSeparateXYZ", [("Vector", E.vsub(now, shots.SKY_CENTRE))]).outputs
@@ -663,7 +677,8 @@ class Party:
         pts = E.store(pts, "fl", fl)
         pts = E.store(pts, "tw_h", E.mul(twk, E.add(1.0, E.mul(2.0, A("fl")))))   # (its light)
         pts = E.store(pts, "tw_a", E.mul(twk, E.add(1.0, E.mul(1.5, A("fl")))))   # (and how much of it shows)
-        pts = E.store(pts, "head", E.vmix(head, (1.0, 1.0, .92), E.mul(.75, A("fl"))), "FLOAT_VECTOR")
+        pts = E.store(pts, "hue", head, "FLOAT_VECTOR")   # (its own colour, for its glint)
+        pts = E.store(pts, "head", E.vmix(head, (1.0, 1.0, .92), E.mul(WHITEN, A("fl"))), "FLOAT_VECTOR")
 
         # its streak: n points back along its path, burning out (w) and thinning (rw) to the tail, from a head a
         # little wider than the streak, round and hot
@@ -673,9 +688,9 @@ class Party:
         u = A("u")
         main = E.store(main, "w", E.pow(E.sub(1.0, u), E.add(1.4, E.mul(1.6, A("trail")))))   # a long one sooner
         # a gold tail glitters: it is cut into beads, each where in the sky it was shed (by its time along the
-        # path), and every two frames each bead flares white-gold, bigger, or all but goes out (a fifth, x3.5; the
-        # rest, x.4: as bright as it was, on the whole), a willow's dark beads going from sight, so its tails read
-        # broken; only where its tail is gold (a chrysanthemum's coloured cone stays whole) and clear of a name;
+        # path), and every two frames each bead flares white-gold, bigger, or dims (BEADS: a fifth flare; a willow's
+        # others all but go out and from sight, so its tails read broken, a chrysanthemum's only dim, so it keeps its
+        # body); only where its tail is gold (a chrysanthemum's coloured cone stays whole) and clear of a name;
         # the head twinkles; and none of it ever so bright the lens streaks it (heat 1.1 of the streak's 1.167),
         # unless the burst's own flash was
         tu = E.max(E.sub(A("tau"), E.mul(u, A("trail"))), A("a0"))
@@ -684,7 +699,7 @@ class Party:
         gl = E.mul(E.mul(E.mul(A("glitter"), E.gt(A("tau"), .25)), E.mul(E.gt(u, .08), safe)),
                    E.mul(E.clamp(E.div(E.sub(u, A("gold0")), .2)), clear_of_names(where(tu))))
         main = E.store(main, "gl", E.mul(gl, br))   # (a flaring bead)
-        m = E.add(1.0, E.mul(gl, E.sub(E.add(.4, E.mul(3.1, br)), 1.0)))
+        m = E.add(1.0, E.mul(gl, E.sub(E.add(A("dark"), E.mul(E.sub(A("flare"), A("dark")), br)), 1.0)))
         headw = E.exp(E.mul(-12.0, u))
         main = E.store(main, "veil", E.mul(E.mul(E.sub(1.0, E.mul(E.mul(A("veilk"), gl), E.sub(1.0, br))),
                                                  E.add(1.0, A("gl"))),
@@ -693,8 +708,9 @@ class Party:
         heat0 = E.mul(A("hot"), A("w"))
         main = E.store(main, "spark", E.min(sp, E.max(1.0, E.div(1.1, E.max(heat0, 1e-4)))))
         main = E.store(main, "rw", E.mul(E.mul(E.mul(E.pow(E.sub(1.0, u), .7), E.add(1.0, E.mul(.4, E.exp(E.mul(-30.0, u))))),
-                                               E.add(1.0, E.mul(E.mul(1.4, A("fl")), E.exp(E.mul(-30.0, u))))),
-                                         E.add(1.0, E.mul(.6, A("gl")))))
+                                               E.add(1.0, E.mul(E.add(E.mul(1.4, A("fl")), E.mul(POP_SWELL, A("pp"))),
+                                                                E.exp(E.mul(-30.0, u))))),
+                                         E.add(1.0, E.mul(.9, A("gl")))))
         col = E.vmix(E.vmix(V("head"), V("tail"), u), (1.0, .95, .85), E.mul(.5, A("gl")))
         main = E.store(main, "Col", E.vmix(col, (1.0, 1.0, .9), E.mul(A("pw"), headw)), "FLOAT_VECTOR")   # (a pop)
 
@@ -715,9 +731,9 @@ class Party:
         rays = E.lt(kk, E.add(3.0, E.math("FLOOR", E.mul(rnd(sid, 14), 2.999))))   # (3 to 5 of them)
         micro = E.store(md.outputs["Geometry"], "tau", tau)   # (Join would leave it 0: the burst's centre)
         micro = E.store(micro, "hot", hot0)
-        micro = E.store(micro, "w", E.mul(E.mul(E.mul(2.5, E.sub(1.0, E.div(a, .16))), short), rays))
+        micro = E.store(micro, "w", E.mul(E.mul(E.mul(3.2, E.sub(1.0, E.div(a, .16))), short), rays))
         micro = E.store(micro, "u", uu)
-        micro = E.store(micro, "rw", E.mul(.7, short))
+        micro = E.store(micro, "rw", E.mul(.95, short))
         micro = E.store(micro, "lag", a)
         micro = E.store(micro, "off", E.scale(way, E.mul(E.mul(E.mul(A("rho"), E.sub(1.0, E.exp(E.div(a, -.04)))), short),
                                                          E.add(.6, E.mul(.8, rnd(ray, 15))))), "FLOAT_VECTOR")
@@ -726,9 +742,41 @@ class Party:
         micro = E.store(micro, "veil", 1.0)
         micro = E.store(micro, "Col", (1.0, 1.0, .9), "FLOAT_VECTOR")
         micro = E.store(micro, "sid", E.add(3e6, ray))   # (last: the rest read the spark's own)
+
+        # a glint: on a frame, some of the flittering heads (a new few every frame, so the burst twinkles) are a
+        # four-pointed star facing the camera, two strokes through the head, white-hot at its core and the burst's
+        # own colour out along its arms, none so bright the lens streaks it; only where the head flitters in full,
+        # so never by the faces or on a name, and its arms shorter the nearer it comes to them
+        gsel = E.mul(E.gt(A("fl"), .5), E.lt(rnd(sid, E.add(K, 80000)), GLINT))
+        gd = E.node("GeometryNodeDuplicateElements", [("Geometry", pts), ("Selection", E.where(gsel)), ("Amount", 8)],
+                    domain="POINT")
+        j = gd.outputs["Duplicate Index"]
+        kk = E.math("FLOOR", E.div(j, 2.0))   # which arm
+        uu = E.sub(j, E.mul(2.0, kk))         # its root (0) or its tip (1)
+        look = E.vec("NORMALIZE", E.vsub(now, eye))
+        across = E.vec("NORMALIZE", E.vec("CROSS_PRODUCT", look, (0.0, 0.0, 1.0)))
+        up = E.vec("CROSS_PRODUCT", across, look)
+        turn = E.add(E.mul(kk, math.pi / 2), E.add(.35, E.mul(.3, rnd(sid, E.add(K, 90000)))))
+        arm = E.vadd(E.scale(across, E.math("COSINE", turn)), E.scale(up, E.math("SINE", turn)))
+        reach_g = E.mul(E.mul(E.vec("DISTANCE", now, eye), math.radians(GLINT_DEG)),
+                        E.mul(E.mul(E.add(.75, E.mul(.5, rnd(E.add(E.mul(sid, 4.0), kk), E.add(K, 100000)))), uu),
+                              E.mul(E.clamp(E.mul(2.0, E.sub(A("safe"), .5))), E.div(A("thick"), THICK))))
+        core = E.min(1.1, E.max(.6, E.mul(3.0, A("hot"))))
+        glint = E.store(gd.outputs["Geometry"], "w", E.mul(core, E.sub(1.0, E.mul(.85, uu))))
+        glint = E.store(glint, "hot", 1.0)
+        glint = E.store(glint, "u", uu)
+        glint = E.store(glint, "rw", E.sub(1.6, E.mul(1.3, uu)))
+        glint = E.store(glint, "lag", 0.0)
+        glint = E.store(glint, "off", E.scale(arm, reach_g), "FLOAT_VECTOR")
+        glint = E.store(glint, "micro", 1.0)
+        glint = E.store(glint, "spark", 1.0)
+        glint = E.store(glint, "veil", 1.0)
+        glint = E.store(glint, "Col", E.vmix(V("hue"), (1.0, 1.0, .95), E.mul(.6, E.sub(1.0, uu))), "FLOAT_VECTOR")
+        glint = E.store(glint, "sid", E.add(5e6, E.add(E.mul(A("sid"), 4.0), kk)))   # (last)
         join = E.node("GeometryNodeJoinGeometry")
         E.links.new(main, join.inputs[0])
         E.links.new(micro, join.inputs[0])
+        E.links.new(glint, join.inputs[0])
 
         # (a streak's lag, off and micro are 0: Join leaves them so)
         mu = A("micro")
