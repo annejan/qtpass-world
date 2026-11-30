@@ -11,6 +11,10 @@ opens into a smaller disc of their colour, their initials on it (initials.py).
 
 Who opened an issue (count_reporters.py) is a star too: a small pale one, lit on the day they first asked, among
 the others; at the end it opens into a small face in the crowd, without a name; without a picture, it stays a star.
+
+Before it lights, a newcomer lurks: from their first contact on GitHub (an issue, a pull request, a comment or a review;
+a bar for anyone without one), a faint point in their own colour breathes and brightens on their place, kindles into
+their star, and their face is full on their bell.
 """
 import colorsys
 import hashlib
@@ -230,6 +234,38 @@ def smooth(k):
     """0 up to 0, 1 from 1, and an S between: so nothing pops."""
     k = min(max(k, 0.0), 1.0)
     return k * k * (3 - 2 * k)
+
+
+def arriving(x, film):
+    """Where one who arrives is, at film frame film: (on, glow, u, hello). on: their star, lit over the KINDLE frames
+    before the face opens. glow: their lurking light faded in (0 when not lurking). u: 0..1 along the lurk. hello:
+    the face, full on the apex, closing from 44 to 64 frames after it."""
+    k0 = x["open"] - shots.KINDLE
+    on = smooth((film - k0) / shots.KINDLE)
+    glow = u = 0.0
+    if x["lurk"] is not None and x["lurk"] <= film < x["open"]:
+        glow = smooth((film - x["lurk"]) / 12)
+        u = min(max((film - x["lurk"]) / max(k0 - x["lurk"], 1.0), 0.0), 1.0)
+    a = film - x["apex"]
+    hello = (min(max((a + x["rise"]) / x["rise"], 0.0), 1.0) * min(max((64 - a) / 20, 0.0), 1.0)
+             if a >= -x["rise"] and (x["rise"] > 1 or a >= 0) else 0.0)   # (on a cut on the bell: nothing before it)
+    return on, glow, u, hello
+
+
+def lurk_light(x, film, u, glow):
+    """A lurker's light: (level, degrees across). Faint, it breathes on three slow waves that are no multiple of the
+    beat (13, 29 and 47 frames: off the band, never on its hats), and grows on an ease-in, from a seventh of a
+    reporter's light to a third more than one; one who lurks from a first contact (x['contact']) to two and a half
+    reporters, so the long lurkers are seen to grow in their last second or two even in a wide shot."""
+    tw = (.5 * math.sin(math.tau * film / 13 + x["ph"][0]) + .3 * math.sin(math.tau * film / 29 + x["ph"][1])
+          + .2 * math.sin(math.tau * film / 47 + x["ph"][2]))
+    grow, wide = (4.0, .08) if x.get("contact") is not None else (2.5, .06)
+    return (1.0 + grow * u * u) * (1 + (.4 - .25 * u) * tw) * glow, .09 + wide * u * u
+
+
+def phases(h):
+    """Three phases of a lurker's breath, from its hash."""
+    return (h % 997 / 997 * math.tau, h // 997 % 991 / 991 * math.tau, h // 987961 % 983 / 983 * math.tau)
 
 
 def crowd(p, half):
@@ -734,6 +770,7 @@ class Sky:
         top = max(p["commits"] for p in self.people)
         self.stars = []
         for i, p in enumerate(self.people):
+            L = shots.lurks()[p["name"]]   # (lurk, open, apex, contact): when they lurk, open and are full
             rgb = colorsys.hsv_to_rgb((i * .381966) % 1.0, .45, 1.0)
             mat, face, level, tint = star_material("Star " + p["name"], rgb, p["face"], initials.get(p["name"]))
             ob = quad("Star " + p["name"], mat)
@@ -787,7 +824,8 @@ class Sky:
                 lang_em = ge.inputs["Strength"]
             self.stars.append({"p": p, "ob": ob, "face": face, "level": level, "big": big, "label": label, "tint": tint, "rgb": rgb,
                                "name": strength, "born": C.frame_of_date(p["first"]),
-                               "seen": shots.greets(C.t_of(C.frame_of_date(p["first"])), p["name"]) * C.FPS + 1, "port": port, "shape": shape,
+                               "lurk": L[0], "open": L[1], "apex": L[2], "rise": shots.opening(L[2])[1], "contact": L[3],
+                               "seen": L[1], "port": port, "shape": shape,
                                "forms": (alone, many), "form": alone, "text": alone["text"],
                                "block": alone["block"], "lines": alone["lines"],
                                "disc": disc, "figure": figure(port * disc, many["text"], many["block"], shape[2]),
@@ -797,8 +835,13 @@ class Sky:
                                "h": int(hashlib.sha1(p["name"].encode()).hexdigest()[:8], 16),
                                "frames": sorted(C.frame_of_date(t) for t in p["times"]),
                                "cve": p["name"] == shots.CVE["by"]})
-            seen = self.stars[-1]["seen"]   # greeted as large as the shot they say hello in has it (shots: hello)
-            self.stars[-1]["hi"] = shots.SHOTS[shots.shot_index(C.t_of(seen) + 1e-6)]["opts"].get("hello", 1.0)
+            self.stars[-1]["ph"] = phases(self.stars[-1]["h"])
+            # greeted as large as the shot they say hello in has it (shots: hello)
+            self.stars[-1]["hi"] = shots.SHOTS[shots.shot_index(C.t_of(L[2]) + 1e-6)]["opts"].get("hello", 1.0)
+        long_ = [s["open"] - shots.KINDLE - s["lurk"] for s in self.stars if s["contact"] is not None]
+        print("%d lurk from a first contact (longest %d frames), %d glimmer, %d only kindle"
+              % (len(long_), max(long_ or [0]), sum(s["lurk"] is not None for s in self.stars) - len(long_),
+                 sum(s["lurk"] is None for s in self.stars)))
         # who opened an issue: small pale stars among them, a small face each at the end
         reporters = json.load(open(os.path.join(HERE, "reporters.json"), encoding="utf-8"))
         self.asked = []
@@ -988,17 +1031,12 @@ class Sky:
                             for x in (min(xs), max(xs)) for y in (min(ys), max(ys))]))
         return out
 
-    def update_machines(self, f, sweep, faces, gather, front, rot, up, eye, film=None):
-        """The machines, after the stars (whose faces and names they keep off, this frame's)."""
-        import bisect
-        from mathutils import Vector
-        el0 = math.radians(LOGO_EL)
-        centre = Vector((CENTRE[0], CENTRE[1] + FAR * math.cos(el0), CENTRE[2] + FAR * math.sin(el0)))
-        ring = FAR * math.tan(math.radians(21)) * 1.45
+    def cover(self, rot, eye):
+        """near(box): how much a face or name standing open on its own (greeted, the CVE's reporter, back in 2026)
+        lies on, or within a degree of, a box in the picture (across, up, half its width, half its height, as
+        tangents), by how open: what a machine's name and square and a lurker's point give way to."""
         at = looking(rot, eye)
         gap, fall = math.radians(GAP), math.radians(1)
-        # who stands open on their own (greeted, the CVE's reporter, or back in 2026): a machine's name and its core
-        # give way to their face and name, as far as they are open
         alone = []
         for s in self.stars:
             o = s.get("alone", 0.0)
@@ -1017,6 +1055,20 @@ class Sky:
                 d = min([apart(mid, box) - r] + [apart(line, box) for line in lines])
                 out = max(out, o * (1 - smooth((d - gap) / fall)))
             return out
+        near.alone = alone
+        return near
+
+    def update_machines(self, f, sweep, faces, gather, front, rot, up, eye, film=None, near=None):
+        """The machines, after the stars (whose faces and names they keep off, this frame's: near, from cover())."""
+        import bisect
+        from mathutils import Vector
+        el0 = math.radians(LOGO_EL)
+        centre = Vector((CENTRE[0], CENTRE[1] + FAR * math.cos(el0), CENTRE[2] + FAR * math.sin(el0)))
+        ring = FAR * math.tan(math.radians(21)) * 1.45
+        at = looking(rot, eye)
+        gap, fall = math.radians(GAP), math.radians(1)
+        if near is None:
+            near = self.cover(rot, eye)
         # after the shut: the name in gold and the hearts burn over the crowd, and no machine sits in them or within a
         # degree of them (their sparks' glow, and the first of their drip), fading back over the next; as each bursts,
         # over twelve frames. What drips further falls into the crowd, where the machines are faded anyway
@@ -1080,7 +1132,7 @@ class Sky:
                 t = text / name[2]
                 name = (name[0], name[1] + .36 * t, len(m["name"]) * .27 * t, .36 * t)
                 core = (core[0], core[1], size / 2 / core[2], size / 2 / core[2])
-                if alone:   # by a face or name open on its own, its square shrinks away, as in the gold
+                if near.alone:   # by a face or name open on its own, its square shrinks away, as in the gold
                     shown *= 1 - near(name)
                     gone = 1 - near(core)
                 if drawn:
@@ -1144,52 +1196,69 @@ class Sky:
             label, name_em = text_label("Donor " + d["login"], two_lines(d["name"]), (.92, .95, 1))   # as anyone's
             tag, tag_em = text_label("Sponsor " + d["login"], "sponsor", GOLD_TEXT)
             born = C.frame_of_date(d["since"])
-            seen = shots.greets(C.t_of(born), d["key"]) * C.FPS + 1
-            hi = shots.SHOTS[shots.shot_index(C.t_of(seen) + 1e-6)]["opts"].get("hello", 1.0)
+            lurk, seen, apex, _ = shots.lurks()[d["key"]]   # a gold glimmer, then full on their bell, as a newcomer
+            rise = shots.opening(apex)[1]
+            hi = shots.SHOTS[shots.shot_index(C.t_of(apex) + 1e-6)]["opts"].get("hello", 1.0)
+            h = int(hashlib.sha1(d["login"].encode()).hexdigest()[:8], 16)
+            reporter = any(a["r"]["login"] == d["login"] for a in self.asked)   # (their pale star is their lurk)
             lines = len(two_lines(d["name"]).split("\n"))
             out.append({"d": d, "ob": ob, "face": face, "level": level, "ring": ring, "ring_level": ring_level,
                         "disc": 1.0 if d["face"] else DISC,
                         "label": label, "name": name_em, "tag": tag, "tag_em": tag_em, "born": born, "seen": seen,
-                        "lines": lines, "h": int(hashlib.sha1(d["login"].encode()).hexdigest()[:8], 16), "hi": hi,
+                        "open": seen, "apex": apex, "rise": rise, "ph": phases(h), "contact": None,
+                        "lurk": None if reporter else lurk,
+                        "lines": lines, "h": h, "hi": hi,
                         # in the crowd: the gold ring round the face, the name under it (where update_donors hangs it;
                         # a smaller disc keeps the room of a whole one, so the crowd packs as it did)
                         "figure": dict(figure(DONOR_PORT, .74, ink(two_lines(d["name"]).split("\n"), (1.0, 1.0, 0.0)),
                                               .85, ("below",)), face=DONOR_PORT * .6 + GAP / 2)})
-            logins[d["login"]] = born
+            logins[d["login"]] = (born, seen - shots.KINDLE)
         for a in self.asked:
             if a["r"]["login"] in logins:
-                a["donor_from"] = logins[a["r"]["login"]]
+                a["donor_from"], a["donor_open"] = logins[a["r"]["login"]]
         return out
 
-    def update_donors(self, f, every, rot, up, eye, beat, film=None):
+    def update_donors(self, f, every, rot, up, eye, beat, film=None, near=None):
         from mathutils import Vector
+        at_ = looking(rot, eye)
         for d in self.donors:
-            on = min(max((f - d["born"]) / 24, 0.0), 1.0)
-            age = (film - d["seen"]) if film is not None else -1
-            if film is not None and f >= d["born"] and age > -6:
-                on = max(on, min((age + 6) / 6, 1.0))
-            for ob in (d["ob"], d["ring"], d["label"]):
+            if film is not None:   # (as a newcomer: a gold glimmer, then full on their bell)
+                on, glow, u, hello = arriving(d, film)
+            else:
+                on, glow, u, hello = min(max((f - d["born"]) / 24, 0.0), 1.0), 0.0, 0.0, 0.0
+            age = film - d["apex"] if film is not None else -1
+            d["ob"].hide_render = on <= 0 and glow <= 0
+            for ob in (d["ring"], d["label"]):
                 ob.hide_render = on <= 0
-            if on <= 0:
+            if on <= 0 and glow <= 0:
                 d["tag"].hide_render = True
                 continue
-            hello = min(max(age / 8, 0.0), 1.0) * min(max((72 - age) / 20, 0.0), 1.0) if age >= 0 else 0.0
             faces = max(every, hello * hello * (3 - 2 * hello))
             grow = d["hi"] if faces > every else 1.0   # saying hello: as large as the shot has it
             at = [d["home"][k] + (d["apart"][k] - d["home"][k]) * every for k in range(3)]
             at = [at[k] + (d["grid"][k] - at[k]) * self.lattice for k in range(3)]
             d["ob"].location = at
             d["ob"].rotation_quaternion = rot
-            twinkle = .35 * beat["dance"] * beat["hat"] if beat and (d["h"] + beat["hat_n"]) % 3 == 0 else 0.0
-            pop = .28 * math.exp(-max(age - 8, 0.0) / 5) * min(max(age / 8, 0.0), 1.0) if 0 <= age < 40 else 0.0
+            twinkle = .35 * beat["dance"] * beat["hat"] if beat and (d["h"] + beat["hat_n"]) % 3 == 0 and on >= 1 else 0.0
+            pop = (.28 * math.exp(-max(age, 0.0) / 5) * min(max((age + d["rise"]) / d["rise"], 0.0), 1.0)
+                   if film is not None and -d["rise"] <= age < 32 else 0.0)
             ang = .32 * (1 + .4 * twinkle)
+            l_level = 0.0
+            if glow > 0:
+                l_level, l_ang = lurk_light(d, film, u, glow)
+                ang = l_ang + (ang - l_ang) * on
             ang = ang + (DONOR_PORT * d["disc"] * grow * (1 + pop) - ang) * faces
             ang *= 1 + .45 * wave(d["apart"], film) * every
             size = FAR * math.radians(ang) * (2.6 - 1.6 * faces)
             dance = 1 + swell(beat, film, d["h"]) * every   # (the name hangs from the size without it)
             d["ob"].scale = (size * dance, size * dance, size * dance)
             d["face"].default_value = faces
-            d["level"].default_value = on * 8 * (1 + 2 * twinkle)
+            # (the gold glimmer gives way to a face or name open on its own, as a newcomer's does)
+            under = 0.0
+            if glow > 0 and near is not None and near.alone:
+                c = at_(d["ob"].location)
+                under = near((c[0], c[1], 0.0, 0.0)) if c else 0.0
+            d["level"].default_value = on * 8 * (1 + 2 * twinkle) + (1 - on) * l_level * (1 - under)
             # a thin gold ring round it: that is all that sets it apart
             r = size * dance * (.62 + .05 * faces)
             d["ring"].location = at
@@ -1372,7 +1441,11 @@ class Sky:
         twinkles with the others; with the credits it opens into a small face in the crowd."""
         for a in self.asked:
             since = f - a["born"]
-            on = min(max(since / 24, 0.0), 1.0) * (f < a.get("donor_from", 1e12))   # gone gold: a donor now
+            on = min(max(since / 24, 0.0), 1.0)
+            if film is not None and "donor_open" in a:   # gone gold: a donor now, kindling on the same place
+                on *= 1 - smooth((film - a["donor_open"]) / shots.KINDLE)
+            else:
+                on *= f < a.get("donor_from", 1e12)
             a["ob"].hide_render = on <= 0
             if on <= 0:
                 continue
@@ -1450,13 +1523,14 @@ class Sky:
         self.lattice = lattice
         recent, greeting = [], []
         for s in self.stars:
-            on = min(max((f - s["born"]) / 24, 0.0), 1.0)
-            # arriving: for its first three seconds of film a star shows who it is, then closes to a
-            # point of light; counted on the film's clock, so it reads however fast the years go by
-            age = (film - s["seen"]) if film is not None else -1
-            if film is not None and f >= s["born"] and age > -6:   # and fully lit by then, however slow the years
-                on = max(on, min((age + 6) / 6, 1.0))
-            hello = min(max(age / 8, 0.0), 1.0) * min(max((72 - age) / 20, 0.0), 1.0) if age >= 0 and on > 0 else 0.0
+            # arriving: a faint point lurks on their place (arriving, lurk_light), kindles into their star, and on the
+            # bell of their first commit (apex) it shows who it is, for its first three seconds of film, then closes
+            # to a point of light; counted on the film's clock, so it reads however fast the years go by
+            if film is not None:
+                on, glow, u, hello = arriving(s, film)
+            else:
+                on, glow, u, hello = min(max((f - s["born"]) / 24, 0.0), 1.0), 0.0, 0.0, 0.0
+            age = film - s["apex"] if film is not None else -1
             every = faces
             greet = hello * hello * (3 - 2 * hello)
             faces = max(every, greet)
@@ -1467,7 +1541,7 @@ class Sky:
             back = self.opened(s, film) if on > 0 else 0.0   # back in 2026: open again in 'everyone'
             faces = max(faces, back)
             grow = s["hi"] if greet > every and greet >= faces else 1.0   # saying hello: as large as the shot has it
-            if hello > 0 and every < .5:
+            if hello > 0 and every < .5 and age >= 0:   # (the line to the rock leaves on the bell)
                 greeting.append((age, hello, s))
             # how far it stands open on its own, out of the crowd (greeted, the CVE, back): machines give way to it
             s["alone"] = max(greet, cve, back) * on if every < .5 else 0.0
@@ -1476,8 +1550,8 @@ class Sky:
             pulse = max(1 - since / 18, 0.0) if since >= 0 else 0.0
             if pulse > 0 and on > 0:
                 recent.append((since, s))
-            for ob in (s["ob"], s["label"]):
-                ob.hide_render = on <= 0
+            s["ob"].hide_render = on <= 0 and glow <= 0
+            s["label"].hide_render = on <= 0
             # a little later for every next one, so they leave like a flock
             g = min(max(gather * 1.6 - .6 * (self.stars.index(s) / len(self.stars)), 0.0), 1.0)
             g = g * g * (3 - 2 * g)
@@ -1489,9 +1563,17 @@ class Sky:
             bounce = beat["dance"] * beat["kick"] if beat and beat["now"] and s["now"] else 0.0
             if beat and (s["h"] + beat["hat_n"]) % 3 == 0:
                 bounce = max(bounce, .35 * beat["dance"] * beat["hat"])
+            if on < 1:   # (lurking or kindling: no twinkle on the hats, no kick)
+                bounce = 0.0
             ang = (.2 + .4 * s["big"]) * (1 + .6 * pulse + .4 * bounce)   # degrees across, as a star
-            # arriving it pops: a little past its size and back, like a ball landing; in the crowd, the wave
-            pop = .28 * math.exp(-max(age - 8, 0.0) / 5) * min(max(age / 8, 0.0), 1.0) if 0 <= age < 40 else 0.0
+            l_level = 0.0
+            if glow > 0:   # still lurking: a faint point, growing into the star as it kindles
+                l_level, l_ang = lurk_light(s, film, u, glow)
+                ang = l_ang + (ang - l_ang) * on
+            # arriving it pops: a little past its size and back, like a ball landing, from the bell; in the crowd, the
+            # wave
+            pop = (.28 * math.exp(-max(age, 0.0) / 5) * min(max((age + s["rise"]) / s["rise"], 0.0), 1.0)
+                   if film is not None and -s["rise"] <= age < 32 else 0.0)
             if back > 0:   # (and opening again, the same pop)
                 bage = film - s["back"]
                 pop = max(pop, .28 * math.exp(-max(bage - 8, 0.0) / 5) * min(bage / 8, 1.0) if bage < 40 else 0.0)
@@ -1502,7 +1584,9 @@ class Sky:
             dance = 1 + swell(beat, film, s["h"]) * every              # (the name hangs from the size without it)
             s["ob"].scale = (size * dance, size * dance, size * dance)
             s["face"].default_value = faces
-            s["level"].default_value = on * (5 + 22 * s["big"]) * (1 + 3 * pulse + 2 * bounce)
+            star = (5 + 22 * s["big"]) * (1 + 3 * pulse + 2 * bounce)
+            s["_star"], s["_lurk"] = on * star, (1 - on) * l_level   # (the lurk gives way to open faces: below)
+            s["level"].default_value = s["_star"] + s["_lurk"]
             # alone in the sky a name can be large; among all the others it takes the room it has, and never less
             # than SMALLEST (name_forms): the crowd's form from the moment the crowd opens, while its name is still
             # too faint to see (under 2 % lit), and the one of its own before that
@@ -1549,10 +1633,19 @@ class Sky:
             # over everything: the mesas between the sky and the rock do not hide it
             swoosh.draw(ob, a, b, eye, min(age / 10, 1.0), min(max((age - 5) / 14, 0.0), 1.0), .0016, warm, 1.0,
                         .18 if s["h"] % 2 else -.18, over=True)
+        # a lurking or kindling point gives way to a face or name standing open on its own, as a machine's square does:
+        # none sits on, or within a degree of, one
+        near = self.cover(rot, eye)
+        at = looking(rot, eye)
+        for s in self.stars:
+            if s.get("_lurk", 0.0) > 0:
+                c = at(s["ob"].location)
+                k = near((c[0], c[1], 0.0, 0.0)) if c else 0.0
+                s["level"].default_value = s["_star"] + s["_lurk"] * (1 - k)
         # the machines after the stars: they give way to the faces and names open this frame, where they are now
-        self.update_machines(f, sweep, faces, gather, front, rot, up, eye, film)
+        self.update_machines(f, sweep, faces, gather, front, rot, up, eye, film, near)
         self.update_asked(f, faces, rot, beat, film)
-        self.update_donors(f, faces, rot, up, eye, beat, film)
+        self.update_donors(f, faces, rot, up, eye, beat, film, near)
         self.update_distros(f, rot, up, eye, beat, film, front)
         self.update_lasers(beat, rot, eye, film)
         recent.sort(key=lambda r: r[0])

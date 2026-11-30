@@ -646,6 +646,95 @@ def again(t, who):
     return t
 
 
+RISE = 8        # film frames a greeting takes to open: full on its bell, the commit's beat
+GLIMMER = 40    # film frames (a bar): the least a lurker from a first contact lurks, and a glimmer's most
+LURK_MAX = 240  # and the most (six bars): who first came five years before their first commit
+LURK_DAYS = (3.0, 1826.0)   # a contact this many days before the first commit lurks GLIMMER .. LURK_MAX (on a log)
+SHORTEST = 12   # a glimmer squeezed shorter than this by the crowd is none: the star only kindles
+LURK_CROWD = 6  # no more than six lurk at once: who came long before get the room first, glimmers what is left
+KINDLE = 6      # film frames the star takes to light, before its face opens
+
+
+def opening(apex):
+    """(open, rise): the film frame a greeting full on apex starts to open, and over how many frames, never across
+    a cut. On a cut on the bell it opens in one frame: nothing on the frame before the cut, full on the cut."""
+    o = max(apex - RISE, cut_frame(apex))
+    return (o if o < apex else apex - 1), max(apex - o, 1)
+
+
+def apex_of(w, who):
+    """The film frame (whole) of the bell of someone who arrives at world second w: their greeting is full on it."""
+    return int(round(greets(w, who) * FPS)) + 1
+
+
+def lead_of(days):
+    """How long (film frames) one whose first contact on GitHub came days before their first commit lurks: a bar
+    for a few days (the pull request of that commit), six bars for five years, on a log between; None under a few
+    days, who only glimmer."""
+    d0, d1 = LURK_DAYS
+    if days < d0:
+        return None
+    k = min(math.log(days / d0) / math.log(d1 / d0), 1.0)
+    return int(round(GLIMMER + (LURK_MAX - GLIMMER) * k))
+
+
+_LURKS = None
+
+
+def lurks():
+    """{who: (lurk, open, apex, contact)} in film frames for everyone in FOLK (by name) and every donor (by key):
+    apex is their bell (greets()), open where their face starts to open (opening()), lurk where their faint star
+    starts, or None (it only kindles). Who first came on GitHub (stars/first_contact.json) days before their first
+    commit lurks lead_of(days) before the kindle, the longest first; then the donors who did not ask, and then the
+    rest, glimmer a bar, or what the crowd leaves of it: no more than LURK_CROWD lurk (lurk to open) on any frame. contact is the
+    unix time of the first contact they lurk from, or None (who only glimmer, a contact of a few days included)."""
+    global _LURKS
+    if _LURKS is not None:
+        return _LURKS
+    from stars.people import first_contacts
+    contacts = first_contacts(FOLK)
+    who = []   # (key, apex, open, contact, days)
+    for p in FOLK:   # in FOLK order, then the donors: the order sky, audio and follow greet them in
+        apex = apex_of(C.t_of(C.frame_of_date(p["first"])), p["name"])
+        c = contacts.get(p["key"])
+        who.append((p["name"], apex, opening(apex)[0], c, (p["first"] - c) / 86400 if c is not None else None))
+    for d in DONORS:   # (one who asked has their pale star: no glimmer of their own)
+        apex = apex_of(C.t_of(C.frame_of_date(d["since"])), d["key"])
+        who.append((d["key"], apex, opening(apex)[0], None, None if d["key"] in PLACES else "asked"))
+    count = {}
+
+    def room(s, o):
+        return all(count.get(f, 0) < LURK_CROWD for f in range(s, o))
+
+    def take(s, o):
+        for f in range(s, o):
+            count[f] = count.get(f, 0) + 1
+
+    out = {}
+    leads = [(lead_of(w[4]) if isinstance(w[4], float) else None, w) for w in who]
+    for lead, (key, apex, o, c, days) in sorted((x for x in leads if x[0]), key=lambda x: -x[0]):
+        s = max(o - KINDLE - lead, 1)
+        while not room(s, o):   # (the longest have the room first)
+            s += 1
+        take(s, o)
+        out[key] = (s, o, apex, c)
+    # then the glimmers: the donors' gold first (few, and a kind of their own), then everyone else in turn
+    for lead, (key, apex, o, c, days) in sorted(leads, key=lambda x: not x[1][0].startswith("$")):
+        if lead or days == "asked":
+            out.setdefault(key, (None, o, apex, None))
+            continue
+        s = max(o - KINDLE - GLIMMER, 1)
+        while s < o - KINDLE - SHORTEST and not room(s, o):
+            s += 1
+        if room(s, o) and o - KINDLE - s >= SHORTEST:
+            take(s, o)
+            out[key] = (s, o, apex, None)
+        else:
+            out[key] = (None, o, apex, None)
+    _LURKS = out
+    return out
+
+
 def meets(w):
     """The film second at which a machine that first commits at world second w shows up: on a sixteenth."""
     return on_grid(film(w), 4)

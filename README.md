@@ -9,9 +9,22 @@ Every person is a star over one world: the canyon of QtPass's history
 tests ([qtpass-city](https://github.com/annejan/qtpass-city)) and the solar
 system of its classes ([qtpass-orbits](https://github.com/annejan/qtpass-orbits)),
 all on one clock. The stars fill the sky from west to east in the order the
-people came, each with the same room. As someone arrives, their star opens for
-a moment into their face and name, with the language they brought if they came
-to translate, and a line runs from it to the rock their first commit is in.
+people came, each with the same room. Before someone arrives they are already
+there for a while: who first opened an issue or a pull request, commented or
+reviewed on GitHub well before their first commit waits the longer the longer
+they were around, a bar for three days and six bars for five years (Claus
+Lensbøl was around for almost five years before his first commit, Niklas
+Hambüchen almost four), and grows brighter than the others as they come; who
+came less than three days before, with the pull request of that commit, and
+everyone else
+glimmers for a bar, or less, or not at all, where many come at once, so no
+more than six wait together and the long lurkers have the room first. The
+point is faint and of their own colour, breathes on their place, off the
+beat, and brightens. It kindles
+into their star, and their face and name are full on their bell, the beat of
+their first commit, with the language they brought if they came to translate;
+on that beat a line runs from it to the rock their first commit is in. A
+point that waits gives way to a face or name already open, as a machine does.
 Who has no picture opens into a smaller disc of their star's colour with their
 initials on it.
 The machines are satellites, square and cold, and they give way to the
@@ -22,10 +35,15 @@ tries the lock, when it flares and says its name); and at the end none stays
 in the gold of the name or the hearts. Who opened an issue (a bug
 found, a wish, a question) is a star too: a small, pale one, lit on the day
 they first asked, and a small face in the crowd at the end (who has no picture
-stays a star). Who sponsor it
+stays a star). Theirs lights with a flash and
+keeps time with the band; a newcomer's never flashes, keeps its own time, and
+grows. Who sponsor it
 are among them, from the day they began, no bigger than anyone (a comment can
 be worth more than months of giving): a thin gold ring, and "sponsor" under
-their name as they arrive (one with no picture opens into initials too). And the platforms that took QtPass in, from
+their name as they arrive (one with no picture opens into initials too); they
+too wait a bar first, a point of gold counted among the six, or, one who
+opened an issue, as their
+pale star, which goes out as the gold one kindles on its place. And the platforms that took QtPass in, from
 macOS on its second day to Debian, Arch and Alpine, stand on the skyline in
 the order they did, each its own logo with its name under it: on the day,
 QtPass flies up to it from the rock and it lights up (rising into the picture

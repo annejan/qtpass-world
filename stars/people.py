@@ -36,7 +36,7 @@ def people():
             t, name = line.rstrip("\n").split("\t")
             key = faces.get(name, {}).get("id") or "name:" + ALIAS.get(name, name)
             p = who.setdefault(key, {"name": name, "names": {}, "commits": 0, "first": float(t), "face": None, "times": [],
-                                     "person": SAME.get(key, key)})
+                                     "person": SAME.get(key, key), "key": key})
             p["names"][name] = p["names"].get(name, 0) + 1
             p["commits"] += 1
             p["first"] = min(p["first"], float(t))
@@ -54,8 +54,49 @@ def people():
         p["name"] = re.sub(r"(?<=[a-z])(?=[0-9a-f]{12,}$)(?=.*[0-9])[0-9a-f]+$", "", p["name"])  # Weblate's tail on a user name
         p["times"].sort()
         account = next((faces[n]["id"] for n in p["names"] if n in faces), None)
+        p["account"] = account
         p["language"] = NOTES.get(account) or language(p, langs)
     return sorted(who.values(), key=lambda p: p["first"])
+
+
+def first_contacts(folk):
+    """{key: unix time} of each person's first contact with QtPass on GitHub before their first commit
+    (first_contact.json, count_first_contact.py): an issue, a pull request, a comment or a review. Nothing else
+    counts, and nothing at or after the first commit (or within the hour before it: the push that landed it)."""
+    from datetime import datetime
+    path = os.path.join(HERE, "first_contact.json")
+    if not os.path.exists(path):
+        return {}
+    data = json.load(open(path, encoding="utf-8"))
+    if isinstance(data, dict):
+        data = data.get("contacts", data)
+        data = [dict(v, key=k) if isinstance(v, dict) else {"key": k, "first_contact": v} for k, v in data.items()]
+    by_key, by_login = {}, {}
+    for r in data:
+        at = r.get("first_contact") or r.get("at")
+        if not at:
+            continue
+        t = datetime.fromisoformat(at.replace("Z", "+00:00")).timestamp()
+        by_key[r["key"].lower()] = t
+        if r.get("login"):
+            by_login[r["login"].lower()] = t
+    out, late, joined = {}, 0, 0
+    for p in folk:
+        t = by_key.get(p["key"].lower(), by_key.get(p["name"].lower()))
+        if t is None and p["key"].startswith("name:"):
+            t = next((by_key[k] for n in p["names"] for k in ("name:" + n.lower(), n.lower()) if k in by_key), None)
+        if t is None and p.get("account"):
+            t = by_login.get(p["account"].lower())
+        if t is None:
+            continue
+        joined += 1
+        if 1406678400 <= t < p["first"] - 3600:   # (from QtPass's first day, 30 July 2014)
+            out[p["key"]] = t
+        else:
+            late += 1
+    print("%d first contacts joined, %d not an hour before a first commit, %d with a contact unmatched"
+          % (joined, late, len(by_key) - joined))
+    return out
 
 
 def language(p, langs):
