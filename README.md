@@ -130,10 +130,14 @@ keeps its body (a palm's few fronds stay whole too); a dying spark twinkles,
 and on every frame a few flitter and swell, lighter but in their burst's own
 colour, more of them high in the sky and on the open hat; and of those, a new
 few every frame glint, a small four-pointed star facing the camera, white-hot
-at its core and the burst's colour along its arms, big enough to read on a
-phone, so the dying bursts and the salvo twinkle; the chrysanthemums, palms
-and small low bursts crackle at the end, each pop a white flash that swells
-the spark's head and three to five small rays, and a chrysanthemum's or a
+at its core and the burst's colour along its arms, each its own size and each
+arm its own length, big enough to read on a phone, so the dying bursts and the
+salvo twinkle; a few glint already while a burst is young and bright, once its
+flash has gone, so a fresh chrysanthemum or peony twinkles too; the
+chrysanthemums, palms and small low bursts crackle at the end, each pop a
+round white flash for a frame or two, a disc, not a star, so a pop never reads
+as a glint, then the spark's head swells and three to five small rays fly,
+and a chrysanthemum's or a
 palm's spark burns on after it; and every pop you see you hear, a sharp click
 as it goes, left or right as it flew. The name and the hearts shimmer as they rain
 down. None of it comes down by the faces, where the sparks burn as steady as

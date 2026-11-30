@@ -59,11 +59,17 @@ WHITEN = .3     # how far a flittering head goes toward white: it keeps its burs
 # white-hot core, its arms this many degrees long (as the camera sees it, so it reads as a point on a phone), and
 # shorter where it nears the faces or a name
 GLINT, GLINT_DEG = .3, .38   # (in the wide; the close frames see a lower burst's thinner, as its streaks)
+# and before a burst dies, from when its flash has gone, a few of its heads glint already (this many of a frame, of
+# its flitter), so a young bright burst twinkles too; each glint its own size, its arms each their own length
+EARLY_GLINT, EARLY_FROM = .045, .35   # (seconds after the burst)
 CRACKLING = {"chrysanthemum": .4, "palm": .3, "crackle": 1.0}   # of the sparks clear of the faces, how many pop
 # when in its life a spark pops (from, over), how bright, and how bright it burns on after it (a small low burst's
 # are gone; a chrysanthemum's and a palm's burn on, so the burst keeps its body); the others' (.55, .25, 3.5, .5)
 POP = {"crackle": (.62, .3, 5.0, 0.0), "chrysanthemum": (.55, .25, 4.0, .75)}
 POP_SWELL = 2.2   # how much wider a spark's head swells as it pops, so a pop reads as a bright point, not a pixel
+# and where it pops, a round white flash for a frame or two, this wide (of a head's), so a pop is its own event, not
+# a glint: a round flash, then its rays, where a glint is a little star
+POP_FLASH, POP_FOR = 4.5, .09   # (and for this many seconds)
 MICRO = .08     # a pop's three to five tiny rays: how far they fly, of the burst's reach
 LABEL = 1.0     # degrees: no sparkle within this of a machine's name (and fading in over another)
 # where the sparkle stops, over the faces: the top edges of the faces' top row stand 43 to 45 degrees up, from 45
@@ -743,11 +749,37 @@ class Party:
         micro = E.store(micro, "Col", (1.0, 1.0, .9), "FLOAT_VECTOR")
         micro = E.store(micro, "sid", E.add(3e6, ray))   # (last: the rest read the spark's own)
 
+        # a pop's flash: a round white disc facing the camera where the spark popped, for a frame or two, a strip
+        # up through it as wide as the disc there (a strip of width, so a disc of points along it)
+        fsel = E.mul(sel, E.lt(a, POP_FOR))
+        fd = E.node("GeometryNodeDuplicateElements", [("Geometry", seeds_all), ("Selection", E.where(fsel)),
+                                                      ("Amount", 9)], domain="POINT")
+        xf = E.sub(E.div(fd.outputs["Duplicate Index"], 4.0), 1.0)   # (-1 to 1, up through it)
+        lookf = E.vec("NORMALIZE", E.vsub(where(tau), eye))
+        upf = E.vec("CROSS_PRODUCT", E.vec("NORMALIZE", E.vec("CROSS_PRODUCT", lookf, (0.0, 0.0, 1.0))), lookf)
+        fr = E.mul(POP_FLASH, E.sub(1.0, E.mul(.4, E.div(a, POP_FOR))))   # (as wide, shrinking a little)
+        flash_ = E.store(fd.outputs["Geometry"], "tau", tau)
+        flash_ = E.store(flash_, "hot", 1.0)
+        flash_ = E.store(flash_, "w", E.mul(E.min(1.1, E.max(.6, E.mul(3.0, hot0))),
+                                            E.pow(E.clamp(E.sub(1.0, E.div(a, POP_FOR))), .5)))
+        flash_ = E.store(flash_, "u", E.mul(.5, E.add(xf, 1.0)))
+        flash_ = E.store(flash_, "rw", E.mul(fr, E.math("SQRT", E.max(E.sub(1.0, E.mul(xf, xf)), .02))))
+        flash_ = E.store(flash_, "lag", a)
+        flash_ = E.store(flash_, "off", E.scale(upf, E.mul(E.mul(E.vec("DISTANCE", where(tau), eye), math.radians(STREAK)),
+                                                         E.mul(E.mul(fr, xf), A("thick")))), "FLOAT_VECTOR")
+        flash_ = E.store(flash_, "micro", 1.0)
+        flash_ = E.store(flash_, "spark", 1.0)
+        flash_ = E.store(flash_, "veil", 1.0)
+        flash_ = E.store(flash_, "Col", (1.0, 1.0, .9), "FLOAT_VECTOR")
+        flash_ = E.store(flash_, "sid", E.add(4e6, sid))   # (last)
+
         # a glint: on a frame, some of the flittering heads (a new few every frame, so the burst twinkles) are a
         # four-pointed star facing the camera, two strokes through the head, white-hot at its core and the burst's
         # own colour out along its arms, none so bright the lens streaks it; only where the head flitters in full,
         # so never by the faces or on a name, and its arms shorter the nearer it comes to them
-        gsel = E.mul(E.gt(A("fl"), .5), E.lt(rnd(sid, E.add(K, 80000)), GLINT))
+        young = E.mul(E.gt(E.mul(E.clamp(E.div(E.sub(A("tau"), EARLY_FROM), .2)), A("safe")), .5),
+                      E.lt(rnd(sid, E.add(K, 110000)), E.mul(EARLY_GLINT, A("flit"))))
+        gsel = E.max(E.mul(E.gt(A("fl"), .5), E.lt(rnd(sid, E.add(K, 80000)), GLINT)), young)
         gd = E.node("GeometryNodeDuplicateElements", [("Geometry", pts), ("Selection", E.where(gsel)), ("Amount", 8)],
                     domain="POINT")
         j = gd.outputs["Duplicate Index"]
@@ -759,7 +791,8 @@ class Party:
         turn = E.add(E.mul(kk, math.pi / 2), E.add(.35, E.mul(.3, rnd(sid, E.add(K, 90000)))))
         arm = E.vadd(E.scale(across, E.math("COSINE", turn)), E.scale(up, E.math("SINE", turn)))
         reach_g = E.mul(E.mul(E.vec("DISTANCE", now, eye), math.radians(GLINT_DEG)),
-                        E.mul(E.mul(E.add(.75, E.mul(.5, rnd(E.add(E.mul(sid, 4.0), kk), E.add(K, 100000)))), uu),
+                        E.mul(E.mul(E.mul(E.add(.55, E.mul(.9, rnd(E.add(E.mul(sid, 4.0), kk), E.add(K, 100000)))),
+                                          E.add(.65, E.mul(.7, rnd(sid, E.add(K, 120000))))), uu),
                               E.mul(E.clamp(E.mul(2.0, E.sub(A("safe"), .5))), E.div(A("thick"), THICK))))
         core = E.min(1.1, E.max(.6, E.mul(3.0, A("hot"))))
         glint = E.store(gd.outputs["Geometry"], "w", E.mul(core, E.sub(1.0, E.mul(.85, uu))))
@@ -777,6 +810,7 @@ class Party:
         E.links.new(main, join.inputs[0])
         E.links.new(micro, join.inputs[0])
         E.links.new(glint, join.inputs[0])
+        E.links.new(flash_, join.inputs[0])
 
         # (a streak's lag, off and micro are 0: Join leaves them so)
         mu = A("micro")
