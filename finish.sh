@@ -77,8 +77,9 @@ lay 0
 f+="[$last]fade=t=out:st=$fade_at:d=$fade[faded];"
 last=faded
 lay 1
-# BT.709, limited range, and tagged so: players no longer guess the matrix
-f+="[$last]scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,"
+# BT.709, limited range, and tagged so: players no longer guess the matrix; even sides, as 4:2:0 needs (a --pct 12
+# preview is 518x259)
+f+="[$last]scale=w=trunc(iw/2)*2:h=trunc(ih/2)*2:out_color_matrix=bt709:out_range=tv,format=yuv420p,"
 f+="setparams=colorspace=bt709:color_primaries=bt709:color_trc=iec61966-2-1:range=tv[v]"
 maps=(-map "[v]")
 if [ -f "$audio" ]; then
