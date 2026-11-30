@@ -1,0 +1,1115 @@
+[
+ {
+  "key": "Anne Jan Brouwer",
+  "login": "annejan",
+  "first_commit": "2014-07-30T20:31:35Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "realitygaps",
+  "login": "realitygaps",
+  "first_commit": "2014-07-31T21:07:58Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "M Blumenfrucht",
+  "login": "mblumenfrucht",
+  "first_commit": "2014-07-31T21:09:43Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Christian Pfaab",
+  "login": "mwfc",
+  "first_commit": "2014-08-04T22:50:24Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Kasper Souren",
+  "login": "4284b0b5ec",
+  "first_commit": "2014-08-08T14:49:54Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "MelindaK",
+  "login": "damnlie",
+  "first_commit": "2014-08-15T00:16:53Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Mikael Sörlin",
+  "login": "iamtew",
+  "first_commit": "2014-08-15T18:05:09Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "shitbangs",
+  "login": null,
+  "first_commit": "2014-08-17T16:14:11Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Xose M",
+  "login": null,
+  "first_commit": "2014-12-26T14:01:03Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "zx2c4",
+  "login": "zx2c4",
+  "first_commit": "2015-03-02T20:10:39Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Reimar Döffinger",
+  "login": "rdoeffinger",
+  "first_commit": "2015-03-29T11:40:03Z",
+  "first_contact": "2015-03-28T13:44:28Z",
+  "kind": "issue"
+ },
+ {
+  "key": "Mexus",
+  "login": "mexus",
+  "first_commit": "2015-04-04T08:56:40Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "beefcurtains",
+  "login": "beefcurtains",
+  "first_commit": "2015-06-11T06:20:18Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "linuxqc",
+  "login": "2f69712e17",
+  "first_commit": "2015-06-27T04:23:24Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Lorrin Nelson",
+  "login": "lorrin",
+  "first_commit": "2015-06-28T22:55:08Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Friedy",
+  "login": "Friedy",
+  "first_commit": "2015-08-01T02:32:46Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Dennis de Greef",
+  "login": "dennisdegreef",
+  "first_commit": "2015-08-02T14:53:06Z",
+  "first_contact": "2015-08-01T21:42:43Z",
+  "kind": "issue"
+ },
+ {
+  "key": "Karl Grzeszczak",
+  "login": "4907773987",
+  "first_commit": "2015-08-03T15:50:01Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "mrpnkt",
+  "login": "mrpnkt",
+  "first_commit": "2015-09-28T08:38:07Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Juan Orti Alcaine",
+  "login": "jorti",
+  "first_commit": "2015-10-06T16:28:18Z",
+  "first_contact": "2015-09-13T09:18:42Z",
+  "kind": "issue"
+ },
+ {
+  "key": "dvarum12",
+  "login": null,
+  "first_commit": "2015-11-10T21:16:40Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Jonathan Hanks",
+  "login": "jonhanks",
+  "first_commit": "2015-11-21T05:11:41Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Bram Vandoren",
+  "login": "bram-ivs",
+  "first_commit": "2015-12-01T13:55:48Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Jonathan Klimt",
+  "login": "jounathaen",
+  "first_commit": "2015-12-17T14:21:30Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Reto Kromer",
+  "login": null,
+  "first_commit": "2015-12-28T14:59:38Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Erik Lander",
+  "login": "treat1",
+  "first_commit": "2015-12-31T12:33:51Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Lars-Magnus Skog",
+  "login": "8355a77c5c",
+  "first_commit": "2016-01-03T14:13:25Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Andrew DeMaria",
+  "login": "muff1nman",
+  "first_commit": "2016-01-04T04:25:16Z",
+  "first_contact": "2015-12-30T21:28:54Z",
+  "kind": "issue"
+ },
+ {
+  "key": "Scott Wehrenberg",
+  "login": "lftl",
+  "first_commit": "2016-02-02T22:33:30Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Philip Rinn",
+  "login": "innir",
+  "first_commit": "2016-02-25T10:56:53Z",
+  "first_contact": "2015-10-29T12:31:37Z",
+  "kind": "comment"
+ },
+ {
+  "key": "Andrey Mazo",
+  "login": "ahippo",
+  "first_commit": "2016-03-06T20:57:29Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "msvi",
+  "login": "msvi",
+  "first_commit": "2016-05-03T13:08:42Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Daniel Aleksandersen",
+  "login": "da2x",
+  "first_commit": "2016-05-13T09:48:31Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Dave Olsthoorn",
+  "login": "daveol",
+  "first_commit": "2016-05-17T08:39:44Z",
+  "first_contact": "2016-04-25T16:17:31Z",
+  "kind": "issue"
+ },
+ {
+  "key": "Jaroslav Lichtblau",
+  "login": "svetlemodry",
+  "first_commit": "2016-09-04T13:40:05Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Andras Salamon",
+  "login": "asalamon74",
+  "first_commit": "2016-09-24T13:49:06Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Paulo Matias",
+  "login": "thotypous",
+  "first_commit": "2016-09-27T18:03:04Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Davide Gessa",
+  "login": "dakk",
+  "first_commit": "2016-10-03T12:11:31Z",
+  "first_contact": "2016-09-30T10:20:01Z",
+  "kind": "issue"
+ },
+ {
+  "key": "Kiril Vladimirov",
+  "login": "vladimiroff",
+  "first_commit": "2016-10-17T12:26:26Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "cgonzalez",
+  "login": "cgonzalez",
+  "first_commit": "2016-10-19T13:06:19Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Janosch Knack",
+  "login": "YoshiMan",
+  "first_commit": "2016-11-13T18:35:37Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "tezeb",
+  "login": "tezeb",
+  "first_commit": "2016-11-21T22:50:47Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Krayon",
+  "login": "krayon",
+  "first_commit": "2017-01-18T02:28:15Z",
+  "first_contact": "2017-01-18T01:36:24Z",
+  "kind": "issue"
+ },
+ {
+  "key": "Joost Ruis",
+  "login": "joost-ruis",
+  "first_commit": "2017-02-07T14:36:35Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Nuno Costa",
+  "login": "nuno",
+  "first_commit": "2017-02-18T14:58:02Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Takashi Yoshi",
+  "login": null,
+  "first_commit": "2017-02-23T20:49:27Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Mark Collins",
+  "login": "Marcool04",
+  "first_commit": "2017-04-30T12:06:57Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Achim Herwig",
+  "login": "Achimh3011",
+  "first_commit": "2017-09-08T10:53:20Z",
+  "first_contact": "2017-09-08T09:26:39Z",
+  "kind": "issue"
+ },
+ {
+  "key": "Xosé M",
+  "login": "xmgz",
+  "first_commit": "2017-10-14T05:14:17Z",
+  "first_contact": "2014-12-26T14:07:34Z",
+  "kind": "pr"
+ },
+ {
+  "key": "rbuj",
+  "login": "rbuj",
+  "first_commit": "2017-12-09T21:31:29Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Vladimir Pavljuchenkov (SpiderX)",
+  "login": "SpiderX",
+  "first_commit": "2018-01-08T22:21:14Z",
+  "first_contact": "2016-10-13T17:24:46Z",
+  "kind": "comment"
+ },
+ {
+  "key": "Martin Burchell",
+  "login": "martinburchell",
+  "first_commit": "2018-01-09T15:29:22Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Daniel Estanyol",
+  "login": "destanyol",
+  "first_commit": "2018-01-11T23:27:52Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Brendan Abolivier",
+  "login": "babolivier",
+  "first_commit": "2018-01-19T13:59:34Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Sylvain Bentz",
+  "login": null,
+  "first_commit": "2018-02-10T18:51:20Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Lukas Vogel",
+  "login": "lukedirtwalker",
+  "first_commit": "2018-03-12T11:36:48Z",
+  "first_contact": "2018-03-12T11:10:00Z",
+  "kind": "comment"
+ },
+ {
+  "key": "Claudio Maradonna",
+  "login": "FiloSpaTeam",
+  "first_commit": "2018-03-30T19:28:46Z",
+  "first_contact": "2018-03-30T18:51:28Z",
+  "kind": "comment"
+ },
+ {
+  "key": "Ettore Dreucci",
+  "login": "Noettore",
+  "first_commit": "2018-05-09T10:13:49Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Herbert Graeber",
+  "login": "hgraeber",
+  "first_commit": "2018-05-11T17:26:11Z",
+  "first_contact": "2017-11-16T08:22:47Z",
+  "kind": "comment"
+ },
+ {
+  "key": "kenji21",
+  "login": "kenji21",
+  "first_commit": "2018-07-13T06:22:22Z",
+  "first_contact": "2018-01-19T14:34:09Z",
+  "kind": "comment"
+ },
+ {
+  "key": "Erik Quaeghebeur",
+  "login": null,
+  "first_commit": "2018-09-13T07:47:45Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Riccardo Cossu",
+  "login": "riccardocossu",
+  "first_commit": "2018-09-25T13:38:31Z",
+  "first_contact": "2018-09-25T13:33:59Z",
+  "kind": "comment"
+ },
+ {
+  "key": "Frank Gabriel",
+  "login": null,
+  "first_commit": "2018-09-28T11:17:28Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Hugh Williams",
+  "login": "hughwilliams94",
+  "first_commit": "2018-10-24T09:24:22Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Mario Schlegel",
+  "login": "mrsch",
+  "first_commit": "2018-11-04T08:54:02Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Georg Jaehnig",
+  "login": "georgjaehnig",
+  "first_commit": "2019-01-07T23:36:13Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Dominik George",
+  "login": "Natureshadow",
+  "first_commit": "2019-04-16T16:53:39Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Chris Rendle-Short",
+  "login": "lightbulbjim",
+  "first_commit": "2019-08-27T23:50:47Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Ettore",
+  "login": "ettore",
+  "first_commit": "2019-08-29T13:04:55Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Maciej S. Szmigiero",
+  "login": "maciejsszmigiero",
+  "first_commit": "2019-09-08T15:53:36Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Alexey Andreyev",
+  "login": "a-andreyev",
+  "first_commit": "2019-09-25T21:17:55Z",
+  "first_contact": "2019-09-25T21:14:30Z",
+  "kind": "comment"
+ },
+ {
+  "key": "Aschwin Marsman",
+  "login": null,
+  "first_commit": "2019-09-28T13:25:38Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Petr Nehez",
+  "login": "petr-nehez",
+  "first_commit": "2019-10-18T21:38:29Z",
+  "first_contact": "2018-02-01T06:18:19Z",
+  "kind": "issue"
+ },
+ {
+  "key": "Mattias Münster",
+  "login": "mattiasmun",
+  "first_commit": "2019-10-22T15:49:40Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Allan Nordhøy",
+  "login": "comradekingu",
+  "first_commit": "2019-10-23T10:15:42Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Melinda",
+  "login": null,
+  "first_commit": "2019-10-23T11:34:45Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Manuela Silva",
+  "login": "mansil",
+  "first_commit": "2019-10-28T14:53:16Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Danjela Hoxha",
+  "login": "danjelahoxha",
+  "first_commit": "2019-10-29T13:13:39Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Niklas Hambüchen",
+  "login": "nh2",
+  "first_commit": "2019-12-20T21:19:12Z",
+  "first_contact": "2016-03-11T23:31:42Z",
+  "kind": "comment"
+ },
+ {
+  "key": "Oğuz Ersen",
+  "login": "oersen",
+  "first_commit": "2019-12-30T12:21:28Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "boppybibbles",
+  "login": "boppybibbles",
+  "first_commit": "2020-01-04T18:12:09Z",
+  "first_contact": "2020-01-04T17:13:11Z",
+  "kind": "issue"
+ },
+ {
+  "key": "Jérôme Deuchnord",
+  "login": "jerome-deuchnord",
+  "first_commit": "2020-01-05T20:21:30Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Ács Zoltán",
+  "login": "zoli111",
+  "first_commit": "2020-01-13T11:10:04Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Milo Ivir",
+  "login": "milotype",
+  "first_commit": "2020-01-20T11:30:26Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "iLocIT!",
+  "login": "ilocit",
+  "first_commit": "2020-02-13T23:43:36Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Michal Biesiada",
+  "login": "coderbm1",
+  "first_commit": "2020-02-21T03:33:13Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Adolfo Jayme Barrientos",
+  "login": "fitojb",
+  "first_commit": "2020-03-01T15:34:52Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Pier Gotta Perez",
+  "login": null,
+  "first_commit": "2020-03-09T07:33:11Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "janadol",
+  "login": "janadol",
+  "first_commit": "2020-05-10T00:09:22Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "mthw0",
+  "login": "mthw0",
+  "first_commit": "2020-05-23T16:30:54Z",
+  "first_contact": "2020-05-12T15:27:16Z",
+  "kind": "issue"
+ },
+ {
+  "key": "Claus Lensbøl",
+  "login": "cmol",
+  "first_commit": "2020-06-12T16:27:38Z",
+  "first_contact": "2015-07-23T08:53:29Z",
+  "kind": "issue"
+ },
+ {
+  "key": "Whod",
+  "login": "whodizhod",
+  "first_commit": "2020-06-15T22:35:29Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Charlie Waters",
+  "login": "ChaoticEnigma",
+  "first_commit": "2020-06-26T07:29:22Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "J. Lavoie",
+  "login": null,
+  "first_commit": "2020-07-14T04:41:50Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "ssantos",
+  "login": "SantosSi",
+  "first_commit": "2020-08-22T13:36:35Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Nikolay Korotkiy",
+  "login": "sikmir",
+  "first_commit": "2020-09-08T17:36:10Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "marklin",
+  "login": null,
+  "first_commit": "2020-10-12T12:49:28Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Kenneth Mathis",
+  "login": "inhinias",
+  "first_commit": "2020-10-18T19:51:04Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Heimen Stoffels",
+  "login": "Vistaus",
+  "first_commit": "2020-11-05T17:15:21Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Jens Molgaard",
+  "login": null,
+  "first_commit": "2020-11-05T17:15:21Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Tomas Rusnak",
+  "login": "trusnak",
+  "first_commit": "2020-12-01T16:34:37Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Jertzukka",
+  "login": "Jertzukka",
+  "first_commit": "2020-12-01T17:31:16Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Mirian Margiani",
+  "login": "ichthyosaurus",
+  "first_commit": "2020-12-20T11:22:38Z",
+  "first_contact": "2017-11-12T18:22:25Z",
+  "kind": "issue"
+ },
+ {
+  "key": "cyb3rgh05t",
+  "login": "cyb3rgh05t",
+  "first_commit": "2021-01-06T05:29:18Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "MariyaShikunova",
+  "login": "mariiaalt",
+  "first_commit": "2021-01-13T15:32:30Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Michalis",
+  "login": null,
+  "first_commit": "2021-02-05T20:42:18Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Тарас",
+  "login": "1648d2be0e",
+  "first_commit": "2021-02-18T17:10:18Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "HelaBasa",
+  "login": null,
+  "first_commit": "2021-02-28T02:33:49Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "カワリミ人形",
+  "login": "kawarimidoll",
+  "first_commit": "2021-03-22T00:21:46Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Felix Yan",
+  "login": "felixonmars",
+  "first_commit": "2021-06-09T14:58:44Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Nikolay A. Fetisov",
+  "login": null,
+  "first_commit": "2021-06-22T12:26:46Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Luigi Toscano",
+  "login": "tosky",
+  "first_commit": "2021-07-04T23:32:43Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Alexander Strebkov",
+  "login": "fasked",
+  "first_commit": "2021-12-19T09:18:56Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Tobias Leupold",
+  "login": null,
+  "first_commit": "2022-02-19T14:13:33Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Artem",
+  "login": "defaultpage",
+  "first_commit": "2022-06-23T18:14:23Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Christian Eichert",
+  "login": "ecxod",
+  "first_commit": "2022-07-27T21:23:38Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "大王叫我来巡山",
+  "login": null,
+  "first_commit": "2022-10-18T11:12:46Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Max Bruckner",
+  "login": "FSMaxB",
+  "first_commit": "2023-01-25T21:01:58Z",
+  "first_contact": "2019-11-29T21:46:51Z",
+  "kind": "comment"
+ },
+ {
+  "key": "gallegonovato",
+  "login": null,
+  "first_commit": "2023-02-01T08:37:08Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "josé m",
+  "login": "jose-m",
+  "first_commit": "2023-02-04T05:38:01Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "cc1",
+  "login": "axuscc",
+  "first_commit": "2023-02-06T10:01:37Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "bittin",
+  "login": "bittin",
+  "first_commit": "2023-02-11T11:37:11Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Roman Büchler",
+  "login": "buepro",
+  "first_commit": "2023-02-12T10:45:57Z",
+  "first_contact": "2023-01-21T06:27:47Z",
+  "kind": "comment"
+ },
+ {
+  "key": "Ettore Atalan",
+  "login": "Atalanttore",
+  "first_commit": "2023-03-27T13:41:29Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Сергей",
+  "login": "Ser82-png",
+  "first_commit": "2023-04-01T13:34:18Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "xyzmarked",
+  "login": "Mark-Marks",
+  "first_commit": "2023-06-03T11:47:43Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Andi Chandler",
+  "login": "andibing",
+  "first_commit": "2023-06-12T22:51:03Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Alexander Blum",
+  "login": "timegrid",
+  "first_commit": "2023-06-16T17:26:02Z",
+  "first_contact": "2023-06-16T05:36:20Z",
+  "kind": "comment"
+ },
+ {
+  "key": "Tim Lee",
+  "login": "hwiorn",
+  "first_commit": "2023-06-20T00:40:24Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Thomas Mielke",
+  "login": "thomiel",
+  "first_commit": "2023-07-09T12:25:06Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "lherschi",
+  "login": "lherschi",
+  "first_commit": "2023-08-20T16:39:35Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Sune Vuorela",
+  "login": "svuorela",
+  "first_commit": "2023-08-21T14:22:06Z",
+  "first_contact": "2023-08-21T14:01:40Z",
+  "kind": "pr"
+ },
+ {
+  "key": "Dušan Simić",
+  "login": "dusansimic",
+  "first_commit": "2023-09-09T18:37:01Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "hrunkaru",
+  "login": "hrunkaru",
+  "first_commit": "2023-09-10T10:20:51Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Vasiliy Glazov",
+  "login": "Vascom",
+  "first_commit": "2023-09-20T12:47:33Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "shemeshg",
+  "login": "shemeshg",
+  "first_commit": "2023-09-24T00:42:12Z",
+  "first_contact": "2023-03-14T13:45:27Z",
+  "kind": "issue"
+ },
+ {
+  "key": "Milan Šalka",
+  "login": null,
+  "first_commit": "2023-10-07T07:12:36Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Rhodri",
+  "login": "rhld16",
+  "first_commit": "2023-10-17T04:17:23Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Frankie McEyes",
+  "login": "frankie-mceyes",
+  "first_commit": "2023-10-19T04:12:26Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Eryk Michalak",
+  "login": "e-michalak",
+  "first_commit": "2023-10-24T04:15:42Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Rui Maciel",
+  "login": "ruimaciel",
+  "first_commit": "2023-11-03T17:51:06Z",
+  "first_contact": "2023-11-03T17:49:14Z",
+  "kind": "issue"
+ },
+ {
+  "key": "Chuyen Vo",
+  "login": "vdchuyen",
+  "first_commit": "2024-04-30T05:31:17Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Arthur Bols",
+  "login": "principis",
+  "first_commit": "2024-11-05T16:24:03Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Matthaiks",
+  "login": "Matthaiks",
+  "first_commit": "2024-11-26T23:14:11Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Priit Jõerüüt",
+  "login": null,
+  "first_commit": "2024-11-26T23:14:12Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "தமிழ்நேரம்",
+  "login": "fa6145847c",
+  "first_commit": "2025-01-28T02:17:24Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "David Roman",
+  "login": "stkw0",
+  "first_commit": "2025-06-18T13:28:53Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Ryouki",
+  "login": null,
+  "first_commit": "2025-10-30T04:24:39Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Chris",
+  "login": "cs8898",
+  "first_commit": "2025-11-25T20:51:15Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Basil Crow",
+  "login": "basil",
+  "first_commit": "2026-01-16T05:02:19Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Maksym Dilanian",
+  "login": null,
+  "first_commit": "2026-03-08T22:09:54Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "m.me/brunojoe1995",
+  "login": "brunojoes955-lang",
+  "first_commit": "2026-03-28T04:49:48Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Fawlok",
+  "login": null,
+  "first_commit": "2026-06-12T16:51:18Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "AntonioIbarraOrtiz",
+  "login": "AntonioIbarraOrtiz",
+  "first_commit": "2026-08-25T17:55:21Z",
+  "first_contact": "2026-08-13T08:00:41Z",
+  "kind": "pr"
+ },
+ {
+  "key": "Daniel Nylander",
+  "login": null,
+  "first_commit": "2026-09-25T05:33:45Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "burne-code",
+  "login": "burne-code",
+  "first_commit": "2026-10-05T12:12:30Z",
+  "first_contact": "2026-09-26T09:38:23Z",
+  "kind": "pr"
+ },
+ {
+  "key": "Karl G",
+  "login": "carlos22",
+  "first_commit": "2026-10-10T15:34:06Z",
+  "first_contact": "2026-10-08T13:36:09Z",
+  "kind": "pr"
+ },
+ {
+  "key": "Adimas Said",
+  "login": null,
+  "first_commit": "2026-11-01T17:32:31Z",
+  "first_contact": null,
+  "kind": null
+ },
+ {
+  "key": "Swaraj Nandedkar",
+  "login": "swarajnandedkar",
+  "first_commit": "2026-11-19T16:47:03Z",
+  "first_contact": "2026-11-19T13:09:37Z",
+  "kind": "pr"
+ }
+]
