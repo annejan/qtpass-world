@@ -133,7 +133,13 @@ five tiny rays, and a chrysanthemum's or a palm's spark burns on after it, so
 the burst keeps its body; and every pop you see you hear, a sharp click as it
 goes, left or right as it flew. The name and the hearts shimmer as they rain
 down. None of it comes down by the faces, where the sparks burn as steady as
-before, and none of it on a machine's name.
+before, and none of it on a machine's name. A laser goes up from the town to a
+satellite on every pew, on the side the pew is panned to, but never across a
+face or a name, in any shot, wide or close: where its line would come within a
+degree of one (or of the lock, at the party, or in a close shot of a
+platform's logo), it goes to the nearest satellite whose line keeps clear, and
+with none, the pew sounds without a beam; and a beam going up as the film cuts
+to a close shot does not follow into it.
 The two releases before the party are heard as its fireworks are, out past
 the band's muffled room: the whistle from the day the release was tagged,
 the bang, a soft crash and a low thump, and the chord on three bells a

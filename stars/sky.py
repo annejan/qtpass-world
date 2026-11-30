@@ -307,6 +307,31 @@ def apart(a, b):
     return math.hypot(max(abs(a[0] - b[0]) - a[2] - b[2], 0.0), max(abs(a[1] - b[1]) - a[3] - b[3], 0.0))
 
 
+def _seg_box(u, v, b):
+    """How far the segment u-v in the picture keeps from a box (across, up, half width, half height), in tangents:
+    0 where it crosses or touches it."""
+    x0, x1, y0, y1 = b[0] - b[2], b[0] + b[2], b[1] - b[3], b[1] + b[3]
+    dx, dy = v[0] - u[0], v[1] - u[1]
+    lo, hi = 0.0, 1.0   # (Liang-Barsky: the part of the segment inside the box)
+    for p, q in ((-dx, u[0] - x0), (dx, x1 - u[0]), (-dy, u[1] - y0), (dy, y1 - u[1])):
+        if p == 0:
+            if q < 0:
+                lo, hi = 1.0, 0.0
+        elif p < 0:
+            lo = max(lo, q / p)
+        else:
+            hi = min(hi, q / p)
+    if lo <= hi:
+        return 0.0
+
+    def to_seg(c):
+        n = dx * dx + dy * dy
+        k = min(max(((c[0] - u[0]) * dx + (c[1] - u[1]) * dy) / n, 0.0), 1.0) if n else 0.0
+        return math.hypot(u[0] + dx * k - c[0], u[1] + dy * k - c[1])
+    return min([apart((u[0], u[1], 0, 0), b), apart((v[0], v[1], 0, 0), b)]
+               + [to_seg(c) for c in ((x0, y0), (x0, y1), (x1, y0), (x1, y1))])
+
+
 def ink(lines, shape):
     """A name's ink, line by line, in units of its text size: (width, top, foot) each, up from where the name
     hangs (its object's origin). Lato's lines are measured (as wide as Blender sets them, INK); a name drawn as a
@@ -1465,22 +1490,121 @@ class Sky:
             a["face"].default_value = opens
             a["level"].default_value = on * 3.5 * (1 + 4 * flare + 2 * twinkle)
 
+    def in_view(self, rot, eye, logos=False, lock=False):
+        """What a laser must keep off this frame: every face and name open in the picture (people's, donors', who
+        asked, as the crowd opens; with logos, the platforms' logos and their names; with lock, the padlock; the
+        machines' squares while they say who they are, and their names), each as a disc (across, up, radius) or a box (across, up, half width, half height),
+        in tangents, by the camera at eye turned rot; only what lies in the frame or within a little of its edge."""
+        at = looking(rot, eye)
+        res = bpy.context.scene.render
+        tan_x = self.cam.data.sensor_width / 2 / self.cam.data.lens
+        tan_y = tan_x * res.resolution_y / res.resolution_x
+        frame = (0.0, 0.0, tan_x * 1.05, tan_y * 1.05)
+        discs, boxes = [], []
+
+        def face(ob, open_):
+            c = at(ob.location) if open_ > .05 and not ob.hide_render else None
+            if c is not None:
+                r = ob.scale[0] * .47 / c[2]
+                if apart((c[0], c[1], r, r), frame) <= 0:
+                    discs.append((c[0], c[1], r))
+
+        def box(b):
+            if apart(b, frame) <= 0:
+                boxes.append(b)
+        for s in self.stars:
+            o = s["name"].default_value / 2.2
+            face(s["ob"], o)
+            n = at(s["label"].location) if o > .05 and not s["label"].hide_render else None
+            if n is not None:
+                t = s["label"].scale[2] / n[2]
+                for w, top, foot in s["block"]:
+                    box((n[0], n[1] + t * (top + foot) / 2, t * w / 2, t * (top - foot) / 2))
+        for d in self.donors:
+            o = d["name"].default_value / 2.2
+            face(d["ob"], o)
+            n = at(d["label"].location) if o > .05 and not d["label"].hide_render else None
+            if n is not None:
+                t = d["label"].scale[2] / n[2]
+                tall = .72 + .92 * (d["lines"] - 1)   # (from the first line's capitals to the last line's baseline)
+                wide = max(len(line) for line in d["label"].data.body.split("\n"))
+                box((n[0], n[1] + t * (.72 - tall / 2), wide * .27 * t, t * (tall / 2 + .1)))
+        for a in self.asked:
+            face(a["ob"], a["face"].default_value)
+        for x in self.distros if logos else ():   # the platforms' logos on the skyline, and their names under them
+            if x["ob"] is not None and not x["ob"].hide_render:
+                c = at(x["ob"].location)
+                if c is not None:
+                    box((c[0], c[1], x["ob"].scale[0] / 2 / c[2], x["ob"].scale[1] / 2 / c[2]))
+            if x["label"] is not None and not x["label"].hide_render:
+                n = at(x["label"].location)   # (hung from its top)
+                if n is not None:
+                    t = x["label"].scale[2] / n[2]
+                    box((n[0], n[1] - .45 * t, len(x["p"]["name"]) * .27 * t, .5 * t))
+        if lock:   # the padlock of the party, the whole square of its logo (its shackle at the top of its jump in it)
+            from mathutils import Vector
+            el, near = math.radians(LOCK_EL), FAR * .86
+            half = near * math.tan(math.radians(LOCK_HALF))
+            east, sky = Vector((1, 0, 0)), Vector((0, -math.sin(el), math.cos(el)))
+            mid = Vector((CENTRE[0], CENTRE[1] + near * math.cos(el), CENTRE[2] + near * math.sin(el)))
+            mid = mid + sky * (2 * half * 571 / 3230)   # (the logo's middle, over the shackle's foot: padlock.py)
+            pts = [at(mid + east * half * i + sky * half * j) for i in (-1, 1) for j in (-1, 1)]
+            if None not in pts:
+                x0, x1 = min(q[0] for q in pts), max(q[0] for q in pts)
+                y0, y1 = min(q[1] for q in pts), max(q[1] for q in pts)
+                box(((x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2))
+        for m in self.machines:
+            o = m["lname"].default_value / 2.0
+            if o > .05 and not m["label"].hide_render:
+                face(m["ob"], 1.0)
+                n = at(m["label"].location)
+                if n is not None:
+                    t = m["label"].scale[2] / n[2]
+                    box((n[0], n[1] + .36 * t, len(m["name"]) * .27 * t, .36 * t))
+        return at, (tan_x, tan_y), discs, boxes
+
     def update_lasers(self, beat, rot, eye, film=None):
         """A laser for every pew of the song: from the party in town up to the satellite on the side the pew is
-        panned to, quick, then gone. Close on the crowd or the lock (the party's cut-aways: the wings, the break),
-        the town is out of the frame, and a beam from it would cut across the faces: there it goes only to a
-        satellite out past the same edge of the frame as the town, so all of it stays out of the picture (both
-        ends past one edge: the line between them is too); with none there, no beam (the pew still sounds)."""
+        panned to, quick, then gone. No beam ever crosses a face or a name: in any shot, wide or close, it goes only
+        to a satellite whose line from the town, as the camera sees it, keeps a degree clear of every face and name
+        open in the picture (the one the pew is panned to, or else the nearest one in the row that does), and in a
+        cut-away, where the platforms' logos on the skyline are large, of them and their names too; with none, no
+        beam (the pew still sounds). At the party the lock is kept clear too, as the faces are. A beam fired before
+        a cut into a cut-away does not carry on into it (a new framing would swing it about, or show it for a
+        frame). Close on the crowd or the lock (the party's cut-aways: the wings, the break),
+        where the faces fill the frame, it is stricter still: there it goes only to a satellite out past the same
+        edge of the frame as the town, so all of it stays out of the picture (both ends past one edge: the line
+        between them is too)."""
         from mathutils import Vector
         seen = sorted((m for m in self.machines if not m["ob"].hide_render), key=lambda m: m["ob"].location[0])
+        shots_ = beat["lasers"] if beat and seen else []
+        if not shots_:
+            for ob in self.lasers:
+                ob.hide_render = True
+            return
         t = C.t_of(film) if film is not None else 0.0
         i = shots.shot_index(t)
-        if film is not None and i == shots.NAMED["party"] and shots.angle_at(shots.SHOTS[i], t - shots.STARTS[i]):
-            at = looking(rot, eye)
-            res = bpy.context.scene.render
-            tan_x = self.cam.data.sensor_width / 2 / self.cam.data.lens
-            tan_y = tan_x * res.resolution_y / res.resolution_x
+        close = film is not None and shots.angle_at(shots.SHOTS[i], t - shots.STARTS[i]) is not None
+        at, (tan_x, tan_y), discs, boxes = self.in_view(rot, eye, logos=close, lock=i == shots.NAMED["party"])
+        cut = C.t_of(shots.cut_frame(film)) if close else -1e9   # (the frame of the cut into this cut-away)
+        to_cam = rot.inverted()
+        room = math.radians(1.0)
 
+        def clear(p):
+            """The line from the town to p, cut where it passes behind the camera, keeps room from them all."""
+            a, b = to_cam @ (Vector(TOWN) - eye), to_cam @ (Vector(p) - eye)
+            near = -1.0
+            if a.z > near and b.z > near:
+                return True
+            if a.z > near:
+                a = a + (b - a) * ((near - a.z) / (b.z - a.z))
+            elif b.z > near:
+                b = b + (a - b) * ((near - b.z) / (a.z - b.z))
+            u, v = (a.x / -a.z, a.y / -a.z), (b.x / -b.z, b.y / -b.z)
+            return (all(_seg_box(u, v, (x, y, r, r)) > room for x, y, r in discs)
+                    and all(_seg_box(u, v, q) > room for q in boxes))
+        ok = [clear(m["ob"].location) for m in seen]
+        if close and i == shots.NAMED["party"]:
             def edges(p):   # the edges of the frame p lies out past (a little: the beam has a width)
                 q = at(p)
                 if q is None:
@@ -1489,14 +1613,21 @@ class Sky:
                 return {e for e, out in (("right", x > 1.03), ("left", x < -1.03), ("top", y > 1.03),
                                          ("foot", y < -1.03)) if out}
             town = edges(TOWN)
-            seen = [m for m in seen if town & edges(m["ob"].location)]
-        shots_ = beat["lasers"] if beat and seen else []
+            ok = [o and bool(town & edges(m["ob"].location)) for o, m in zip(ok, seen)]
         for k, ob in enumerate(self.lasers):
             if k >= len(shots_):
                 ob.hide_render = True
                 continue
             age, pan, j = shots_[k]
-            m = seen[min(int(pan * len(seen)), len(seen) - 1)]
+            if t - age < cut - 1e-6:   # fired before the cut: it does not carry on into the cut-away
+                ob.hide_render = True
+                continue
+            want = min(int(pan * len(seen)), len(seen) - 1)
+            free = sorted((abs(n - want), n) for n in range(len(seen)) if ok[n])
+            if not free:
+                ob.hide_render = True
+                continue
+            m = seen[free[0][1]]
             a, b = Vector(TOWN), Vector(m["ob"].location)
             head, tail = min(age / .1, 1.0), max(age / .1 - .6, 0.0) if age < .2 else min((age - .2) / .15, 1.0)
             p0, p1 = a + (b - a) * tail, a + (b - a) * head
