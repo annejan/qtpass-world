@@ -1110,16 +1110,19 @@ flange(["pads"], at(drop), at(P0) + LOCK.SHUT, 1 / (2 * BAR), .5)
 build(at(third + len(THIRD) - 1), at(P0) + LOCK.SHUT, .6)
 
 
-def firework(t, kind, k, up=None, pan=None):
+def firework(t, kind, k, up=None, pan=None, loud=1.0):
     """A shell: a whistle as it climbs (for up seconds), a bang (a low thump and a crack on top) and a crackle as
     it falls. The letters rain down glittering, and a release's number a little; the two hearts bang louder. pan:
-    where it is, if not one of the party's own places."""
+    where it is, if not one of the party's own places; loud: how much louder a release's whistle is (1.4's in its
+    drop)."""
     up = PARTY.RISE if up is None else up
     lw = tt(up)
     u = lw / up
     w = np.sin(2 * np.pi * np.cumsum(1500 + 1800 * u) / SR) + .25 * bandpass(rng.standard_normal(len(lw)), 2000, 6000)
-    put("fx", t - up, w * u, pan if pan is not None else .3 + .4 * ((k * 7) % 5) / 4, .22 if kind == "version" else .16,
-        wet=.2)
+    # (a release's whistle is all that is heard of its climb, and 1.4's shell is never seen: as loud as the band
+    # at its end, not ten decibels under it)
+    put("fx", t - up, w * u, pan if pan is not None else .3 + .4 * ((k * 7) % 5) / 4,
+        .55 * loud if kind == "version" else .16, wet=.2)
     pan = pan if pan is not None else .3 + .4 * ((k * 3) % 5) / 4
     lp = tt(1.8)
     pop = lowpass(rng.standard_normal(len(lp)), 700, 2) * np.exp(-lp * 10)
@@ -1230,7 +1233,7 @@ _rng, rng = rng, np.random.default_rng(1015)
 for (text, day, t, (az, el)), rel in zip(shots.RELEASES, PARTY.releases()):
     pan = .5 + .3 * math.sin(math.radians(az))       # where it bursts: 1.0 on the left, 1.4 on the right
     up = louder(t, BELL_DB)                          # (4 dB more in 1.4's drop, as its arrivals' bells)
-    firework(t, "version", 0, rel[7], pan)
+    firework(t, "version", 0, rel[7], pan, up)
     put("fx", t, crash(.35 * up), pan, 1.0, wet=.3)
     put("fx", t, boom(.35, base=55, length=1.6), .5, 1.0, wet=0)
     c, key = CHORD_AT.get(int(round(t / (BAR / 2))), ("D", 0))   # D at 12.5 s, A at 60.0 s

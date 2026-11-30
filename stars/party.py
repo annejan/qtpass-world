@@ -6,9 +6,10 @@ its bar sees it and none over the faces it is close on, and the last bar is a sa
 shell high over the lock bursts into the name, QtPass, in gold, that hangs a moment and rains down slowly over
 the crowd until the film ends; and two bars on, as the bells ring the chord once more, a heart on either side. They burst in the free
 sky above the crowd of faces and low beside the end title, each in a colour of the stars. And before the party,
-two releases (releases()): a small gold shell over the wall on v1.0.0's day that bursts into "1.0", and one on
-1.4.0's that bursts into "1.4", in the party's lettering. The timing and schedule() are plain Python (audio.py
-hears the same bursts, padlock.py keeps the same beats); Party draws them in Blender.
+two releases (releases()): a small gold shell over the wall on v1.0.0's day that breaks in a ring of gold
+sparks and bursts into "1.0", and one on 1.4.0's that bursts into "1.4", in the party's lettering. The timing and
+schedule() are plain Python (audio.py hears the same bursts, padlock.py keeps the same beats); Party draws them in
+Blender.
 """
 import colorsys
 import math
@@ -77,6 +78,13 @@ GOLD = (1.0, .72, .3)   # the name's, and the releases'
 # a release's number: half its width, in degrees (about 18 % of early's 30 mm frame, its dots a touch closer than
 # the name's), and how high its shell climbs from: just over early's foot card (whose top is .41 under the middle)
 VERSION_DEG, FROM_EL = 5.5, 20.0
+# where a seen release's shell is launched from (az, el), if not straight under its burst: 1.0's from over the
+# right end of early's foot card, toward Windows' ring, so its climb carries the eye from the welcome up to the
+# number (in early's frame at f291: .45 left of the middle and .38 under it, over the card's top, clear of faces)
+LAUNCH = {"1.0": (-46.5, 20.0)}
+# the picture's burst comes a frame before the song's bang, as light comes before sound: the bang's frame already
+# shows the flash (on 1.4's, the cut's first frame of the wide)
+LEAD = 1 / shots.FPS
 
 
 def schedule():
@@ -171,17 +179,23 @@ def schedule():
 
 def releases():
     """The releases before the party (shots.RELEASES): [(seconds into the party, "version", (x, y, z), radius, rgb,
-    text, end, rise, climb)], at negative times. end is when it has gone out: with the quarter second's ramp, on
-    the frame before the next cut. rise is how long its shell climbs, from the day the release was tagged (.4 s at
-    least, 1.5 at most); climb is how far: from FROM_EL up to where it bursts."""
+    text, end, rise, climb, side)], at negative times. end is when it has gone out: with the quarter second's ramp,
+    on the frame before the next cut. rise is how long its shell climbs, from the day the release was tagged (.4 s
+    at least, 1.5 at most); climb is how far up, and side how far across (x, y, 0), from where it is launched
+    (LAUNCH, or straight under it at FROM_EL) to where it bursts."""
     p0, out = shots.start("party"), []
     for text, day, t, (az, el) in shots.RELEASES:
         rise = min(max(t - shots.film(shots.W(day)), .4), 1.5)   # 1.0: .415 s from f291; 1.4: 1.239 s from f1411
         end = shots.next_cut(t) - .25 - 1 / shots.FPS
-        e = math.radians(el)
-        climb = NEAR * (math.sin(e) - math.cos(e) * math.tan(math.radians(FROM_EL)))
-        out.append((t - p0, "version", sky(az, el), NEAR * math.tan(math.radians(VERSION_DEG)), GOLD, text,
-                    end - p0, rise, climb))
+        c = sky(az, el)
+        if text in LAUNCH:
+            p = sky(*LAUNCH[text])
+            climb, side = c[2] - p[2], (c[0] - p[0], c[1] - p[1], 0.0)
+        else:
+            e = math.radians(el)
+            climb, side = NEAR * (math.sin(e) - math.cos(e) * math.tan(math.radians(FROM_EL))), (0.0, 0.0, 0.0)
+        out.append((t - p0, "version", c, NEAR * math.tan(math.radians(VERSION_DEG)), GOLD, text,
+                    end - p0, rise, climb, side))
     return out
 
 
@@ -262,6 +276,18 @@ def shape(kind, rnd, text="QtPass"):
             jx, jy = x + rnd.uniform(-2, 2), y + rnd.uniform(-2, 2)
             if 0 <= jx < w and 0 <= jy < h and px[int(jx), int(jy)] > 128:
                 out.append(((2 * jx / w - 1), (1 - 2 * jy / h) * h / w))
+    if "." in text:   # a number's point: a round cluster, a third bigger than the font's, so "1.4" never reads "1-4"
+        i = text.index(".")
+        a = ImageDraw.Draw(im).textlength(text[:i], font=font) + 10 - x0
+        b = a + ImageDraw.Draw(im).textlength(".", font=font)
+        dot = [(x, y) for x, y in out if a <= (x + 1) * w / 2 <= b]
+        out = [p for p in out if p not in dot]
+        if dot:
+            cx, cy = sum(x for x, _ in dot) / len(dot), sum(y for _, y in dot) / len(dot)
+            rr = 1.3 * max(max(abs(x - cx) for x, _ in dot), max(abs(y - cy) for _, y in dot))
+            out += [(cx, cy)] + [(cx + rr * f * math.cos(u), cy + rr * f * math.sin(u))
+                                 for f, m, o in ((.55, 6, 0.0), (1.0, 10, .3)) for u in
+                                 (o + math.tau * j / m for j in range(m))]
     return out
 
 
@@ -346,9 +372,9 @@ def bursts():
     # and the releases before the party, after the night's (so every spark of the party and its index stay as they
     # were), from their own randoms: the number, set square to the camera that sees it burst, so it stands level in
     # the frame (facing the dome's centre, as the name does dead ahead, it would lean 13 to 18 degrees there); it
-    # forms in a third of a second, hangs a second and droops a little as it dims
+    # forms in a quarter of a second, hangs a second and droops a little as it dims
     rnd3 = random.Random(17)
-    for t, kind, c, r, rgb, text, end, rise, climb in releases():
+    for t, kind, c, r, rgb, text, end, rise, climb, side in releases():
         cv = shots.camera(int(round((t + shots.start("party")) * shots.FPS)) + 1)
         eye = np.array(cv["cam"])
         right = np.cross(np.array(cv["tgt"]) - eye, (0, 0, 1))
@@ -360,10 +386,12 @@ def bursts():
         d = np.array([x * across + y * up for x, y in shape(kind, rnd3, text)], dtype=float)
         jit = np.array([rnd3.uniform(.6, 1.4) for _ in d])
         own = np.array([rnd3.random() for _ in d])
-        k, fall = 6.0, .25
-        out.append(dict(t=t, kind=kind, c=c, r=r, rgb=rgb, d=d, jit=jit, own=own, second=rgb, k=k,
+        k, fall = 8.0, .25   # (formed in a quarter second, read from the fourth frame)
+        # the picture's burst a frame ahead of the song's (LEAD), its shell still launched on the day
+        out.append(dict(t=t - LEAD, kind=kind, c=c, r=r, rgb=rgb, d=d, jit=jit, own=own, second=rgb, k=k,
                         g=.5 * r * fall * jit, h=Party.HOLD[kind], reach=r, crackle=np.zeros(len(d)),
-                        pop0=.55, popw=.25, bang=3.5, after=.5, end=end, rise=rise, climb=climb))
+                        pop0=.55, popw=.25, bang=3.5, after=.5, end=end, rise=rise - LEAD, climb=climb,
+                        side=np.array(side)))
     _BURSTS = out
     return out
 
@@ -430,12 +458,27 @@ class Party:
                 rho=MICRO * reach, rad=reach,
                 # (a release's number is far from any face: it twinkles all over, as the name does)
                 fade=1.0 if ((high(c) and kind != "willow") or kind in self.HOLD) and kind != "version" else 0.0)
-            # and the shell that climbs to it: a short gold streak, gone as it bursts (a release's from FROM_EL, for
-            # as long as from its day: the tree's drop s (-tu / RISE)^1.6 is then climb (-tu / rise)^1.6)
-            rise = B.get("rise", RISE)
-            add(1, c=c, t0=t, life=-1e-3, a0=-rise,
-                s=B["climb"] * (RISE / rise) ** 1.6 if "climb" in B else 2.2 * r, trail=.12, warm=1.0, rgb=(1, .8, .5),
-                second=(1, .8, .5), tail=(1, .6, .3), shell=1.0, thick=THIN, n=12, rad=1.0, step=2)
+            if kind != "version":   # and the shell that climbs to it: a short gold streak, gone as it bursts
+                add(1, c=c, t0=t, life=-1e-3, a0=-RISE, s=2.2 * r, trail=.12, warm=1.0, rgb=(1, .8, .5),
+                    second=(1, .8, .5), tail=(1, .6, .3), shell=1.0, thick=THIN, n=12, rad=1.0, step=2)
+                continue
+            # a release's shell is the only thing in its sky: gold, twice as bright as a party shell's (its heat
+            # a fifth its own, 3.4, and the rest a shell's .5), as wide as a drawing's dots, with a longer tail that
+            # shimmers on twos; it climbs from where it was launched, for as long as from its day: the tree's drop
+            # s (-tu / RISE)^1.6 is then climb (-tu / rise)^1.6, and its way across d (1 - e^(k |tu|)) is side at
+            # the launch and slows as it climbs, as the drop does
+            rise, ks = B["rise"], 3.0
+            add(1, c=c, t0=t, life=-1e-3, a0=-rise, s=B["climb"] * (RISE / rise) ** 1.6,
+                d=B["side"] / (math.exp(ks * rise) - 1), k=ks, trail=.2, warm=1.0, rgb=(1, .82, .5),
+                second=(1, .82, .5), tail=(1, .6, .22), shell=.8, thick=1.0, flk=.35, n=16, rad=1.0, step=2)
+            # and it bursts: a small quick gold peony round the number, as a shell's break, out to a third past
+            # the number's half width in a third of a second and gone in six tenths, its flash on the bang's frame
+            rs = np.random.default_rng(int(round(-t * shots.FPS)))
+            way = rs.standard_normal((48, 3))
+            way *= (rs.uniform(.8, 1.0, 48) / np.linalg.norm(way, axis=1))[:, None]
+            add(48, c=c, t0=t, life=.6, d=way * 1.3 * r, k=7.0, g=.06 * r, trail=.1, warm=DIM[kind], rgb=GOLD,
+                second=GOLD, tail=(1.0, .62, .25), jit=rs.uniform(.6, 1.4, 48), own=rs.random(48), thick=THICK,
+                end=B["end"], n=12, bead=1.0, gold0=-1.0, tw=.3, flk=.18, step=2, flit=.8, rho=MICRO * r, rad=r)
         cols = {k: np.concatenate(v) for k, v in cols.items()}
         me = bpy.data.meshes.new("Firework seeds")
         me.vertices.add(len(cols["c"]))
@@ -502,7 +545,7 @@ class Party:
         keep = bpy.data.objects.new("Firework keep-out", self.keep)   # (not in the scene either)
         self.mod.node_group, self.k_time, self.k_eye, self.k_hat = self.tree(seeds, m, keep)
         # before the party only a release shows: from its shell's climb to its end
-        self.early = [(t, end, rise) for t, _, _, _, _, _, end, rise, _ in releases()]
+        self.early = [(t, end, rise) for t, _, _, _, _, _, end, rise, _, _ in releases()]
 
     @staticmethod
     def life(kind):

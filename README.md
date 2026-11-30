@@ -41,9 +41,9 @@ chapters:
 
 1. 30 July 2014: the first commit, and the next evening the first collaborator
 2. 2014 – 2015: 23 more, and v1.0.0: a bar after Windows' welcome, on
-   the day, the film's first firework goes up over the wall, small and
-   gold, and writes "1.0" in sparks in the empty sky over the card that
-   names it
+   the day, the film's first firework climbs in gold from over the card
+   that names it, toward the welcome's side, breaks in a small gold ring
+   and writes "1.0" in sparks in the empty sky above
 3. 2016 – 2018: 39 more, opening low on the plain by the wall, the rock in
    front of the sky and the highest faces greeted in it whole above it
 4. 2019: eight new faces, each with a fix
@@ -119,7 +119,12 @@ before, and none of it on a machine's name.
 The two releases before the party are heard as its fireworks are, out past
 the band's muffled room: the whistle from the day the release was tagged,
 the bang, a soft crash and a low thump, and the chord on three bells a
-sixteenth apart, as the name's chord rings at the end; their numbers face
+sixteenth apart, as the name's chord rings at the end. The whistle is as
+loud as the band by its end, since for 1.4, whose shell climbs unseen, it
+is all there is of the climb. The light comes a frame before the bang, as
+a real firework's does. 1.0's shell is gold and brighter than the party's
+and shimmers. Each number breaks out of a small gold ring of sparks, and
+its point is a round cluster, so "1.4" never reads "1-4". The numbers face
 the camera that sees them burst, so they stand level in the frame
 (`party.releases()`).
 Everyone who arrives rings a bell of the chord on their eighth note.
