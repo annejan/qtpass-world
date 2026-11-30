@@ -1125,12 +1125,14 @@ def firework(t, kind, k):
     crackle = np.tanh(highpass(crackle, 4000) * 3)
     loud = 6.0 if kind == "heart" else 1.0
     put("fx", t, pop * 1.2 * loud + crack * 4.0 + crackle * 1.3, pan, .25)
-    if kind in ("chrysanthemum", "palm"):   # the pops at the end of its fall, heard (from its own noise: the song's
-        r2 = np.random.default_rng(1000 + k)   # rng, drawn on after the fireworks, stays as it was)
-        life = PARTY.Party.life(kind)
-        lc = tt(.3 * life)
-        clicks = (r2.random(len(lc)) < .005) * r2.standard_normal(len(lc))
-        put("fx", t + .53 * life, np.tanh(highpass(clicks, 4500) * 3) * np.sin(np.pi * lc / (.3 * life)), pan, .25)
+    if kind in ("chrysanthemum", "palm"):   # the pops at the end of its fall, heard: a sharp click on each one the
+        B = PARTY.bursts()[k]               # picture shows, as it pops, left or right as it flew (from its own
+        r2 = np.random.default_rng(1000 + k)   # noise: the song's rng, drawn on after the fireworks, stays as it was)
+        life, lk = PARTY.Party.life(kind), tt(.004)
+        for i in np.flatnonzero(B["crackle"]):
+            click = np.tanh(highpass(r2.standard_normal(len(lk)) * np.exp(-lk / .0007), 3000) * 4)
+            put("fx", t + (B["pop0"] + B["popw"] * B["own"][i]) * life, click,
+                min(max(pan + .3 * B["d"][i][0], 0.0), 1.0), .45 * r2.uniform(.6, 1.0), wet=.3)
     if kind == "letters":   # the gold rains down: a glitter, wide, for five seconds
         lg = tt(5.0)
         sparks = (rng.random((len(lg), 2)) < .004 * np.exp(-lg / 1.6)[:, None]) * rng.standard_normal((len(lg), 2))

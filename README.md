@@ -97,11 +97,18 @@ twelve bars: the anthem, a bar's breath on the lock's heartbeat alone, and a
 third phrase that climbs into the shut. It ends on one hit of everything at
 once, as the lock snaps shut, and the heart beats on softly under the name.
 Every firework is heard: its whistle, its crack and its crackle. And they
-sparkle: the gold tails glitter in beads that hang where they were shed, a
-dying spark twinkles and on the open hat flares white, the chrysanthemums,
-palms and small low bursts crackle at the end into tiny stars (and you hear
-it), and the name and the hearts shimmer as they rain down; none of it comes
-down by the faces: there, the sparks burn as steady as before.
+sparkle: a willow's long gold tails, and a chrysanthemum's where they turn
+gold, glitter in beads that hang where they were shed, a few flaring white and
+the rest all but out (a chrysanthemum's coloured cone stays whole, and a palm's
+few fronds stay whole too); a dying spark twinkles, and on every frame a few
+flitter white and swell, more of them high in the sky and on the open hat, so
+the salvo glitters as it dies; the chrysanthemums, palms and small low bursts
+crackle at the end, each pop a white flash at the spark's head and three to
+five tiny rays, and a chrysanthemum's or a palm's spark burns on after it, so
+the burst keeps its body; and every pop you see you hear, a sharp click as it
+goes, left or right as it flew. The name and the hearts shimmer as they rain
+down. None of it comes down by the faces, where the sparks burn as steady as
+before, and none of it on a machine's name.
 Everyone who arrives rings a bell of the chord on their eighth note.
 `AUDIO_STEMS=1 python3 audio.py` prints how loud every part is in every
 chapter, for mixing.
