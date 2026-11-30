@@ -118,8 +118,13 @@ new faces of 2019; drops for Weblate, 1.4.0 and everyone, the last a tone
 higher, with wobs, lasers and an air horn; an acid line for the machines; a
 pause-menu groove for the app; and the last drop on the downbeat the lock
 opens, out of a beat of silence and the click of its shackle. That drop runs
-twelve bars: the anthem, a bar's breath on the lock's heartbeat alone, and a
-third phrase that climbs into the shut. It ends on one hit of everything at
+twelve bars: the anthem, a bar's build on the lock's heartbeat, and a
+third phrase that climbs into the shut. In that bar the anthem rests but the
+band drives on under the heart: the kick on every beat (the heart's lub on
+one and three, which the picture beats with), a rolling bass and an
+arpeggio on B minor, the pads, hats ticking in, a snare roll, a riser and a
+hardcore roll, the filter opening through the bar, so it is no quieter than
+the anthem (a dB under it) and rises into the third phrase. It ends on one hit of everything at
 once, as the lock snaps shut, and the heart beats on softly under the name.
 Every firework is heard: its whistle, its crack and its crackle. And they
 sparkle: a willow's long gold tails, and a chrysanthemum's where they are

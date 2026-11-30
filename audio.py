@@ -25,7 +25,7 @@ and opens as more of them come:
 - the party: bells as the faces bloom, a build; the machines' blips are turned away at the lock, the people's
   notes climb into it; the shackle lifts with a click into a beat of silence, and on the downbeat it opens: the
   last drop, a step louder than the rest, the fireworks, a heart that beats with the kick; after eight bars a
-  bar's breath on the heart alone, then a third phrase lifts it higher; it snaps shut on one last hit of
+  bar's build under the heart (the anthem rests, the band drives on), then a third phrase lifts it higher; it snaps shut on one last hit of
   everything at once, and it winds down: the chord rings as the filter shuts on it, the hoover and
   the horn echo away left and right
 
@@ -59,6 +59,7 @@ BUS = {k: np.zeros((N, 2)) for k in BUSES}
 SEND = np.zeros((N, 2))              # to the room
 ECHO = np.zeros((N, 2))              # to the dotted-eighth delay
 KICKS = []                           # when the kick hits: the pads and the bass duck under it
+PUMPS = []                           # kicks the mix ducks under that the picture does not dance to (the breath)
 HATS, HITS, LASERS = [], [], []      # the open hats, the drops' hits, the lasers: the picture dances to them too
 
 
@@ -1067,18 +1068,32 @@ drop_hit(at(drop + 4), .7)
 twopointoh(at(drop + 4, 1), E, 1.0)
 airhorn(at(drop))
 airhorn(at(drop + 4), .8)
-# the breath (drop bar 8, on vi): the kick goes, and the lock's heart beats alone, lub on one and three and dub
-# after (as stars/padlock.py beats it), under the pad, the room shut round them, and the people's bells climb
-# into the third phrase
+# the breath (drop bar 8, on vi): the lock's heart beats on top, lub on one and three and dub after (as
+# stars/padlock.py beats it), and the band does not stop under it: it builds into the third phrase. The kick runs on
+# under the heart (on two and four too, softer, and those only duck the mix: the picture beats with the heart, so
+# beats.json keeps one and three), the hardbass bounces on Bm and grows, the pads climb, closed hats tick in, a
+# snare roll quickens and a riser climbs, the room filter opens through the bar (master filter, below), and in the
+# last beat a hardcore roll; and the people's bells climb over it into the third phrase
 mark(breath, "Bm", E)
-pads(breath, "Bm", E, 1.1, 4000)
+pads(breath, "Bm", E, 1.1, 6000)
 for beat in (0, 2):
-    kick_at(at(breath, beat), .9)
-    put("drums", at(breath, beat) + .18, kick(.55), .5, 1.0, wet=0)
+    kick_at(at(breath, beat), .95)
+    put("drums", at(breath, beat) + .18, kick(.6), .5, 1.0, wet=0)
+for beat in (1, 3):
+    put("drums", at(breath, beat), kick(.7 + .05 * beat), .5, 1.0, wet=0)
+    PUMPS.append(at(breath, beat))
+for beat in range(4):
+    put("drums", at(breath, beat + .5), hat(.3 + .1 * beat, opened=True), .72)
+    for s in (1, 3):
+        put("drums", at(breath, beat + s / 4), hat(.1 + .05 * beat), .15 if s == 1 else .85, wet=0)
+hardbass(breath, "Bm", E, .5)
+rolling(breath, "Bm", E, .7, 700)
+arp(breath, "Bm", E, 1.0, 4500)
+build(at(breath), at(third), .9)
+for k, b in enumerate((.75, .5, .25)):   # and a hardcore roll in the last beat, up to the third phrase
+    gabber(at(third) - b * BEAT, .45 + .1 * k)
 for k, m in enumerate(PENTA_E + [m + 12 for m in PENTA_E[:3]]):
     put("bells", at(breath, k / 2), bell(m + 12, 1.6), .25 + .5 * (k % 2), .12, wet=.5, echo=.25)
-rev = crash(.7)[::-1][-int(1.2 * SR):]
-put("fx", at(third) - len(rev) / SR, rev, .5, 1.0, wet=.2)
 # the third phrase: everything at once, the anthem higher, a choir under it, a hoover on every bar
 for k, (c, line) in enumerate(THIRD):
     bar = third + k
@@ -1279,7 +1294,7 @@ haas = int(.011 * SR)
 BUS["wob"] = low + np.stack([top[:, 0], np.concatenate([np.zeros(haas), top[:-haas, 1]])], axis=1)
 # the kick ducks the pads and the bass
 duck = np.zeros(N)
-for t in KICKS:
+for t in KICKS + PUMPS:
     if int(t * SR) < N:
         duck[int(t * SR)] = 1.0
 kern = np.exp(-np.arange(int(.25 * SR)) / SR / .09)
@@ -1307,7 +1322,8 @@ if os.environ.get("AUDIO_STEMS"):   # how loud each bus is in each chapter, in d
                                             for k in BUS))
     del BUS["echo"]
 music = sum(BUS[k] * GAIN[k] for k in ("drums", "bass", "wob", "pads", "lead", "keys", "arps")) + echo * .55
-# the master filter: a room away at the first commit, opening as people come, and shut again for the breaks
+# the master filter: a room away at the first commit, opening as people come, and shut again for the breaks (the
+# last drop's breath shuts it only to open it again through its bar, a build)
 cut_keys = [(0, 500), (shots.start("early"), 1500), (shots.start("builders"), 2600),
             (shots.start("builders") + 4 * BAR, 5000), (shots.start("fixes") - .05, 18000),
             (shots.start("wait"), 18000), (shots.start("wait") + .3, 1200), (shots.start("1.4") - .3, 9000),
@@ -1315,7 +1331,7 @@ cut_keys = [(0, 500), (shots.start("early"), 1500), (shots.start("builders"), 26
             (shots.start("machines") - .3, 3500), (shots.start("machines"), 18000), (shots.start("app"), 18000),
             (shots.start("app") + .3, 7000), (shots.start("party") - .3, 7000), (shots.start("party"), 600),
             (at(P0 + 5), 1500), (at(P0) + LOCK.LIFT, 9000), (at(drop) - .01, 9000), (at(drop), 18000),
-            (at(breath), 18000), (at(breath) + .25, 2200), (at(third) - .45, 2800), (at(third), 18000), (N / SR, 18000)]
+            (at(breath), 18000), (at(breath) + .2, 3500), (at(third) - .05, 16000), (at(third), 18000), (N / SR, 18000)]
 ks, vs = zip(*cut_keys)
 cutoff = np.exp(np.interp(T, ks, np.log(vs)))
 for ch in range(2):
@@ -1373,6 +1389,15 @@ over = np.max([np.abs(signal.resample_poly(mix[:, ch], 4, 1)[:len(mix) * 4]).res
 gain = np.minimum(1.0, 10 ** (-2.0 / 20) / np.maximum(over, 1e-9))
 gain = uniform_filter1d(minimum_filter1d(gain, look), look)
 mix = np.clip(mix * gain[:, None], -.97, .97)
+
+if os.environ.get("AUDIO_STEMS"):   # and the last drop bar by bar, as heard (dB RMS of the master): the breath
+    for bar in range(drop, third + len(THIRD)):       # must not sag under the bar before it, and rises into the third
+        q = [20 * np.log10(np.sqrt(np.mean(mix[int(at(bar, b) * SR):int(at(bar, b + 1) * SR)] ** 2)) + 1e-9)
+             for b in range(4)]
+        a, z = int(at(bar) * SR), int(at(bar + 1) * SR)
+        name = "breath" if bar == breath else "third %d" % (bar - third) if bar >= third else "anthem %d" % (bar - drop)
+        print(f"{name:10s} {at(bar):7.2f} s {20 * np.log10(np.sqrt(np.mean(mix[a:z] ** 2)) + 1e-9):6.1f} dB   "
+              "beats " + " ".join(f"{v:6.1f}" for v in q))
 
 # what the picture dances to (shots.py reads it): the same beats the song plays
 with open(os.path.join(HERE, "beats.json"), "w") as fh:
