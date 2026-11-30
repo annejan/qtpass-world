@@ -623,13 +623,14 @@ class World:
         self.planets.update(w, v["cam"], v.get("labels", 1.0), v["calm"], v["card"])
         st = self.canyon.wall_front(w)
         tc = v["credits"]   # seconds into the credits, or -1
+        pt = C.t_of(f) - shots.start("party")   # seconds into the party; before it, negative (the releases: party.py)
         ease = lambda x: x * x * (3 - 2 * x)
         faces = ease(min(max((tc - 2.5) / 2.5, 0.0), 1.0)) if tc >= 0 else float(os.environ.get("FACES", 0))
         self.sky.update(w, faces, st, float(os.environ.get("GATHER", 0)), v["sweep"], v["calm"], f, v["beat"])
         bpy.context.view_layer.update()
         self.screen.update(v["screen"])
         pulse = self.finale.update(tc, v["cam"])   # each heartbeat lights the world
-        self.party.update(tc, v["cam"], self.sky.machine_names() if tc >= 0 else ())
+        self.party.update(pt, v["cam"], self.sky.machine_names() if tc >= 0 else ())
         bpy.context.scene.view_settings.exposure = v.get("exposure", 0.0) + .7 * pulse
         # the drops light the sky itself, and the moon floods the wall and the plain; the kicks pump it a little
         b = v["beat"]
@@ -640,8 +641,9 @@ class World:
         alarm = shots.glitch(C.t_of(f))   # the CVE's few frames: an alarm-red sky
         horizon = [c * m["glow"] * (1 - alarm) + r * 1.4 * alarm for c, r in zip(m["horizon"], (1.0, .06, .1))]
         # the fireworks answered: the horizon's glow and the lock's halo lean toward each burst's colour as it goes
-        # off, and back as it dies; the hue only, never the light (outside the party: nothing, to the last bit)
-        burst, k = party.answer(tc) if tc >= 0 else ((0.0, 0.0, 0.0), 0.0)
+        # off, and back as it dies (and toward a release's gold before the party); the hue only, never the light
+        # (away from a burst: nothing, to the last bit)
+        burst, k = party.answer(pt)
         MOOD["horizon"].default_value = (*party.lean(horizon, burst, k), 1)
         self.finale.halo_colour.default_value = (*party.lean(padlock.HALO, burst, k), 1)
         MOOD["aurora"].default_value = m["aurora"]

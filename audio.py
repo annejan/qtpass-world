@@ -13,12 +13,12 @@ The film is cut on its bars, and the track grows with the people. It starts muff
 and opens as more of them come:
 
 - the first commit: a pad and a piano riff, from the bar the first star lights; an arpeggio when the first collaborator comes
-- 2014 - 2015: the kick and the bass
+- 2014 - 2015: the kick and the bass; v1.0.0 the first firework, gold, a bar after Windows'
 - 2016 - 2018: hats, claps, piano stabs; the filter opens all the way
 - 2019: new faces, a breakbeat and organ stabs
 - Weblate: the first drop, the anthem on a supersaw lead
 - 2021 - 2022: the long wait, a breakdown, and a riser out of it
-- 2023: v1.4.0, the second drop, a hoover
+- 2023: v1.4.0, the second drop, a hoover; its firework on the last bar
 - 2024 - 2025: the groove, filtered
 - 2026: the machines as an acid line; then everyone at once, a tone higher, the third drop
 - the app: a pause menu, electric piano over a shuffle
@@ -1110,14 +1110,17 @@ flange(["pads"], at(drop), at(P0) + LOCK.SHUT, 1 / (2 * BAR), .5)
 build(at(third + len(THIRD) - 1), at(P0) + LOCK.SHUT, .6)
 
 
-def firework(t, kind, k):
-    """A shell: a whistle as it climbs, a bang (a low thump and a crack on top) and a crackle as it falls. The
-    letters rain down glittering; the two hearts bang louder."""
-    pan = .3 + .4 * ((k * 3) % 5) / 4
-    lw = tt(PARTY.RISE)
-    u = lw / PARTY.RISE
+def firework(t, kind, k, up=None, pan=None):
+    """A shell: a whistle as it climbs (for up seconds), a bang (a low thump and a crack on top) and a crackle as
+    it falls. The letters rain down glittering, and a release's number a little; the two hearts bang louder. pan:
+    where it is, if not one of the party's own places."""
+    up = PARTY.RISE if up is None else up
+    lw = tt(up)
+    u = lw / up
     w = np.sin(2 * np.pi * np.cumsum(1500 + 1800 * u) / SR) + .25 * bandpass(rng.standard_normal(len(lw)), 2000, 6000)
-    put("fx", t - PARTY.RISE, w * u, .3 + .4 * ((k * 7) % 5) / 4, .16, wet=.2)
+    put("fx", t - up, w * u, pan if pan is not None else .3 + .4 * ((k * 7) % 5) / 4, .22 if kind == "version" else .16,
+        wet=.2)
+    pan = pan if pan is not None else .3 + .4 * ((k * 3) % 5) / 4
     lp = tt(1.8)
     pop = lowpass(rng.standard_normal(len(lp)), 700, 2) * np.exp(-lp * 10)
     crack = bandpass(rng.standard_normal(len(lp)), 1000, 5000) * np.exp(-lp / .03) * rise(lp, .0005)
@@ -1133,10 +1136,11 @@ def firework(t, kind, k):
             click = np.tanh(highpass(r2.standard_normal(len(lk)) * np.exp(-lk / .0007), 3000) * 4)
             put("fx", t + (B["pop0"] + B["popw"] * B["own"][i]) * life, click,
                 min(max(pan + .3 * B["d"][i][0], 0.0), 1.0), .45 * r2.uniform(.6, 1.0), wet=.3)
-    if kind == "letters":   # the gold rains down: a glitter, wide, for five seconds
-        lg = tt(5.0)
+    if kind in ("letters", "version"):   # the gold rains down: a glitter, wide, for five seconds (a number's two)
+        lg = tt(5.0 if kind == "letters" else 2.0)
         sparks = (rng.random((len(lg), 2)) < .004 * np.exp(-lg / 1.6)[:, None]) * rng.standard_normal((len(lg), 2))
-        put("fx", t + .05, highpass(sparks, 5000) * np.minimum(lg / .3, 1)[:, None], .5, 2.0, wet=.4)
+        put("fx", t + .05, highpass(sparks, 5000) * np.minimum(lg / .3, 1)[:, None], .5, 2.0 if kind == "letters" else 1.2,
+            wet=.4)
 
 
 for k, (t, kind, c, r, rgb) in enumerate(PARTY.schedule()):   # the fireworks
@@ -1218,6 +1222,21 @@ for plat in sorted(json.load(open(os.path.join(HERE, "stars", "distros.json"), e
     orch_hit(t, c, key)
     if plat["name"] == "Debian":
         whistle(t + BEAT)
+# the releases before the party (shots.RELEASES, stars/party.py releases()): a shell goes up on the day the release
+# was tagged and bursts on the beat into its number in gold, out in the world, past the band's muffled room: its
+# bang, a soft crash, a low thump, and the chord on bells a sixteenth apart, as the name's at the end. Their noise is
+# their own, so every other sound keeps the noise it has (nothing goes to HITS: beats.json is as it was)
+_rng, rng = rng, np.random.default_rng(1015)
+for (text, day, t, (az, el)), rel in zip(shots.RELEASES, PARTY.releases()):
+    pan = .5 + .3 * math.sin(math.radians(az))       # where it bursts: 1.0 on the left, 1.4 on the right
+    up = louder(t, BELL_DB)                          # (4 dB more in 1.4's drop, as its arrivals' bells)
+    firework(t, "version", 0, rel[7], pan)
+    put("fx", t, crash(.35 * up), pan, 1.0, wet=.3)
+    put("fx", t, boom(.35, base=55, length=1.6), .5, 1.0, wet=0)
+    c, key = CHORD_AT.get(int(round(t / (BAR / 2))), ("D", 0))   # D at 12.5 s, A at 60.0 s
+    for j, m in enumerate(voicing(c, key, 74, 88)):
+        put("bells", t + j * BEAT / 4, bell(m, 2.5), .3 + .4 * (j % 2), .2 * up, wet=.6, echo=.3)
+rng = _rng
 for n, (name, m) in enumerate(sorted(MACHINES.items(), key=lambda kv: kv[1]["times"][0])):
     t = shots.meets(C.t_of(C.frame_of_date(m["times"][0])))
     if t >= shots.start("party"):

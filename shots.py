@@ -463,6 +463,14 @@ def start(name):
     """The film second at which the named shot starts."""
     return STARTS[NAMED[name]]
 OPEN_END = 0.0   # this cut does not run time back first
+# Two releases go up over the wall before the party: a shell launched on the day the release was tagged bursts on the
+# beat into its number in gold sparks, as the party's name does (stars/party.py releases(), audio.py): (what it
+# draws, its day, the film second it bursts, (az, el) where). 1.0 on the third beat of early's third bar, a bar after
+# Windows' welcome, in the empty sky west of the faces, over the card that names it; 1.4 on the cut back to the wide
+# for the shot's last bar, in the sky east of everyone, where no one has come yet (its shell goes up on the day,
+# unseen behind the close-up on the newcomers)
+RELEASES = [("1.0", "2015-08-01", start("early") + 2 * BAR + 2 * BEAT, (-55.0, 28.0)),   # f301
+            ("1.4", "2023-09-17", start("1.4") + 5 * BAR, (55.0, 35.0))]               # f1441
 
 
 def _hermite(ts, vs, t, glide=False):
@@ -1000,13 +1008,15 @@ def next_cut(t):
     return C.t_of(f)
 
 
-def chapter(t0, big, small, layout):
+def chapter(t0, big, small, layout, until=0.0):
     """One card from film second t0: (start, end, layout, big line, small line, fade in, fade out). It comes in
     over a beat and stays as long as it takes to read at READ words a second, two bars at least, then goes over a
-    beat. When that would run to within a beat of the next cut it ends on the cut instead, at once, with the
-    picture: no card lies across a cut, half faded, over the close faces of the next angle."""
+    beat; a release that bursts in the shot (RELEASES) holds it to until, a bar past the burst, so the card names
+    the number while it hangs in the sky. When that would run to within a beat of the next cut it ends on the cut
+    instead, at once, with the picture: no card lies across a cut, half faded, over the close faces of the next
+    angle."""
     cut = next_cut(t0)
-    end = t0 + max(BEAT + words(big, small) / READ + BEAT, 2 * BAR)
+    end = max(t0 + max(BEAT + words(big, small) / READ + BEAT, 2 * BAR), until)
     if end > cut - BEAT:
         return (framed_at(t0), cut, layout, big, small, BEAT, 0.0)
     return (framed_at(t0), framed_at(end), layout, big, small, BEAT, BEAT)
@@ -1029,7 +1039,9 @@ def cards():
         # over a sky full of names the chapter stands at the foot of the frame, on the dark plain, from the cut
         # (the first shot's: after the name) to the shot's first cut inside it: then the people have the screen
         t0 = 2 * BAR + 0.4 if name == "first" else STARTS[i]
-        out.append(chapter(t0, big.format(**s), small.format(**s), "foot" if SHOTS[i]["opts"].get("sky") else "lower"))
+        until = max((b + BAR for _, _, b, _ in RELEASES if STARTS[i] <= b < STARTS[i] + SHOTS[i]["dur"]), default=0.0)
+        out.append(chapter(t0, big.format(**s), small.format(**s), "foot" if SHOTS[i]["opts"].get("sky") else "lower",
+                           until))
     app = start("app")   # what it all made: one line per capture on the screen, top left on the world, cut to cut
     out += [chapter(app + a * BAR, line, "QtPass 2.0" if a == 0 else "", "lower")
             for a, line in zip((0,) + APP_CUTS, APP_LINES)]

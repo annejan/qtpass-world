@@ -40,13 +40,19 @@ film as they were in the sky (84 newcomers, 51 of them translators). The
 chapters:
 
 1. 30 July 2014: the first commit, and the next evening the first collaborator
-2. 2014 – 2015: 23 more, v1.0.0
+2. 2014 – 2015: 23 more, and v1.0.0: a bar after Windows' welcome, on
+   the day, the film's first firework goes up over the wall, small and
+   gold, and writes "1.0" in sparks in the empty sky over the card that
+   names it
 3. 2016 – 2018: 39 more, opening low on the plain by the wall, the rock in
    front of the sky and the highest faces greeted in it whole above it
 4. 2019: eight new faces, each with a fix
 5. 2019 – 2020: QtPass opens on Weblate, 30 people and 10 new languages
 6. 2021 – 2022: ten commits from its founder in two years, 14 newcomers
-7. 2023: v1.4.0 at last, and more newcomers than in any other year
+7. 2023: v1.4.0 at last, and more newcomers than in any other year; its
+   shell goes up on the day, unseen behind the close-up on the newcomers,
+   and bursts into "1.4" in gold on the cut back to the wide, in the sky
+   east of everyone, where no one has come yet
 8. 2024 – 2025: eight more; 12 of the 84 are still here in 2026
 9. 2026: the machines arrive, and for a bar the camera is close on four of
    them at once
@@ -78,7 +84,8 @@ chapters:
 
 The film opens on its name, on the black the first star comes up out of, and
 ends on it, with qtpass.org on a line of its own, standing on black after the
-picture has gone. Each chapter's card stays as long as it takes to read, and
+picture has gone. Each chapter's card stays as long as it takes to read (and
+a bar past a release's burst, so "v1.0.0" stands while "1.0" hangs), and
 leaves at the shot's first cut.
 
 The song (`audio.py`) is happy 90s rave at 144 beats a minute, somewhere
@@ -109,6 +116,12 @@ the burst keeps its body; and every pop you see you hear, a sharp click as it
 goes, left or right as it flew. The name and the hearts shimmer as they rain
 down. None of it comes down by the faces, where the sparks burn as steady as
 before, and none of it on a machine's name.
+The two releases before the party are heard as its fireworks are, out past
+the band's muffled room: the whistle from the day the release was tagged,
+the bang, a soft crash and a low thump, and the chord on three bells a
+sixteenth apart, as the name's chord rings at the end; their numbers face
+the camera that sees them burst, so they stand level in the frame
+(`party.releases()`).
 Everyone who arrives rings a bell of the chord on their eighth note.
 `AUDIO_STEMS=1 python3 audio.py` prints how loud every part is in every
 chapter, for mixing.

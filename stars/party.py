@@ -5,9 +5,10 @@ first and third beat, a pair on the first, and a small one low on the and of fou
 its bar sees it and none over the faces it is close on, and the last bar is a salvo across the whole sky; as it snaps shut, one
 shell high over the lock bursts into the name, QtPass, in gold, that hangs a moment and rains down slowly over
 the crowd until the film ends; and two bars on, as the bells ring the chord once more, a heart on either side. They burst in the free
-sky above the crowd of faces and low beside the end title, each in a colour of the stars. The timing and
-schedule() are plain Python (audio.py hears the same bursts, padlock.py keeps the same beats); Party draws
-them in Blender.
+sky above the crowd of faces and low beside the end title, each in a colour of the stars. And before the party,
+two releases (releases()): a small gold shell over the wall on v1.0.0's day that bursts into "1.0", and one on
+1.4.0's that bursts into "1.4", in the party's lettering. The timing and schedule() are plain Python (audio.py
+hears the same bursts, padlock.py keeps the same beats); Party draws them in Blender.
 """
 import colorsys
 import math
@@ -33,10 +34,10 @@ HEART = SWING + 2 * BEAT       # the first beat of the freed heart, then one eve
 NEAR = shots.SKY_FAR * .8           # metres: this side of the stars
 LIFE = 2.6                          # seconds a burst burns
 RISE = .45                          # seconds a shell climbs before it bursts
-DIM = {"letters": 1.5, "heart": 1.8}   # how bright a drawing's sparks burn, of a burst's
+DIM = {"letters": 1.5, "heart": 1.8, "version": 1.5}   # how bright a drawing's sparks burn, of a burst's
 # how long a spark's streak is, seconds of its path behind it: a willow's and a chrysanthemum's long and gold
 TRAIL = {"peony": .11, "chrysanthemum": .34, "willow": .8, "palm": .5, "strobe": .04, "crackle": .08,
-         "letters": .07, "heart": .12}
+         "letters": .07, "heart": .12, "version": .07}
 GOLD_TAIL = {"chrysanthemum", "willow", "palm"}   # their streaks burn gold behind a coloured head
 # and they sparkle as they burn out, none of it down by the faces (TOP_ROW, below) or on a machine's name: how much
 # a gold tail beads into glitter (0: steady; a peony's is too short to see it, and a palm's few fronds stay whole)
@@ -44,7 +45,8 @@ GLITTER = {"willow": 1.0, "chrysanthemum": .8}
 GOLD_FROM = {"chrysanthemum": .45}   # how far back along its streak a tail is gold enough to glitter (a willow's all)
 VEIL = {"willow": .7}   # how far a willow's dark beads go from sight, so its long tails read broken, in beads
 # how much (+-) a dying head twinkles, and how often it flitters white (a drawing's never, a strobe blinks already)
-TWINKLE = {"peony": .45, "chrysanthemum": .35, "palm": .3, "willow": .3, "crackle": .2, "letters": .15, "heart": .15}
+TWINKLE = {"peony": .45, "chrysanthemum": .35, "palm": .3, "willow": .3, "crackle": .2, "letters": .15, "heart": .15,
+           "version": .4}   # (a release's number glitters as it droops: it has the sky to itself)
 FLITTER = {"peony": 1.3, "chrysanthemum": .9, "palm": .8, "willow": .8, "crackle": .6}
 CRACKLING = {"chrysanthemum": .4, "palm": .3, "crackle": 1.0}   # of the sparks clear of the faces, how many pop
 # when in its life a spark pops (from, over), how bright, and how bright it burns on after it (a small low burst's
@@ -71,6 +73,10 @@ CUTS = (WEST * BAR, EAST * BAR, BREAK * BAR, SHUT)   # and the shut, as the name
 # wide camera of the last bar sees them centred a seventh of its width apart, from a fifth in to a fifth from
 # the far side, their tops at the frame's top and their lower edges on the faces' top row
 SALVO = ((0, 57.0, 11.5), (-29, 54.5, 11.0), (29, 54.5, 11.0), (-49, 48.0, 10.0), (49, 48.0, 10.0))
+GOLD = (1.0, .72, .3)   # the name's, and the releases'
+# a release's number: half its width, in degrees (about 18 % of early's 30 mm frame, its dots a touch closer than
+# the name's), and how high its shell climbs from: just over early's foot card (whose top is .41 under the middle)
+VERSION_DEG, FROM_EL = 5.5, 20.0
 
 
 def schedule():
@@ -156,10 +162,26 @@ def schedule():
                else colorsys.hsv_to_rgb(hue, .85, 1.0))   # after stay put)
         out.append((t, kind, c, NEAR * math.tan(math.radians(deg)), rgb))
     # the lock snaps shut: one shell high over it bursts into the name, in gold, and rains down slowly
-    out.append((SHUT, "letters", sky(0, 53.5), NEAR * math.tan(math.radians(15)), (1.0, .72, .3)))
+    out.append((SHUT, "letters", sky(0, 53.5), NEAR * math.tan(math.radians(15)), GOLD))
     # and two bars on, as the bells ring the chord once more: a heart on either side, an eighth apart
     for k, az in enumerate((-39, 39)):
         out.append((SHUT + 2 * BAR + k * BEAT / 2, "heart", sky(az, 51), NEAR * math.tan(math.radians(5)), (1.0, .35, .55)))
+    return out
+
+
+def releases():
+    """The releases before the party (shots.RELEASES): [(seconds into the party, "version", (x, y, z), radius, rgb,
+    text, end, rise, climb)], at negative times. end is when it has gone out: with the quarter second's ramp, on
+    the frame before the next cut. rise is how long its shell climbs, from the day the release was tagged (.4 s at
+    least, 1.5 at most); climb is how far: from FROM_EL up to where it bursts."""
+    p0, out = shots.start("party"), []
+    for text, day, t, (az, el) in shots.RELEASES:
+        rise = min(max(t - shots.film(shots.W(day)), .4), 1.5)   # 1.0: .415 s from f291; 1.4: 1.239 s from f1411
+        end = shots.next_cut(t) - .25 - 1 / shots.FPS
+        e = math.radians(el)
+        climb = NEAR * (math.sin(e) - math.cos(e) * math.tan(math.radians(FROM_EL)))
+        out.append((t - p0, "version", sky(az, el), NEAR * math.tan(math.radians(VERSION_DEG)), GOLD, text,
+                    end - p0, rise, climb))
     return out
 
 
@@ -173,7 +195,8 @@ def answer(tc):
     light as bright as it was (the heartbeat alone moves the exposure)."""
     global _LIGHTS
     if _LIGHTS is None:
-        _LIGHTS = [(t, rgb) for t, kind, c, r, rgb in schedule() if kind not in ("letters", "heart")]
+        _LIGHTS = ([(t, rgb) for t, kind, c, r, rgb in schedule() if kind not in ("letters", "heart")]
+                   + [(t, rgb) for t, _, _, _, rgb, *_ in releases()])   # (the releases lean the horizon gold)
     w, c = 0.0, [0.0, 0.0, 0.0]
     for t, rgb in _LIGHTS:
         a = tc - t
@@ -213,8 +236,9 @@ def high(c):
     return elevation(c) > 30
 
 
-def shape(kind, rnd):
-    """Where the sparks of a burst that draws something end up: (x, y) in -1..1 across, y up."""
+def shape(kind, rnd, text="QtPass"):
+    """Where the sparks of a burst that draws something end up: (x, y) in -1..1 across, y up: a heart, or text
+    (the name; a release's number)."""
     if kind == "heart":   # its outline
         n = 110
         out = []
@@ -223,13 +247,13 @@ def shape(kind, rnd):
             out.append((16 * math.sin(u) ** 3 / 17, (13 * math.cos(u) - 5 * math.cos(2 * u) - 2 * math.cos(3 * u)
                                                      - math.cos(4 * u) + 2) / 17))
         return out
-    # the name, in Lato Bold, dotted: a jittered grid over its strokes
+    # the name (or a number), in Lato Bold, dotted: a jittered grid over its strokes
     import os
     from PIL import Image, ImageDraw, ImageFont
     font = ImageFont.truetype(os.path.join(os.path.dirname(shots.__file__), "assets", "fonts", "Lato-Bold.ttf"), 200)
-    x0, y0, x1, y1 = font.getbbox("QtPass")
+    x0, y0, x1, y1 = font.getbbox(text)
     im = Image.new("L", (x1 - x0 + 20, y1 - y0 + 20))
-    ImageDraw.Draw(im).text((10 - x0, 10 - y0), "QtPass", fill=255, font=font)
+    ImageDraw.Draw(im).text((10 - x0, 10 - y0), text, fill=255, font=font)
     w, h = im.size
     px = im.load()
     out, step = [], 7
@@ -319,6 +343,27 @@ def bursts():
                 print(f"party: {kind} at {t:.2f} s, el {elevation(c):.1f}: {int(crackle.sum())} of {len(d)} pop")
         out.append(dict(t=t, kind=kind, c=c, r=r, rgb=rgb, d=d, jit=jit, own=own, second=second, k=k, g=g,
                         h=h, reach=reach, crackle=crackle, pop0=pop0, popw=popw, bang=bang, after=after))
+    # and the releases before the party, after the night's (so every spark of the party and its index stay as they
+    # were), from their own randoms: the number, set square to the camera that sees it burst, so it stands level in
+    # the frame (facing the dome's centre, as the name does dead ahead, it would lean 13 to 18 degrees there); it
+    # forms in a third of a second, hangs a second and droops a little as it dims
+    rnd3 = random.Random(17)
+    for t, kind, c, r, rgb, text, end, rise, climb in releases():
+        cv = shots.camera(int(round((t + shots.start("party")) * shots.FPS)) + 1)
+        eye = np.array(cv["cam"])
+        right = np.cross(np.array(cv["tgt"]) - eye, (0, 0, 1))
+        v = np.array(c) - eye
+        v /= np.linalg.norm(v)
+        across = right - right.dot(v) * v
+        across /= np.linalg.norm(across)
+        up = np.cross(across, v)
+        d = np.array([x * across + y * up for x, y in shape(kind, rnd3, text)], dtype=float)
+        jit = np.array([rnd3.uniform(.6, 1.4) for _ in d])
+        own = np.array([rnd3.random() for _ in d])
+        k, fall = 6.0, .25
+        out.append(dict(t=t, kind=kind, c=c, r=r, rgb=rgb, d=d, jit=jit, own=own, second=rgb, k=k,
+                        g=.5 * r * fall * jit, h=Party.HOLD[kind], reach=r, crackle=np.zeros(len(d)),
+                        pop0=.55, popw=.25, bang=3.5, after=.5, end=end, rise=rise, climb=climb))
     _BURSTS = out
     return out
 
@@ -341,7 +386,7 @@ class Party:
     is at the party's second it is given, and draws the live ones as curves through the points they passed, which
     EEVEE draws as strips facing the camera. Python only tells it the time, and where the machines' names are."""
 
-    HOLD = {"letters": 1.8, "heart": .6}   # seconds a drawing hangs in the sky before it drips
+    HOLD = {"letters": 1.8, "heart": .6, "version": 1.0}   # seconds a drawing hangs in the sky before it drips
 
     def __init__(self):
         import bpy
@@ -371,7 +416,7 @@ class Party:
                 thick=1.0 if kind in self.HOLD else THICK if elevation(c) > 45 else SLIM if high(c) else THIN,
                 # what still burns as the lock snaps shut (the salvo, the last low ones) goes out with it, at once
                 # but not in a frame, so none of its sparks still rains on the faces as the name bursts over them
-                end=SHUT if kind not in self.HOLD and t < SHUT else 1e9,
+                end=B.get("end", SHUT if kind not in self.HOLD and t < SHUT else 1e9),
                 # its sparkle: a bead of glitter (path seconds: 3.5 points of the streak, so a bead still reads on
                 # a phone), from how far back its tail is gold, and how far its dark beads go from sight; how much a
                 # dying head twinkles and on how many frames it holds (a drawing on threes), how often it flitters
@@ -383,9 +428,13 @@ class Party:
                 flk=0.0 if kind in self.HOLD else .18, step=3 if kind in self.HOLD else 2,
                 flit=FLITTER.get(kind, 0.0), pop0=pop0, popw=popw, bang=bang, after=after,
                 rho=MICRO * reach, rad=reach,
-                fade=1.0 if (high(c) and kind != "willow") or kind in self.HOLD else 0.0)
-            # and the shell that climbs to it: a short gold streak, gone as it bursts
-            add(1, c=c, t0=t, life=-1e-3, a0=-RISE, s=2.2 * r, trail=.12, warm=1.0, rgb=(1, .8, .5),
+                # (a release's number is far from any face: it twinkles all over, as the name does)
+                fade=1.0 if ((high(c) and kind != "willow") or kind in self.HOLD) and kind != "version" else 0.0)
+            # and the shell that climbs to it: a short gold streak, gone as it bursts (a release's from FROM_EL, for
+            # as long as from its day: the tree's drop s (-tu / RISE)^1.6 is then climb (-tu / rise)^1.6)
+            rise = B.get("rise", RISE)
+            add(1, c=c, t0=t, life=-1e-3, a0=-rise,
+                s=B["climb"] * (RISE / rise) ** 1.6 if "climb" in B else 2.2 * r, trail=.12, warm=1.0, rgb=(1, .8, .5),
                 second=(1, .8, .5), tail=(1, .6, .3), shell=1.0, thick=THIN, n=12, rad=1.0, step=2)
         cols = {k: np.concatenate(v) for k, v in cols.items()}
         me = bpy.data.meshes.new("Firework seeds")
@@ -452,11 +501,13 @@ class Party:
         self.keep = bpy.data.meshes.new("Firework keep-out")
         keep = bpy.data.objects.new("Firework keep-out", self.keep)   # (not in the scene either)
         self.mod.node_group, self.k_time, self.k_eye, self.k_hat = self.tree(seeds, m, keep)
+        # before the party only a release shows: from its shell's climb to its end
+        self.early = [(t, end, rise) for t, _, _, _, _, _, end, rise, _ in releases()]
 
     @staticmethod
     def life(kind):
-        return {"letters": (OUT - SHUT) - .3}.get(kind, LIFE * {"willow": 1.5, "heart": 1.7, "palm": 1.2,
-                                                                  "chrysanthemum": 1.15, "crackle": .8}.get(kind, 1.0))
+        return {"letters": (OUT - SHUT) - .3, "version": 2.4}.get(
+            kind, LIFE * {"willow": 1.5, "heart": 1.7, "palm": 1.2, "chrysanthemum": 1.15, "crackle": .8}.get(kind, 1.0))
 
     @staticmethod
     def tree(seeds, mat, keep):
@@ -658,11 +709,13 @@ class Party:
         return ng, k_time, k_eye, k_hat
 
     def update(self, tc, eye=None, names=()):
-        """tc: seconds into the party (negative: not yet); eye: where the camera is (a streak is as wide, seen
-        from it, near or far); names: points along the machines' names that show (no sparkle on them)."""
+        """tc: seconds into the party (negative: before it, when only a release shows); eye: where the camera is
+        (a streak is as wide, seen from it, near or far); names: points along the machines' names that show (no
+        sparkle on them)."""
         import numpy as np
-        self.ob.hide_render = tc < 0
-        if tc < 0:
+        on = tc >= 0 or any(t - rise - .05 <= tc <= end + .25 for t, end, rise in self.early)
+        self.ob.hide_render = not on
+        if not on:
             return
         eye = [float(x) for x in (eye if eye is not None else shots.SKY_CENTRE)]
         self.mod[self.k_time] = float(tc)
