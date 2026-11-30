@@ -72,7 +72,9 @@ chapters:
     salvo fills the sky; every face
     dances to the kick, each its own way, while it is open; the night warms
     to a rose dawn; it locks again on their light: the keyhole keeps it, in
-    the gold of the name, and beats with the song to the end
+    the gold of the name, flashes as it shuts, and beats with the song to
+    the end; on the shut and on each beat a thin gold ring goes out from it
+    over the heart, as the greetings' rings went out round the names
 
 The film opens on its name, on the black the first star comes up out of, and
 ends on it, with qtpass.org on a line of its own, standing on black after the
