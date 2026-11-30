@@ -1,0 +1,102 @@
+FILE
+qtpass-2.0-party-2160x1080-v8.mp4 (2160x1080, 2:23, 24 fps, H.264 + AAC, with sound)
+
+PREVIEW: unlisted, for friends and volunteers, before the release. Not the final cut.
+
+TITLE (pick one, all under 100 characters)
+QtPass 2.0, the party (preview)
+QtPass 2.0: the party, for the 158 people who made it (preview)
+Preview: everyone who made QtPass, as stars over its world
+
+DESCRIPTION
+A preview, for friends and volunteers, before QtPass 2.0 comes out. Please don't share it further yet. This is not the final cut: tell me what you see, what you miss, and whether your own name and face are right.
+
+QtPass 2.0 is coming, and this film is for the people who made it.
+
+QtPass is the open-source GUI for pass, the standard Unix password manager. In twelve years, 158 people wrote, fixed or translated it, and 206 more opened an issue to report a bug, ask for a feature or ask a question. In 2026 the machines joined them. Each of them is a star over the world of the earlier films: the canyon of its history, the city of its tests and the solar system of its classes.
+
+The stars fill the sky from west to east, in the order the people came. As someone arrives, their star opens for a moment into their face and name, with the language they brought if they came to translate. A line of light runs from it to the layer of rock that holds their first commit. Who opened an issue is a small, pale star, lit on the day they first asked. Sponsors are among them from the day they began, no bigger than anyone, with a thin gold ring. The platforms that took QtPass in, from macOS on its second day to Debian, Arch and Alpine, light up on the skyline on the day they did. The machines are satellites: square, cold, and they make way for the people.
+
+The film runs on the people's clock, not the calendar's. The years go as fast as people arrive, so the quiet years in the code are as full as they were in the sky.
+
+At the end comes the party. Everyone's face is in the sky with their name. The machines try the lock and it turns them away. Every person sends a line of light into the keyhole, the lock opens on the drop, and the sky goes up in fireworks, high over the faces and never on them. Every face dances to the kick. The night warms to a rose dawn, the lock snaps shut on one hit of everything at once, and the heart beats on under the name.
+
+All the faces, names and numbers are real, counted from the git history and GitHub of QtPass at commit 88b3714de. Nothing is made up: 5,475 commits, 2,534 of them in 2026, and 64 locales.
+
+The song is original and generated in code, to match the film: 90s rave at 144 beats a minute. Everyone who arrives rings a bell of the chord on their own eighth note, and every firework is heard.
+
+Watch with sound.
+
+QtPass 2.0 release candidate: https://github.com/IJHack/QtPass/releases/tag/v2.0.0-rc3
+Website: https://qtpass.org
+Source: https://github.com/IJHack/QtPass
+Translate QtPass: https://hosted.weblate.org/projects/qtpass/qtpass/
+
+The world this film stands on:
+One World, the three films together: https://youtu.be/R2otmal-P-A
+The history as a canyon: https://youtu.be/1SwmYHVMlYA
+The tests as a city at night: https://youtu.be/ubEiNRO2dns
+The classes as a solar system: https://youtu.be/g7piAI_qoxE
+
+Made in Blender (EEVEE) with Geometry Nodes for the fireworks. The song is generated in Python and finished with ffmpeg. The titles are set in Lato. The faces are the contributors' own GitHub, Gravatar and Libravatar pictures. Who has none is shown with their initials.
+
+Thank you, all 158 of you, and the 206 who opened an issue. QtPass is yours.
+
+CHAPTERS
+0:00 2014: the first commit, and v1.0.0
+0:15 2016–2018: 39 more, and a CVE fixed
+0:25 2019–2020: new faces, and Weblate opens
+0:45 2021–2023: quiet years, then v1.4.0
+1:01 2024–2026: who stayed, and the machines arrive
+1:18 2026: everyone at once
+1:28 QtPass 2.0 itself
+1:41 The party
+1:53 The lock opens
+2:13 Shut
+
+TAGS (YouTube "Tags" field, comma-separated, under 500 characters)
+QtPass, QtPass 2.0, pass, password manager, passwordstore, open source, FOSS, free software, contributors, community, git history, data visualization, dataviz, Blender, Blender EEVEE, Geometry Nodes, fireworks, Qt, C++, Linux, Weblate, translators, release party, generative music, rave
+
+HASHTAGS (the first three show above the title)
+#QtPass #OpenSource #FOSS
+
+SETTINGS
+Visibility: Unlisted (only who has the link); switch to Public with the final cut at the release
+Comments: On (for the feedback)
+Category: Science & Technology
+Language: English
+Made for kids: No
+Altered or synthetic content: No (a rendered animation of real data; the faces are the contributors' own profile pictures, not generated)
+License: Standard YouTube License or Creative Commons (your call)
+End screen: One World and the three earlier films as suggested videos
+
+PINNED COMMENT
+How to read it: every star is a person, lit on the day of their first commit, in the order they came. A big star with a face is someone who wrote, fixed or translated QtPass. A small pale star is someone who opened an issue. A gold ring is a sponsor. A square is a machine. Logos on the skyline are the platforms that took QtPass in, on the day they did. Find yourself in the party at the end. Get QtPass 2.0 release candidate: https://github.com/IJHack/QtPass/releases/tag/v2.0.0-rc3
+
+MESSAGE (to friends and volunteers: Signal, Matrix, mail)
+Hoi! QtPass 2.0 komt eraan, en ik heb er een film bij gemaakt over iedereen die eraan heeft gewerkt: 158 mensen als sterren, op volgorde van hun eerste commit, en aan het eind een feest met vuurwerk. Dit is een preview, nog niet de definitieve versie, dus deel hem nog niet verder. Klopt je naam of gezicht niet, of mis je iets? Laat het me weten.
+<YouTube link>
+
+Hi! QtPass 2.0 is coming, and I made a film for it about everyone who worked on it: 158 people as stars, in the order of their first commit, with a party and fireworks at the end. This is a preview, not the final cut, so please don't share it further yet. Is your name or face wrong, or is something missing? Let me know.
+<YouTube link>
+
+FOR THE RELEASE (later, with the final cut): drop "(preview)" from the title and the preview lines from the description, link the v2.0.0 release, set it Public, and post it. The posts for then are below.
+
+SHORT POST (Mastodon and similar, under 500 characters)
+#QtPass 2.0 is out, and here is a film for the 158 people who made it. Everyone who wrote, fixed or translated it is a star that opens into their face as they arrive, in the order they came. The 206 who opened an issue are stars too. At the end there is a party: every face in the sky, a lock, fireworks and an original rave song. All real, counted from git. Made with #Blender. #FOSS
+<YouTube link>
+
+SHORTER POST (Bluesky and similar, under 300 characters)
+QtPass 2.0 is out. Here is a film for everyone who made it: 158 faces as stars in the order they came, 206 issue reporters, the machines, and a party with fireworks at the end. All counted from git.
+<YouTube link>
+
+LINKEDIN OR LONGER POST
+QtPass 2.0 is out. For the release I made a film about the people behind it.
+
+Over twelve years, 158 people wrote, fixed or translated this open-source password manager, and 206 more opened an issue. Each one is a star in the film. It lights up on the day of their first contribution and opens for a moment into their face and name. The clock runs on people, not on the calendar, so quiet years and busy years each get the room their newcomers need.
+
+It ends with a party: everyone's face in the sky, a padlock that opens when they all send it their light, and fireworks over the crowd, to a rave song generated from the same data.
+
+Every face, name and number in it is real, counted from the git history and GitHub.
+
+<YouTube link>
