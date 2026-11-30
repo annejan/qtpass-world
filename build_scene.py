@@ -17,6 +17,7 @@ blender -b --factory-startup -P build_scene.py -- [--stills 300,1100]
 The camera follows shots.py; CAM=x,y,z,tx,ty,tz,lens overrides it for
 tests.
 """
+import atexit
 import math
 import os
 import sys
@@ -27,6 +28,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import clock as C  # noqa: E402
 import fingerprint as FP  # noqa: E402
+import pngland  # noqa: E402
 import shots  # noqa: E402
 from canyon import scene as canyon  # noqa: E402
 from city import scene as city  # noqa: E402
@@ -699,25 +701,35 @@ def main():
         except OSError:
             return False
 
+    lander = pngland.Lander(FP.write, FP.forget, say=print)
+    atexit.register(lander.wait)   # (a run that stops on an error still lands the frames it has made)
+
     def render(f, path, recorder=None):
         """Frame f to path, whole or not at all: Blender writes the PNG where it is told, so it goes to a hidden
         name beside it first and takes its own name only once it is written. A run that is killed (a timeout, a GPU
         reset, out of memory) leaves no half a frame that the next run would count as done. With a recorder, the
-        frame's fingerprint, taken from the render's own steps, is written beside it once it is there."""
+        frame's fingerprint, taken from the render's own steps, is written beside it once it is there.
+        Blender writes it uncompressed (its compression only for that save, after the render and its fingerprint:
+        the settings the fingerprint takes stay as they are), and pngland packs it and gives it its name behind
+        the next frame's render, the same pixels as Blender's own compression 15."""
         s.frame_set(f)
         # (its own hidden name per session: two renders of one frame at once must not take each other's)
         part = os.path.join(os.path.dirname(path), "." + os.path.basename(path)[:-4] + f".{os.getpid()}.part.png")
         s.render.filepath = part
         if recorder:
             recorder.arm(f)
-        bpy.ops.render.render(write_still=True)
+        bpy.ops.render.render()
         fp = recorder.result() if recorder else None
-        os.replace(part, path)
-        if fp:
-            FP.write(path, fp)
-        elif recorder:
-            FP.forget(path)   # (no fingerprint for this frame: none of the one it replaced)
-        print(f"Saved as: '{path}'", flush=True)   # (the render scripts go on after the last frame named in the log)
+        im = s.render.image_settings
+        keep = im.compression
+        im.compression = 0
+        try:
+            bpy.data.images["Render Result"].save_render(part, scene=s)
+        finally:
+            im.compression = keep
+        # its name, its fingerprint (or none: not the one it replaced) and "Saved as" in the log (the render
+        # scripts go on after the last frame named there), once it is packed
+        lander.land(part, path, fp, recorder is not None)
         return fp
 
     if opts["save"]:
@@ -783,8 +795,10 @@ def main():
             print(f"fingerprint-only: {took} of {len(frames)} frames taken ({same} as they were), "
                   f"{missing} without a frame", flush=True)
         else:
+            lander.wait()
             print(f"{'dry run: ' if dry else ''}{len(todo)} of {len(frames)} frames "
                   f"{'would render' if dry else 'rendered'} ({kept} kept): {spans}", flush=True)
+    lander.wait()
 
 
 main()
