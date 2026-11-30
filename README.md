@@ -138,8 +138,16 @@ satellite on every pew, on the side the pew is panned to, but never across a
 face or a name, in any shot, wide or close: where its line would come within a
 degree of one (or of the lock, at the party, or in a close shot of a
 platform's logo), it goes to the nearest satellite whose line keeps clear, and
-with none, the pew sounds without a beam; and a beam going up as the film cuts
-to a close shot does not follow into it.
+with none, the pew sounds without a beam. Its own satellite's name hangs under
+it, so a beam stops just short of that name's foot, pointing up at it. In a
+wide it also keeps off the platforms' logos and their names on the skyline
+where some satellite allows it, threading between them; where every line
+crosses one (the town sits behind that row in some shots), it takes the one
+that crosses least. A beam going up as the film cuts to a close shot follows
+into it only on its own satellite, and only where that line is clear in the new
+framing. At the party's salvo every named satellite in the sky stands behind
+the crowd or the lock as seen from the town, so its beams are the short ones
+into the planets under the lock, and the long one between fedora and FreeBSD.
 The two releases before the party are heard as its fireworks are, out past
 the band's muffled room: the whistle from the day the release was tagged,
 the bang, a soft crash and a low thump, and the chord on three bells a
