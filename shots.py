@@ -455,8 +455,11 @@ cut("party",
 # Per shot, the most EEVEE samples it renders with (render_shots.sh): None, or a shot left out, takes the command
 # line's, and a value here only ever lowers it (a preview at 16 stays at 16). Fewer samples are the GPU's time
 # saved where the noise they leave cannot be seen; changing one changes the fingerprint of the shot's frames
-# (they render again). All None: every shot at the command line's samples, as before.
-SAMPLES = {sh["name"]: None for sh in SHOTS}
+# (they render again). Measured against 48 (renders/eff_samples, 30 Nov): no difference seen in stills, zoomed in
+# or at phone size (PSNR 49 or more); in motion only the star dust of the slow sky shots twinkles a little more
+# (wait: 0.80 % of pixels changing by more than 4 levels at 48, 1.23 % at 32). So 32 everywhere, and 24 where the
+# picture moves fast and the GPU works longest (the app, the party): about 3.1 h of a full render saved.
+SAMPLES = {sh["name"]: 32 for sh in SHOTS} | {"app": 24, "party": 24}
 for _sh in SHOTS:
     _sh["samples"] = SAMPLES[_sh["name"]]
 
