@@ -628,8 +628,11 @@ class World:
         pt = C.t_of(f) - shots.start("party")   # seconds into the party; before it, negative (the releases: party.py)
         ease = lambda x: x * x * (3 - 2 * x)
         faces = ease(min(max((tc - 2.5) / 2.5, 0.0), 1.0)) if tc >= 0 else float(os.environ.get("FACES", 0))
-        self.sky.update(w, faces, st, float(os.environ.get("GATHER", 0)), v["sweep"], v["calm"], f, v["beat"])
-        bpy.context.view_layer.update()
+        # the camera as the planets had it evaluated (nothing since moves it); and no evaluation of the scene after
+        # the sky: nothing from here on reads what the depsgraph works out (the lock makes its own matrix), and the
+        # frame's own evaluation follows the handler (each evaluation is about .1 s with the GPU waiting)
+        self.sky.update(w, faces, st, float(os.environ.get("GATHER", 0)), v["sweep"], v["calm"], f, v["beat"],
+                        seen=self.planets.seen)
         self.screen.update(v["screen"])
         pulse = self.finale.update(tc, v["cam"])   # each heartbeat lights the world
         self.party.update(pt, v["cam"], self.sky.machine_names() if tc >= 0 else ())

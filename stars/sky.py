@@ -1685,15 +1685,15 @@ class Sky:
             ob.data.materials[0] = self.laser_mats[j % len(self.laser_mats)]
             ob.hide_render = head <= tail
 
-    def update(self, f, faces=0.0, front=None, gather=0.0, sweep=0.0, calm=1.0, film=None, beat=None):
+    def update(self, f, faces=0.0, front=None, gather=0.0, sweep=0.0, calm=1.0, film=None, beat=None, seen=None):
         """World frame f, film frame film; faces 0..1 opens the stars into portraits and names; front is
         the world position of the canyon's glowing front (streaks end there); beat is what the song plays
         (shots.camera): a third of the stars twinkle on every open hat, a different third each time, and in
-        2026 whoever is at work flashes on every kick."""
+        2026 whoever is at work flashes on every kick. seen: the camera's matrix as evaluated for this frame
+        already (else the depsgraph is evaluated for it here)."""
         from mathutils import Vector
         import bisect
-        dg = bpy.context.evaluated_depsgraph_get()
-        mw = self.cam.evaluated_get(dg).matrix_world
+        mw = seen if seen is not None else self.cam.evaluated_get(bpy.context.evaluated_depsgraph_get()).matrix_world
         rot, eye = mw.to_quaternion(), mw.translation
         up, right = rot @ Vector((0, 1, 0)), rot @ Vector((1, 0, 0))
         lattice = shots.glitch(C.t_of(film)) if film is not None else 0.0

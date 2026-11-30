@@ -457,6 +457,7 @@ class Planets:
         cam = self.local(cam_world)
         # the camera's turn (with its tracking and roll), in the system's frame
         seen = self.cam.evaluated_get(bpy.context.evaluated_depsgraph_get()).matrix_world
+        self.seen = seen.copy()   # (the camera as evaluated now: the sky takes it from here, see World.update)
         rot = self.root.matrix_world.to_quaternion().inverted() @ seen.to_quaternion()
         flare = self.waves.update(f, calm)
         self.sun.update(f, flare)
