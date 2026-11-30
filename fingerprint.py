@@ -18,6 +18,7 @@ sidecar stale, so a change to what this hashes (or how) renders everything again
 import hashlib
 import math
 import os
+import threading
 
 import bpy
 import numpy as np
@@ -473,7 +474,7 @@ class Hasher:
         self.walk(scene.sequencer_colorspace_settings, 2)
         put("scene", scene.frame_current, scene.frame_subframe, self.ref(scene.world), self.ref(scene.camera),
             plain(scene.unit_settings.scale_length))
-        vl = bpy.context.view_layer
+        vl = self.dg.view_layer   # (the same as bpy.context.view_layer; no context in a thread)
         put("view layer", vl.name)
         self.walk(vl, 2, skip=("objects", "active_layer_collection", "layer_collection"))
 
@@ -708,10 +709,14 @@ def _combine(f, steps, digests):
     return f"{VERSION} {h.hexdigest()}"
 
 
-def _step(scene, shaded):
-    hs = Hasher(bpy.context.evaluated_depsgraph_get())
+def _hash(dg, scene, shaded):
+    hs = Hasher(dg)
     hs.step(scene, shaded)
     return hs.digest()
+
+
+def _step(scene, shaded):
+    return _hash(bpy.context.evaluated_depsgraph_get(), scene, shaded)
 
 
 def frame(scene, f):
@@ -738,11 +743,19 @@ class Recorder:
     """The fingerprint of a frame as it renders, from the render's own steps (no extra evaluation of the frame):
     after the render sets the scene to each step of the shutter (frame_change_post), the same state is hashed as
     frame() hashes, from the same depsgraph. If the render does not step through the shutter as shutter_steps()
-    says, there is no fingerprint (and the frame renders again next time)."""
+    says, there is no fingerprint (and the frame renders again next time).
+    The last step, the shaded one (the frame itself, and the dearest to hash: the materials, node trees and
+    settings), is hashed behind the render, in a thread of its own: the depsgraph is evaluated for it here (in
+    Blender's own thread), and from then on nothing sets the scene or its data until the render is over (EEVEE syncs
+    and samples from the render's own depsgraph, and Blender lets go of Python while it does), so the thread only
+    reads what stays as it is, while the GPU works, instead of holding the GPU up before it. result() waits for it.
+    behind=False (FP_BEHIND=0): hashed at the step, as the others."""
 
-    def __init__(self, scene):
+    def __init__(self, scene, behind=None):
         self.scene = scene
         self.f = None
+        self.behind = behind if behind is not None else os.environ.get("FP_BEHIND", "1") != "0"
+        self.thread = None
         bpy.app.handlers.frame_change_post.append(self)
 
     def arm(self, f):
@@ -756,7 +769,14 @@ class Recorder:
         k = len(self.got)
         if k < len(self.steps) and abs(t - (self.f + self.steps[k][0])) < 1e-6:
             try:
-                self.got.append(_step(scene, self.steps[k][1]))
+                if self.behind and k == len(self.steps) - 1:
+                    self.got.append(None)
+                    self.thread = threading.Thread(target=self._behind, daemon=True,
+                                                   args=(bpy.context.evaluated_depsgraph_get(), scene,
+                                                         self.steps[k][1], k))
+                    self.thread.start()
+                else:
+                    self.got.append(_step(scene, self.steps[k][1]))
             except Exception as e:   # (an error in a handler does not stop the render: no fingerprint)
                 import traceback
                 traceback.print_exc()
@@ -766,12 +786,27 @@ class Recorder:
         elif abs(t - self.f) > 1e-6:
             self.error = "a step after the shutter's last"
 
+    def _behind(self, dg, scene, shaded, k):
+        try:
+            self.got[k] = _hash(dg, scene, shaded)
+        except Exception as e:
+            import traceback
+            traceback.print_exc()
+            self.error = repr(e)
+
+    def wait(self):
+        """The hash behind the render, done (before anything sets the scene again)."""
+        if self.thread is not None:
+            self.thread.join()
+            self.thread = None
+
     def result(self):
         """The fingerprint of the frame just rendered, or None."""
+        self.wait()
         f, self.f = self.f, None
         if self.steps is None:
             return None
-        if self.error or len(self.got) != len(self.steps):
+        if self.error or len(self.got) != len(self.steps) or None in self.got:
             print(f"fingerprint: the render of frame {f} did not step as expected ({self.error or 'steps'}: "
                   f"{self.seen}): no fingerprint", flush=True)
             return None
