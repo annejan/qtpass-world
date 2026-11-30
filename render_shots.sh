@@ -3,6 +3,7 @@
 # and ends on a cut, and one shot can be rendered again on its own. On a crash (GPU reset), a hang or a Python
 # error, go on after the last frame saved (or passed over); give up on a shot after four tries without progress.
 #   ./render_shots.sh [pct] [samples] [outdir] [shot ...]      e.g. ./render_shots.sh 50 48 frames party
+# A shot with samples of its own in shots.SAMPLES renders with those when they are fewer than [samples].
 # Run again, it renders only the frames that are not there or not as the code makes them now: build_scene.py
 # passes over a frame that is whole and whose fingerprint (f_NNNN.fp beside it, see fingerprint.py) is the one
 # it takes of the frame now, so every shot is handed over whole and build_scene.py decides frame by frame.
@@ -29,14 +30,17 @@ back, want = sys.argv[1] == "1", set(sys.argv[2:])
 order = list(zip(shots.SHOTS, shots.STARTS))
 for sh, t in (order[::-1] if back else order):
     if not want or sh["name"] in want:
-        print(sh["name"], round(t * shots.FPS) + 1, round((t + sh["dur"]) * shots.FPS))
-' "$back" "$@" | while read -r name start end; do
+        print(sh["name"], round(t * shots.FPS) + 1, round((t + sh["dur"]) * shots.FPS), sh.get("samples") or 0)
+' "$back" "$@" | while read -r name start end cap; do
   tries=0
+  # the shot's own samples (shots.SAMPLES), when it has them and they are fewer than the command line's
+  n=$samples
+  [ "$cap" -gt 0 ] && [ "$cap" -lt "$samples" ] && n=$cap
   log="renders/shot_$name$([ "$back" = 1 ] && echo _r).log"
   if [ "$dry" = 1 ] || [ "$adopt" = 1 ]; then   # one pass over the shot, on the CPU: no GPU, nothing to retry
     log="renders/shot_${name}_$([ "$dry" = 1 ] && echo dry || echo adopt)$([ "$back" = 1 ] && echo _r).log"
     "$blender" -b --factory-startup --python-exit-code 1 -P build_scene.py -- \
-        --pct "$pct" --samples "$samples" --anim --start "$start" --end "$end" --out "$out" \
+        --pct "$pct" --samples "$n" --anim --start "$start" --end "$end" --out "$out" \
         $([ "$back" = 1 ] && echo --step -1) $([ "$dry" = 1 ] && echo --dry-run || echo --fingerprint-only) \
         > "$log" 2>&1 < /dev/null || { echo "$name: failed (status $?), see $log" >&2; exit 1; }
     echo "$name ($start-$end): $(grep -E '^(dry run|fingerprint-only):' "$log" | tail -1)"
@@ -49,10 +53,10 @@ for sh, t in (order[::-1] if back else order):
     while [ "$start" -le "$end" ] && have "$start"; do start=$((start + 1)); done
   fi
   while [ "$start" -le "$end" ]; do
-    echo "$(date +%T) $name: frames $start-$end$([ "$back" = 1 ] && echo ', from the end')" >&2
+    echo "$(date +%T) $name: frames $start-$end, $n samples$([ "$back" = 1 ] && echo ', from the end')" >&2
     # six hours is far beyond any healthy shot (the party, the longest, is 1,000 frames: about 4.5 h)
     timeout 6h "$blender" -b --factory-startup --python-exit-code 1 -P build_scene.py -- \
-        --pct "$pct" --samples "$samples" --anim --start "$start" --end "$end" --out "$out" \
+        --pct "$pct" --samples "$n" --anim --start "$start" --end "$end" --out "$out" \
         $([ "$back" = 1 ] && echo --step -1) $([ "$trust" = 1 ] && echo --trust-whole) > "$log" 2>&1 < /dev/null
     status=$?
     if [ "$status" -eq 0 ] && have "$([ "$back" = 1 ] && echo "$start" || echo "$end")"; then

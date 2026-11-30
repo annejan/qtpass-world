@@ -452,6 +452,14 @@ cut("party",
     (OPEN_BAR + 4, OPEN_BAR + 6, [look(0, (118, -300, 30), 30, 30, 34), look(2 * BAR, (118, -300, 30), 30, 30, 34)], False),
     (OPEN_BAR + 8, OPEN_BAR + 9, [look(0, (118, -300, 30), 0, 34.8, 42), look(BAR, (118, -298, 30.5), 0, 34.8, 44.5)], False))
 
+# Per shot, the most EEVEE samples it renders with (render_shots.sh): None, or a shot left out, takes the command
+# line's, and a value here only ever lowers it (a preview at 16 stays at 16). Fewer samples are the GPU's time
+# saved where the noise they leave cannot be seen; changing one changes the fingerprint of the shot's frames
+# (they render again). All None: every shot at the command line's samples, as before.
+SAMPLES = {sh["name"]: None for sh in SHOTS}
+for _sh in SHOTS:
+    _sh["samples"] = SAMPLES[_sh["name"]]
+
 STARTS = []
 for _sh in SHOTS:
     STARTS.append(STARTS[-1] + SHOTS[len(STARTS) - 1]["dur"] if STARTS else 0.0)
