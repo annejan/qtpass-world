@@ -712,11 +712,22 @@ def lurks():
 
     out = {}
     leads = [(lead_of(w[4]) if isinstance(w[4], float) else None, w) for w in who]
-    for lead, (key, apex, o, c, days) in sorted((x for x in leads if x[0]), key=lambda x: -x[0]):
-        s = max(o - KINDLE - lead, 1)
-        while not room(s, o):   # (the longest have the room first)
+    longs = sorted((x for x in leads if x[0]), key=lambda x: -x[0])
+    # first everyone's floor, the bar before their kindle (a long lurker's later room taken by others would
+    # otherwise squeeze a short one under it); only where six floors already wait is a floor cut, from its start
+    floor = {}
+    for lead, (key, apex, o, c, days) in longs:
+        f0 = max(o - KINDLE - GLIMMER, 1)
+        while f0 < o and not room(f0, o):
+            f0 += 1
+        take(f0, o)
+        floor[key] = f0
+    # then the rest of their lead, back from their floor, the longest first
+    for lead, (key, apex, o, c, days) in longs:
+        s = min(max(o - KINDLE - lead, 1), floor[key])
+        while not room(s, floor[key]):   # (the longest have the room first)
             s += 1
-        take(s, o)
+        take(s, floor[key])
         out[key] = (s, o, apex, c)
     # then the glimmers: the donors' gold first (few, and a kind of their own), then everyone else in turn
     for lead, (key, apex, o, c, days) in sorted(leads, key=lambda x: not x[1][0].startswith("$")):

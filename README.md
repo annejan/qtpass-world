@@ -18,7 +18,9 @@ Hambüchen almost four), and grows brighter than the others as they come; who
 came less than three days before, with the pull request of that commit, and
 everyone else
 glimmers for a bar, or less, or not at all, where many come at once, so no
-more than six wait together and the long lurkers have the room first. The
+more than six wait together and the long lurkers have the room first, but
+after everyone who came from a first contact has the bar before their star
+kindles (Davide Gessa, three days, was squeezed to 34 frames). The
 point is faint and of their own colour, breathes on their place, off the
 beat, and brightens. It kindles
 into their star, and their face and name are full on their bell, the beat of
