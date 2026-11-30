@@ -5,7 +5,13 @@ system of its classes), all on one clock (clock.py) and cut to one song.
 blender -b --factory-startup -P build_scene.py -- [--stills 300,1100]
         [--check 1,2600]   (set those frames, and the motion blur's steps round them, and render nothing)
         [--anim --start N --end M [--step 4]] [--pct 25] [--samples 16] [--out frames]
-        (--anim skips a frame already whole in --out; --step -1 goes from M back to N)
+        (--step -1 goes from M back to N; --anim passes over a frame already whole in --out whose fingerprint,
+        f_NNNN.fp beside it, is the frame's as the code makes it now: see fingerprint.py. No fingerprint, or another
+        one: the frame renders, and its fingerprint is written)
+        [--anim ... --dry-run]   (render nothing: list the frames that would render, and why)
+        [--anim ... --fingerprint-only]   (render nothing: take the frames already whole as they are, and write
+        their fingerprints; for frames made by this same code before there were fingerprints)
+        [--anim ... --trust-whole]   (as before fingerprints: pass over every frame already whole)
         [--res 4320x2160]   (the frame at 100 %: 2:1; 3840x1608 for scope, 3840x2160 for 16:9)
 
 The camera follows shots.py; CAM=x,y,z,tx,ty,tz,lens overrides it for
@@ -20,6 +26,7 @@ import bpy
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import clock as C  # noqa: E402
+import fingerprint as FP  # noqa: E402
 import shots  # noqa: E402
 from canyon import scene as canyon  # noqa: E402
 from city import scene as city  # noqa: E402
@@ -647,12 +654,13 @@ def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     opts = {"pct": 25, "stills": "", "anim": False, "samples": 16,
             "start": 1, "end": shots.FILM_FRAMES, "out": "frames", "save": "",
-            "prefix": "still", "step": 1, "res": "4320x2160", "check": ""}
+            "prefix": "still", "step": 1, "res": "4320x2160", "check": "",
+            "dry-run": False, "fingerprint-only": False, "trust-whole": False}
     i = 0
     while i < len(argv):
         k = argv[i].lstrip("-")
-        if k == "anim":
-            opts["anim"] = True
+        if k in ("anim", "dry-run", "fingerprint-only", "trust-whole"):
+            opts[k] = True
             i += 1
         else:
             opts[k] = argv[i + 1]
@@ -689,17 +697,26 @@ def main():
         except OSError:
             return False
 
-    def render(f, path):
+    def render(f, path, recorder=None):
         """Frame f to path, whole or not at all: Blender writes the PNG where it is told, so it goes to a hidden
         name beside it first and takes its own name only once it is written. A run that is killed (a timeout, a GPU
-        reset, out of memory) leaves no half a frame that the next run would count as done."""
+        reset, out of memory) leaves no half a frame that the next run would count as done. With a recorder, the
+        frame's fingerprint, taken from the render's own steps, is written beside it once it is there."""
         s.frame_set(f)
         # (its own hidden name per session: two renders of one frame at once must not take each other's)
         part = os.path.join(os.path.dirname(path), "." + os.path.basename(path)[:-4] + f".{os.getpid()}.part.png")
         s.render.filepath = part
+        if recorder:
+            recorder.arm(f)
         bpy.ops.render.render(write_still=True)
+        fp = recorder.result() if recorder else None
         os.replace(part, path)
+        if fp:
+            FP.write(path, fp)
+        elif recorder:
+            FP.forget(path)   # (no fingerprint for this frame: none of the one it replaced)
         print(f"Saved as: '{path}'", flush=True)   # (the render scripts go on after the last frame named in the log)
+        return fp
 
     if opts["save"]:
         f = int(opts["stills"].split(",")[0]) if opts["stills"] else 1
@@ -714,11 +731,58 @@ def main():
     if opts["anim"]:
         s.render.image_settings.file_format = "PNG"
         a, b, step = int(opts["start"]), int(opts["end"]), int(opts["step"])   # step: every nth, a preview;
-        for f in range(a, b + 1, step) if step > 0 else range(b, a - 1, step):  # below 0: from the end back
+        dry, adopt = opts["dry-run"], opts["fingerprint-only"]
+        recorder = None if dry or adopt else FP.Recorder(s)
+        frames = list(range(a, b + 1, step) if step > 0 else range(b, a - 1, step))  # below 0: from the end back
+        todo, kept, took, same, missing = [], 0, 0, 0, 0
+        for f in frames:
             path = os.path.join(HERE, "renders", opts["out"], f"f_{f:04d}.png")
-            if whole(path):   # made already (by another render of the same frames, from the other end)
+            # made already (by an earlier run, or by another render of the same frames from the other end), and
+            # from the same picture as now: passed over. Whole but without a fingerprint, or with another one: made
+            # again (--fingerprint-only takes it as it is)
+            have = whole(path)
+            old = FP.read(path) if have else None
+            if have and opts["trust-whole"]:
                 continue
-            render(f, path)
+            if adopt:
+                if not have:
+                    missing += 1
+                    print(f"No frame: '{path}'", flush=True)
+                    continue
+                fp = FP.frame(s, f)
+                if fp:
+                    FP.write(path, fp)
+                    took += 1
+                    same += fp == old
+                print(f"{'Took' if fp else 'Cannot take'}: '{path}'{' (as it was)' if fp and fp == old else ''}",
+                      flush=True)
+                continue
+            now = FP.frame(s, f) if old else None   # (no frame or no fingerprint: it renders, so no need)
+            why = "no frame" if not have else "no fingerprint" if not old else "changed" if now != old else None
+            if why is None:
+                kept += 1
+                print(f"Kept: '{path}'", flush=True)   # (a frame the render scripts go on after, as after Saved)
+                continue
+            todo.append(f)
+            if dry:
+                print(f"Would render: '{path}' ({why})", flush=True)
+                continue
+            fp = render(f, path, recorder)
+            if now and fp and fp != now:   # (the render's own steps and the frame set without it must agree)
+                print(f"fingerprint: frame {f} as rendered is not as it was taken before the render", flush=True)
+        runs = []
+        for f in sorted(todo):
+            if runs and f == runs[-1][1] + abs(step):
+                runs[-1][1] = f
+            else:
+                runs.append([f, f])
+        spans = ", ".join(f"{x}-{y}" if x != y else f"{x}" for x, y in runs) or "none"
+        if adopt:
+            print(f"fingerprint-only: {took} of {len(frames)} frames taken ({same} as they were), "
+                  f"{missing} without a frame", flush=True)
+        else:
+            print(f"{'dry run: ' if dry else ''}{len(todo)} of {len(frames)} frames "
+                  f"{'would render' if dry else 'rendered'} ({kept} kept): {spans}", flush=True)
 
 
 main()

@@ -12,6 +12,8 @@ overlap out of sight rather than meeting edge to edge (their vertices do
 not line up). The normals come from the field itself, so the shading runs
 across the seam unbroken.
 """
+import hashlib
+
 import numpy as np
 
 SOFT = 0.22     # softness of a planet, as a share of its radius
@@ -22,6 +24,15 @@ DIVE = 0.6      # how steeply a surface dives once it is past its seam
 
 def softness(r):
     return SOFT * r + 0.02
+
+
+def normals_from(me, normals):
+    """What the mesh's custom normals were set from, hashed, on the mesh (fingerprint.py hashes this in their place):
+    their own values are stored against the order of the sphere's edges and faces, which bmesh's create_uvsphere
+    does not keep the same from one session to the next, so the same normals are not the same values twice. (Only
+    a mark: nothing renders it.)"""
+    me["custom_normals_from"] = hashlib.blake2b(np.ascontiguousarray(normals, np.float64).tobytes(),
+                                                digest_size=16).hexdigest()
 
 
 class Liquid:
@@ -59,6 +70,7 @@ class Liquid:
         me = p.ob.data
         me.vertices.foreach_set("co", base.astype(np.float32).ravel())
         me.normals_split_custom_set_from_vertices(base.tolist())
+        normals_from(me, base)
         me.update()
         self.bent.discard(p.k)
 
@@ -107,5 +119,7 @@ class Liquid:
         grad /= np.maximum(np.linalg.norm(grad, axis=1), 1e-9)[:, None]
         me = p.ob.data
         me.vertices.foreach_set("co", (base * (t / r)[:, None]).astype(np.float32).ravel())
-        me.normals_split_custom_set_from_vertices((grad @ rot).tolist())
+        normals = grad @ rot
+        me.normals_split_custom_set_from_vertices(normals.tolist())
+        normals_from(me, normals)
         me.update()

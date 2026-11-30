@@ -144,7 +144,15 @@ under the name.
 - `render_shots.sh`: renders the film shot by shot, one Blender session a
   shot, or only the shots named; on a crash (a GPU reset) it goes on after
   the last frame saved (a frame is written under a hidden name and takes its
-  own once whole, so a killed session leaves no half frame; finish.sh checks)
+  own once whole, so a killed session leaves no half frame; finish.sh checks);
+  run again, it renders only the frames that are missing or that a change has
+  reached (`DRY=1`: only lists them; `ADOPT=1`: takes the frames there as
+  they are)
+- `fingerprint.py`: a frame's fingerprint, a hash of everything it shows (the
+  camera, every object, its geometry and materials, the lights, the world,
+  the images, the render and compositor settings, at each step of the motion
+  blur), kept as `f_NNNN.fp` beside the frame; a frame whose fingerprint is
+  the same as now is not rendered again
 - `render_chunks.sh`: the same in chunks of 300 frames, from any frame to any
 - `look.sh`: test views of one frame from fixed cameras
 - `cards.py`: Lato chapter and title cards, as transparent PNGs (their
@@ -164,6 +172,7 @@ python3 audio.py audio.wav
 blender -b --factory-startup -P build_scene.py -- --stills 101,2941 --pct 25
 ./render_shots.sh 50 48 frames                   # 2160x1080, every shot; resumes after a crash
 ./render_shots.sh 50 48 frames party             # or one shot again
+DRY=1 ./render_shots.sh 50 48 frames             # which frames a change reaches (none rendered)
 BAKED=1 ./finish.sh renders/frames qtpass-2.0.mp4
 
 # a quick look: every fourth frame, small, at 6 fps, without motion blur
