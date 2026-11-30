@@ -890,6 +890,9 @@ class Sky:
             lm.node_tree.nodes["Emission"].inputs["Strength"].default_value = 14.0
             lm.node_tree.nodes["Mix Shader"].inputs["Fac"].default_value = .8
             self.lasers += pool(f"Laser {k}", lm, 1)
+        # (each beam takes its colour from these, kept as they were made: not from another beam, whose own may by
+        # then have been swapped, so a beam's colour does not hang on the frames rendered before it in the session)
+        self.laser_mats = [ob.data.materials[0] for ob in self.lasers]
         self.machines = self.build_machines()
         self._drawings = self.drawings()
         self.distros = self.build_distros()
@@ -1411,7 +1414,7 @@ class Sky:
             ob.data.vertices[0].co, ob.data.vertices[1].co = p0 - side * w0, p0 + side * w0
             ob.data.vertices[2].co, ob.data.vertices[3].co = p1 + side * w1, p1 - side * w1
             ob.data.update()
-            ob.data.materials[0] = self.lasers[j % len(self.lasers)].data.materials[0]
+            ob.data.materials[0] = self.laser_mats[j % len(self.laser_mats)]
             ob.hide_render = head <= tail
 
     def update(self, f, faces=0.0, front=None, gather=0.0, sweep=0.0, calm=1.0, film=None, beat=None):
