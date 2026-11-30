@@ -842,6 +842,7 @@ class Recorder:
         bpy.app.handlers.frame_change_post.append(self)
 
     def arm(self, f):
+        self.wait()   # (a hash still behind an earlier render: done before anything sets the scene again)
         self.f, self.steps, self.seen, self.got, self.error = f, shutter_steps(self.scene), [], [], None
 
     def __call__(self, scene, depsgraph=None):
@@ -856,7 +857,7 @@ class Recorder:
                     self.got.append(None)
                     self.thread = threading.Thread(target=self._behind, daemon=True,
                                                    args=(bpy.context.evaluated_depsgraph_get(), scene,
-                                                         self.steps[k][1], k))
+                                                         self.steps[k][1], self.got, k))
                     self.thread.start()
                 else:
                     self.got.append(_step(scene, self.steps[k][1]))
@@ -869,13 +870,14 @@ class Recorder:
         elif abs(t - self.f) > 1e-6:
             self.error = "a step after the shutter's last"
 
-    def _behind(self, dg, scene, shaded, k):
+    def _behind(self, dg, scene, shaded, got, k):
+        """got: the list of the frame it was started for (never another frame's, should it end late); on an
+        error got[k] stays None, so that frame has no fingerprint."""
         try:
-            self.got[k] = _hash(dg, scene, shaded)
-        except Exception as e:
+            got[k] = _hash(dg, scene, shaded)
+        except Exception:
             import traceback
             traceback.print_exc()
-            self.error = repr(e)
 
     def wait(self):
         """The hash behind the render, done (before anything sets the scene again)."""
@@ -950,9 +952,16 @@ def write(png, fp, digest=None):
     lines = [str(fp), f"png {digest}"]
     if getattr(fp, "steps", None):
         lines.append("steps " + " ".join(f"{o!r}:{int(sh)}:{d}" for o, sh, d in fp.steps))
-    with open(part, "w") as fh:
-        fh.write("\n".join(lines) + "\n")
-    os.replace(part, path)
+    try:
+        with open(part, "w") as fh:
+            fh.write("\n".join(lines) + "\n")
+        os.replace(part, path)
+    except BaseException:
+        try:
+            os.remove(part)
+        except OSError:
+            pass
+        raise
 
 
 def forget(png):

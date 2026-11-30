@@ -11,6 +11,7 @@ killed between the two leaves a frame without one, and two runs on one frame lea
 after the last frame that is really there. wait(): every frame handed over, landed (at the end of the run)."""
 import os
 import queue
+import re
 import struct
 import threading
 import zlib
@@ -85,46 +86,119 @@ def repack(src, dst):
     return out
 
 
+def _rm(path):
+    try:
+        os.remove(path)
+    except OSError:
+        pass
+
+
+PART = re.compile(r"^\..+\.(\d+)\.part(\.packed)?\.png$|^\..+\.fp\.(\d+)\.part$")
+
+
+def sweep(folder, say=print):
+    """The hidden parts in folder that a run which is gone left behind (killed: a GPU reset, the timeout, SIGKILL,
+    where atexit does not run; or a disk that was full): a frame's uncompressed PNG (.f_NNNN.PID.part.png), its
+    half-packed copy (.part.packed.png) or a sidecar's (.f_NNNN.fp.PID.part). Only those of a process that is no
+    longer there: a run beside this one into the same folder keeps its own. Their frames render again in any case
+    (none has its own name). Returns how many went."""
+    n = 0
+    try:
+        names = os.listdir(folder)
+    except OSError:
+        return 0
+    for name in names:
+        m = PART.match(name)
+        if not m:
+            continue
+        pid = int(m.group(1) or m.group(3))
+        if pid == os.getpid():
+            continue
+        try:
+            os.kill(pid, 0)
+            continue                  # (still running)
+        except ProcessLookupError:
+            pass
+        except OSError:
+            continue                  # (there, someone else's)
+        _rm(os.path.join(folder, name))
+        n += 1
+    if n:
+        say(f"pngland: {n} part(s) left by runs that are gone removed from '{folder}'", flush=True)
+    return n
+
+
+class Failed(RuntimeError):
+    """A frame that could not be landed (a full disk, an error reading or writing): the run stops, not on in vain."""
+
+
 class Lander:
-    """One thread, the frames in the order handed over: pack, give the frame its name, then its fingerprint."""
+    """One thread, the frames in the order handed over: pack, give the frame its name, then its fingerprint.
+    A frame that cannot land (its PNG, or its fingerprint, cannot be written) is told in the log and its parts go;
+    the thread goes on with the frames after it, but land() and wait() raise Failed from then on, so the run stops
+    with an error (and no "Saved as" for that frame: the render scripts go on from the last frame really there)."""
 
     def __init__(self, write_fp, forget_fp, say=print, digest=None):
         """write_fp(path, fp, digest), forget_fp(path); digest(data=...): a PNG's digest, as write_fp takes it."""
         self.jobs = queue.Queue()
         self.digest = digest
         self.write_fp, self.forget_fp, self.say = write_fp, forget_fp, say
+        self.failed = []
         self.thread = threading.Thread(target=self.run, name="pngland", daemon=True)   # (atexit: wait())
         self.thread.start()
+
+    def check(self):
+        if self.failed:
+            raise Failed(f"pngland: {len(self.failed)} frame(s) not landed: " + ", ".join(self.failed))
 
     def land(self, part, path, fp, recorded):
         """part: the uncompressed PNG; path: its own name; fp: its fingerprint, or None (the one it had goes in
         any case; recorded: whether one was taken, kept for the callers)."""
+        if not self.thread.is_alive() and not self.failed:
+            self.failed.append(f"{path} (the thread is gone)")
+        if self.failed:
+            _rm(part)
+            self.check()
         self.jobs.put((part, path, fp, recorded))
 
     def run(self):
         while True:
             job = self.jobs.get()
-            if job is None:
-                return
-            part, path, fp, recorded = job
-            packed = part[:-4] + ".packed.png"
-            self.forget_fp(path)   # (first: never the old picture's sidecar beside the new picture)
             try:
-                data = repack(part, packed)
-                os.replace(packed, path)
-                os.remove(part)
-            except Exception as e:   # (the frame as Blender wrote it, uncompressed: the same pixels)
-                self.say(f"pngland: cannot pack '{path}' ({e!r}): left uncompressed", flush=True)
-                with open(part, "rb") as fh:
-                    data = fh.read()
-                os.replace(part, path)
-            if fp:
-                self.write_fp(path, fp, self.digest(data=data) if self.digest else None)
-            self.say(f"Saved as: '{path}'", flush=True)
-            self.jobs.task_done()
+                if job is None:
+                    return
+                self._land(*job)
+            except Exception as e:
+                part, path = job[0], job[1]
+                _rm(part)
+                _rm(part[:-4] + ".packed.png")
+                self.failed.append(path)
+                self.say(f"pngland: cannot land '{path}' ({e!r}): not saved", flush=True)
+            finally:
+                self.jobs.task_done()
 
-    def wait(self):
-        """Every frame handed over, landed, and the thread ended."""
+    def _land(self, part, path, fp, recorded):
+        packed = part[:-4] + ".packed.png"
+        self.forget_fp(path)   # (first: never the old picture's sidecar beside the new picture)
+        try:
+            data = repack(part, packed)
+            os.replace(packed, path)
+        except Exception as e:   # (the frame as Blender wrote it, uncompressed: the same pixels)
+            self.say(f"pngland: cannot pack '{path}' ({e!r}): left uncompressed", flush=True)
+            _rm(packed)
+            with open(part, "rb") as fh:
+                data = fh.read()
+            os.replace(part, path)
+        else:
+            _rm(part)
+        if fp:
+            self.write_fp(path, fp, self.digest(data=data) if self.digest else None)
+        self.say(f"Saved as: '{path}'", flush=True)
+
+    def wait(self, strict=True):
+        """Every frame handed over, landed, and the thread ended. strict: raise Failed if any frame did not land."""
         if self.thread.is_alive():
             self.jobs.put(None)
             self.thread.join()
+        if strict:
+            self.check()

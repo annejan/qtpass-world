@@ -705,7 +705,8 @@ def main():
             return False
 
     lander = pngland.Lander(FP.write, FP.forget, say=print, digest=FP.png_digest)
-    atexit.register(lander.wait)   # (a run that stops on an error still lands the frames it has made)
+    atexit.register(lander.wait, strict=False)   # (a run that stops on an error still lands the frames it has made)
+    swept = set()
 
     def render(f, path, recorder=None):
         """Frame f to path, whole or not at all: Blender writes the PNG where it is told, so it goes to a hidden
@@ -715,13 +716,21 @@ def main():
         Blender writes it uncompressed (its compression only for that save, after the render and its fingerprint:
         the settings the fingerprint takes stay as they are), and pngland packs it and gives it its name behind
         the next frame's render, the same pixels as Blender's own compression 15."""
+        folder = os.path.dirname(path)
+        if folder not in swept:   # (the parts runs that were killed left there)
+            swept.add(folder)
+            pngland.sweep(folder)
         s.frame_set(f)
         # (its own hidden name per session: two renders of one frame at once must not take each other's)
-        part = os.path.join(os.path.dirname(path), "." + os.path.basename(path)[:-4] + f".{os.getpid()}.part.png")
+        part = os.path.join(folder, "." + os.path.basename(path)[:-4] + f".{os.getpid()}.part.png")
         s.render.filepath = part
         if recorder:
             recorder.arm(f)
-        bpy.ops.render.render()
+        try:
+            bpy.ops.render.render()
+        finally:
+            if recorder:
+                recorder.wait()   # (the hash behind the render ends with it, even when the render fails)
         fp = recorder.result() if recorder else None
         im = s.render.image_settings
         keep = im.compression
