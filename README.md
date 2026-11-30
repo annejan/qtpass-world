@@ -96,7 +96,12 @@ opens, out of a beat of silence and the click of its shackle. That drop runs
 twelve bars: the anthem, a bar's breath on the lock's heartbeat alone, and a
 third phrase that climbs into the shut. It ends on one hit of everything at
 once, as the lock snaps shut, and the heart beats on softly under the name.
-Every firework is heard: its whistle, its crack and its crackle.
+Every firework is heard: its whistle, its crack and its crackle. And they
+sparkle: the gold tails glitter in beads that hang where they were shed, a
+dying spark twinkles and on the open hat flares white, the chrysanthemums,
+palms and small low bursts crackle at the end into tiny stars (and you hear
+it), and the name and the hearts shimmer as they rain down; none of it comes
+down by the faces: there, the sparks burn as steady as before.
 Everyone who arrives rings a bell of the chord on their eighth note.
 `AUDIO_STEMS=1 python3 audio.py` prints how loud every part is in every
 chapter, for mixing.
