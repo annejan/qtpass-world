@@ -5,8 +5,9 @@ cold spark, and glance off; the keyhole stays dark, and the lock shakes its head
 site's 404 page). Then the people: every star sends one warm streak into the keyhole, the oldest first, and
 stays tied to it by a thread. The keyhole fills with light, the shackle jumps up and swings open round its long
 leg, at full speed on the downbeat and easing out to open, the heart beats free (each beat a pulse of light over
-the world) through the party, and it locks again: the shackle drops home. What the people lit stays: an ember in
-the keyhole, a glow round the heart, and from the end title on a soft beat once a bar. All of it on the song's bars
+the world) through the party, and it locks again: the shackle drops home. What the people lit stays: the keyhole
+holds their light, in the gold of the name; it flashes as the shackle drives home, and from the end title on it
+beats once a bar with the shut heart; and a glow stays round the heart. All of it on the song's bars
 (shots.BAR). Geometry and timing are those of the site's javascripts/unlock.js, with more weight to the open;
 the heart is its images/heart.svg.
 """
@@ -34,7 +35,19 @@ TRAVEL = .16 * 3230            # logo units the shackle lifts
 DROP = SHUT - 2 * FRAME        # it falls home in two frames, and is home on the downbeat
 TITLE = shots.TITLE_BAR * BAR  # the end title comes up (cards()) and the bells ring: the shut heart's first soft beat
 COLD = (.55, .9, 1.0)          # the machines' colour
-EMBER, EMBER_SIZE = 2.5, .13   # the keyhole once it is shut again: a warm ember (4 open, 10 as the people fill it)
+KEY_GOLD = (1.0, .72, .3)      # the keyhole's light once it shuts: the gold of the name (party.py's letters)
+KEY_LOW, KEY_HIGH = .7, 1.1    # its glow as the name hangs, and as it has risen by the third soft beat: under the
+#                                fog glow's threshold (build_scene), so it stays gold and blooms only on the beats
+#                                (the round's hot core a little, by the end)
+KEY_RISE = (shots.OUT_BAR - 2) * BAR   # (bar 23: the last soft beat before the picture fades, finish.sh)
+KEY_FLASH = 8.0                # as the shackle drives home; gone in a beat (exp(-5 t))
+KEY_BEAT = 3.5                 # each soft lub of the shut heart from the end title on (the dub .6 of it), crisp (k 10)
+KEY_FALL = .5                  # the slot's foot, of the round's light: light through a door
+KEY_WHITE = (1.0, .78, .42)    # and the round's hot core, white-gold (KEY_HOT more light, KEY_CORE wide: of the logo)
+KEY_HOT, KEY_CORE = .6, .045
+KEY_AMBER = (1.0, .55, .16)    # the slot's foot, deeper; and what spills on the heart round the keyhole (KEY_SPILL
+#                                of the light, KEY_SPILL_W pixels of heart.png wide)
+KEY_SPILL, KEY_SPILL_W = .5, 9
 HALO_AFTER = .25               # and the glow round the heart (.8 open)
 HALO = (1.0, .45, .55)         # the glow's colour (each burst of the fireworks leans it toward its own: build_scene)
 SPARKS = 3                     # sparks at the rim at once, at most: each lasts two frames, they come 2.5 frames apart
@@ -141,6 +154,54 @@ def rim(path, n=180):
     return out
 
 
+def glow_map(rgba):
+    """The keyhole's light at full, laid over heart.png (rgba: its pixels, rows from the bottom up, 0..1): a hot
+    white-gold core in the round, the gold of the name round its rim, deepening to amber down the slot and to half
+    as bright at its foot, as light through a door; and outside the keyhole a little of it spilt on the heart's
+    blue, as light does round a door left ajar. Linear RGB, the same size."""
+    import numpy as np
+    h, w = rgba.shape[:2]
+    lum = rgba[:, :, :3] @ np.array([.2126, .7152, .0722])
+    hole = np.clip((.02 - lum) / .02, 0, 1) * (rgba[:, :, 3] > .5)   # the keyhole's pure black (the blue: .036 up)
+    y, x = np.mgrid[0:h, 0:w]
+    cx, cy = w / 2 + KEYHOLE[0] * w / 3230, h / 2 + (KEYHOLE[1] - 571) * h / 3230   # the round's centre
+    d = np.hypot(x - cx, y - cy) / w                     # of the logo's square
+    core = np.exp(-(d / KEY_CORE) ** 2)
+    down = np.clip((d - .064) / (.22 - .064), 0, 1)[..., None]   # from the round's rim to the slot's foot
+    hue = np.array(KEY_GOLD) * (1 - down) + np.array(KEY_AMBER) * down
+    inside = (KEY_FALL + (1 - KEY_FALL) * np.clip(1 - d / .22, 0, 1) + KEY_HOT * core)[..., None] * (
+        hue * (1 - core[..., None]) + np.array(KEY_WHITE) * core[..., None])
+    spill = hole
+    for _ in range(3):                                   # three box blurs: near enough a gaussian
+        spill = _box(_box(spill, KEY_SPILL_W, 0), KEY_SPILL_W, 1)
+    spill = KEY_SPILL * spill * (1 - hole)
+    out = np.zeros((h, w, 4), np.float32)
+    out[:, :, :3] = hole[..., None] * inside + spill[..., None] * np.array(KEY_AMBER)
+    out[:, :, 3] = 1
+    return out
+
+
+def _box(a, r, axis):
+    import numpy as np
+    c = np.cumsum(np.pad(a, [(r + 1, r) if k == axis else (0, 0) for k in range(2)], mode="edge"), axis=axis)
+    n = a.shape[axis]
+    hi, lo = [slice(None)] * 2, [slice(None)] * 2
+    hi[axis], lo[axis] = slice(2 * r + 1, 2 * r + 1 + n), slice(0, n)
+    return (c[tuple(hi)] - c[tuple(lo)]) / (2 * r + 1)
+
+
+def keyhole_light(heart):
+    """glow_map() of the heart's image, as an image of its own (made here, in memory)."""
+    import numpy as np
+    w, h = heart.size
+    px = np.empty(w * h * 4, dtype=np.float32)
+    heart.pixels.foreach_get(px)
+    im = bpy.data.images.new("Keyhole light", w, h, alpha=True, float_buffer=True)
+    im.pixels.foreach_set(glow_map(px.reshape(h, w, 4)).ravel())
+    im.pack()
+    return im
+
+
 class Finale:
     def __init__(self, sky):
         self.sky = sky
@@ -158,6 +219,28 @@ class Finale:
         # drawn into the depth (not blended over it), so the shackle's legs hidden behind it leave no ghost of their
         # motion blur on it as the shackle jumps up on the lift and drops home on the shut
         hm.surface_render_method = "DITHERED"
+        # the light in the keyhole once it shuts is the heart's own, drawn from the keyhole's black in heart.png, so
+        # nothing in front of it can be lost in the depth (glow_map() lays it out: its colour at full light)
+        nt = hm.node_tree
+        tex = next(n for n in nt.nodes if n.type == "TEX_IMAGE")
+        em = next(n for n in nt.nodes if n.type == "EMISSION")
+        mix = next(n for n in nt.nodes if n.type == "MIX_SHADER")
+        lit = node(nt, "ShaderNodeTexImage", (-200, -400))
+        lit.image = keyhole_light(tex.image)   # (on the heart's own UV)
+        val = node(nt, "ShaderNodeValue", (0, -600))
+        val.outputs[0].default_value = 0.0
+        on = node(nt, "ShaderNodeMath", (200, -500), operation="MULTIPLY")   # only on the heart: not past its rim
+        nt.links.new(tex.outputs["Alpha"], on.inputs[0])
+        nt.links.new(val.outputs[0], on.inputs[1])
+        kem = node(nt, "ShaderNodeEmission", (400, -400))
+        nt.links.new(lit.outputs["Color"], kem.inputs["Color"])
+        nt.links.new(on.outputs[0], kem.inputs["Strength"])
+        add = node(nt, "ShaderNodeAddShader", (450, -150))
+        nt.links.new(em.outputs[0], add.inputs[0])
+        nt.links.new(kem.outputs[0], add.inputs[1])
+        nt.links.remove(next(lk for lk in nt.links if lk.to_socket == mix.inputs[2]))
+        nt.links.new(add.outputs[0], mix.inputs[2])
+        self.key_light = val.outputs[0]
         self.heart = quad("Heart", hm)
         self.heart.rotation_mode = "XYZ"
         self.heart.parent = self.root
@@ -185,8 +268,17 @@ class Finale:
         self.shackle.visible_shadow = False
         link(self.shackle)
         self.shackle.parent = self.root
-        # light in the keyhole, small and in front; and a wide soft halo behind the heart while it is open
+        # the light in the keyhole while it is open, small and in front (once it shuts the light is the heart's own:
+        # key_light); and a wide soft halo behind the heart
         gm, self.key_glow = emission("Keyhole light", (1.0, .7, .4), 0.0, blended=True)
+        # (and as it goes it lets the keyhole's own light through: it does not stand dark over it)
+        fac = next(lk for lk in gm.node_tree.links
+                   if lk.to_node.type == "MIX_SHADER" and lk.to_socket.identifier == "Fac")
+        see = node(gm.node_tree, "ShaderNodeMath", (200, 250), operation="MULTIPLY")
+        see.inputs[1].default_value = 1.0
+        gm.node_tree.links.new(fac.from_socket, see.inputs[0])
+        gm.node_tree.links.new(see.outputs[0], fac.to_socket)
+        self.glow_seen = see.inputs[1]
         self.glow = quad("Keyhole light", gm)
         self.glow.rotation_mode = "XYZ"
         self.glow.parent = self.root
@@ -306,11 +398,21 @@ class Finale:
                         .08 if s["h"] % 2 else -.08)
         fill = hit / max(len(self.people), 1)
         left = 1 - ease(CLOSE, LOCK + .5, tc)
-        # once it is open the keyhole has done its work: it settles to a glow, and beats softly with the heart; as it
-        # shuts it dims to an ember, and the glow round the heart to a little, and so they stay
+        # once it is open the keyhole has done its work: it settles to a glow, and beats softly with the heart. As the
+        # shackle swings back the light goes into the whole keyhole, in the gold of the name, and the glow in front of
+        # it goes; it flashes as the shackle drives home, then holds low under the name, and from the end title on it
+        # beats once a bar with the shut heart, rising to the last beat before the picture fades
         settle = 1 - .6 * held
-        self.key_glow.default_value = (10 * fill * settle + 4 * pulse) * left + EMBER * (1 - left)
-        g = 3230 * ((.1 + .16 * fill * settle + .04 * pulse) * left + EMBER_SIZE * (1 - left))
+        self.key_glow.default_value = 10 * fill * settle + 4 * pulse
+        self.glow_seen.default_value = left
+        g = 3230 * (.1 + .16 * fill * settle + .04 * pulse)
         self.glow.scale = (g, g, 1)
+        self.glow.hide_render = left <= 0
+        light = smooth(ease(CLOSE, CLOSE + .3, tc)) * (KEY_LOW + (KEY_HIGH - KEY_LOW)
+                                                       * smooth(ease(TITLE, KEY_RISE, tc)))
+        if tc >= SHUT - 1e-6:   # (the shut's own frame, whatever the rounding: as beat() does)
+            light += KEY_FLASH * math.exp(-(tc - SHUT) * 5)
+        light += KEY_BEAT * beat(tc, TITLE, BAR, 10)
+        self.key_light.default_value = come * light
         self.halo_glow.default_value = (.8 * held + 1.5 * pulse) * left + HALO_AFTER * (1 - left)
         return pulse
