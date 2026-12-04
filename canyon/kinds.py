@@ -7,6 +7,12 @@ files and forms still survives at every moment.
 
     python3 kinds.py REPO [BRANCH]   -> data/kinds/<kind>/cohorts.json
 
+BRANCH must be checked out in REPO (git-of-theseus samples back from HEAD):
+for the pin, a clone with a branch at it, e.g.
+    git clone --no-checkout ~/Projects/QtPass /tmp/qtpin
+    git -C /tmp/qtpin checkout -b pin 32cfa6ccb
+    python3 kinds.py /tmp/qtpin pin
+
 Translations (localization/*.ts) are not rock: they are the river.
 """
 import os
@@ -40,6 +46,13 @@ NAMES = [k[0] for k in KINDS]
 def main():
     repo = sys.argv[1]
     branch = sys.argv[2] if len(sys.argv) > 2 else "main"
+    # git-of-theseus takes its cohorts from BRANCH but its samples back from the repository's HEAD, whatever is
+    # checked out: unless the two are the same commit, the wall ends where HEAD is, not at the pin
+    head, tip = (subprocess.run(["git", "-C", repo, "rev-parse", r], capture_output=True, text=True,
+                                check=True).stdout.strip() for r in ("HEAD", f"refs/heads/{branch}"))
+    if head != tip:
+        sys.exit(f"{repo}: HEAD is {head[:9]}, not {branch} ({tip[:9]}): check out {branch} there "
+                 "(a clone or a worktree) and run again")
     tool = os.path.join(HERE, ".venv", "bin", "git-of-theseus-analyze")
     jobs = []
     for kind, _, only, ignore in KINDS:
