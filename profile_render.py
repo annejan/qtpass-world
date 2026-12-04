@@ -3,8 +3,9 @@ the last line, main()) with timers round the parts of World.update and the finge
 handlers and stats (sync, samples, compositing, saving) logged with the wall clock, and the GPU's busy percent
 sampled every quarter second beside it. It renders: through the lock, and into a scratch folder.
   renders/blender1.sh -b --factory-startup --python-exit-code 1 -P profile_render.py -- \\
-      --pct 50 --samples 48 --anim --start 2801 --end 2806 --out eff_profile/party
-PROFILE_OUT=renders/eff_profile/party (the default: renders/<out>): <prefix>_events.json and <prefix>_gpu.txt
+      --film party --pct 50 --samples 48 --anim --start 2801 --end 2806 --out eff_profile/party
+(the party's: it times the stars too) PROFILE_OUT=renders/party/eff_profile/party (the default:
+renders/<film>/<out>): <prefix>_events.json and <prefix>_gpu.txt
 (seconds, busy %, load average), and a table per frame on stdout, in seconds:
   pre_set    render()'s frame_set(f) before the render (World.update at f, and the depsgraph)
   set_f      the render's own setting of f (the depsgraph only: the world is at f already)
@@ -110,7 +111,7 @@ def saved(*a, **k):   # (build_scene's "Saved as:" line closes a frame)
 ns["print"] = saved
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 out = argv[argv.index("--out") + 1] if "--out" in argv else "frames"
-prefix = os.environ.get("PROFILE_OUT", os.path.join(HERE, "renders", out))
+prefix = os.environ.get("PROFILE_OUT", os.path.join(HERE, "renders", ns["FILM"], out))
 os.makedirs(os.path.dirname(prefix) or ".", exist_ok=True)
 busy = (glob.glob("/sys/class/drm/card*/device/gpu_busy_percent") or ["/dev/null"])[0]
 sampler = subprocess.Popen(["sh", "-c", f'while :; do echo "$(date +%s.%N) $(cat {busy}) '

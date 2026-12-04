@@ -56,7 +56,7 @@ machine duurt de hele film zo'n 16 uur. Met drie machines duurt hij 5 à 6 uur.
 4. Stuur het bestand terug dat het script aan het eind noemt, bijvoorbeeld
    `renders/frames-jouwpc-party.tar`.
 
-Elke shot heeft een log: `renders/shot_<naam>.log`. Stuur die mee als er iets
+Elke shot heeft een log: `renders/party/shot_<naam>.log`. Stuur die mee als er iets
 fout gaat.
 
 ## De shots
@@ -78,20 +78,21 @@ Een verdeling over drie machines, ongeveer even lang:
 
 ## Voor de maker: de film maken
 
-1. Pak alle tar-bestanden uit in `renders/`. Ze bevatten
+1. Pak alle tar-bestanden uit in `renders/party/`. Ze bevatten
    `frames/f_NNNN.png`:
 
    ```sh
-   for t in frames-*.tar; do tar -xf "$t" -C renders; done
-   ls renders/frames | wc -l      # 3440
+   mkdir -p renders/party
+   for t in frames-*.tar; do tar -xf "$t" -C renders/party; done
+   ls renders/party/frames | wc -l      # 3440
    ```
 
 2. Maak de film. `BAKED=1` is nodig: de glow en het vignet zitten al in de
    frames.
 
    ```sh
-   python3 audio.py audio.wav
-   BAKED=1 ./finish.sh renders/frames qtpass-2.0.mp4
+   python3 films/party/audio.py
+   BAKED=1 ./finish.sh renders/party/frames qtpass-2.0.mp4
    ```
 
 ## Instellingen

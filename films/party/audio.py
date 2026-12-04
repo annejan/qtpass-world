@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The song of the 2.0 film, the party: happy 90s rave, on the picture's own bars.
 
-audio.py [OUT.wav]   (default audio.wav; 48 kHz stereo, the film's length)
+audio.py [OUT.wav]   (default films/party/audio.wav; 48 kHz stereo, the film's length)
 
 144 beats a minute (shots.BPM), in B minor and D, somewhere between Giorgio Moroder and Armin van Buuren, with the
 Party Animals, the Chemical Brothers, Daft Punk, Orbital, Basement Jaxx and Underworld at the party, and the old
@@ -42,12 +42,14 @@ import wave
 import numpy as np
 from scipy import signal
 
-import clock as C
-import shots
-from stars import party as PARTY
-from stars.people import people
+HERE = os.path.dirname(os.path.abspath(__file__))   # films/party: the film's own files
+ROOT = os.path.dirname(os.path.dirname(HERE))       # the repository: the world's parts, stars/
+sys.path[:0] = [HERE, ROOT]
+import clock as C  # noqa: E402
+import shots  # noqa: E402
+from stars import party as PARTY  # noqa: E402
+from stars.people import people  # noqa: E402
 
-HERE = os.path.dirname(os.path.abspath(__file__))
 SR = 48000
 SECONDS = shots.FILM_SECONDS
 N = int((SECONDS + 3) * SR)          # room for the tails; cut to the film at the end
@@ -1006,7 +1008,7 @@ for k in range(n):
     put("bells", at(P0) + 2.5 + k * STEP, bell(BLOOM[i], 1.2), .15 + .7 * u, .06, wet=.5, echo=.2)
     put("bells", at(P0) + 2.5 + k * STEP, bell(BLOOM[max(i - 1, 0)], 1.2), .85 - .7 * u, .04, wet=.5, echo=.2)
 # bars 3 - 4: the machines try it, a sixteenth apart: a blip as each fires, a cold buzz as the lock says no
-MACHINES = json.load(open(os.path.join(HERE, "stars", "machines.json")))
+MACHINES = json.load(open(os.path.join(ROOT, "stars", "machines.json")))
 for i in range(len(MACHINES)):
     t = at(P0) + LOCK.MACHINES + i * LOCK.VOLLEY
     put("fx", t, chip(83 + (i % 4) * 2, STEP * .7), .3 + .4 * (i % 7) / 6, .2, wet=.1)
@@ -1239,7 +1241,7 @@ for d in shots.DONORS:   # a donor rings as anyone arriving does (greeted after 
     tones = voicing(c, key, 79, 92)
     put("bells", t, bell(tones[h % len(tones)]), .2 + .6 * (h // 97 % 100) / 100, .13 * louder(t, BELL_DB), echo=.3)
 # a platform taking QtPass in (stars/distros.json) is a hug, and a hug is an orchestra hit; Debian's a whistle too
-for plat in sorted(json.load(open(os.path.join(HERE, "stars", "distros.json"), encoding="utf-8"))["platforms"],
+for plat in sorted(json.load(open(os.path.join(ROOT, "stars", "distros.json"), encoding="utf-8"))["platforms"],
                    key=lambda p: p["date"]):
     t = shots.greets(C.t_of(C.frame_of_date(C.ts(plat["date"]))), "#" + plat["name"])
     if t >= shots.start("party"):
@@ -1425,7 +1427,7 @@ with open(os.path.join(HERE, "beats.json"), "w") as fh:
                "hit": sorted(round(t, 4) for t in HITS), "laser": sorted((round(t, 4), pan) for t, pan in LASERS)},
               fh, indent=0)
 
-path = sys.argv[1] if len(sys.argv) > 1 else "audio.wav"
+path = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "audio.wav")
 with wave.open(path, "wb") as w:
     w.setnchannels(2)
     w.setsampwidth(2)

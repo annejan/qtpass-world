@@ -23,10 +23,15 @@ import hashlib
 import json
 import math
 import os
+import sys
 
-import clock as C
+HERE = os.path.dirname(os.path.abspath(__file__))   # films/party: the film's own files
+ROOT = os.path.dirname(os.path.dirname(HERE))       # the repository: the world's parts, stars/
+if ROOT not in sys.path:
+    sys.path.append(ROOT)
+import clock as C  # noqa: E402
 from canyon import timeline as CANYON
-from planets import timeline as PLANETS
+from planets import timeline as PLANETS  # noqa: E402
 
 # ---------------------------------------------------------------- the set
 # The canyon is three times the size of its own film: the wall runs along x
@@ -165,7 +170,7 @@ def _places():
         recent = (recent + [best[1:]])[-10:]
         pts.append([p["name"], best[1], best[2], 2.0])   # room for a face as it opens
     try:
-        asked = json.load(open(os.path.join(HERE, "stars", "reporters.json"), encoding="utf-8"))
+        asked = json.load(open(os.path.join(ROOT, "stars", "reporters.json"), encoding="utf-8"))
     except FileNotFoundError:
         asked = []
     for a in asked:
@@ -210,14 +215,12 @@ def _places():
     return {k: (az, el) for k, az, el, _ in pts}
 
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-
 
 def _donors():
     """Who sponsor QtPass (stars/donors.json), as they show in the film: {key, login, name, since (unix time)},
     in the order they began."""
     try:
-        data = json.load(open(os.path.join(HERE, "stars", "donors.json"), encoding="utf-8"))
+        data = json.load(open(os.path.join(ROOT, "stars", "donors.json"), encoding="utf-8"))
     except FileNotFoundError:
         return []
     out = [{"key": "$" + d["logins"][0], "login": d["logins"][0], "name": d.get("shown", d["name"]), "since": C.ts(d["since"]),
@@ -260,7 +263,7 @@ def _arrivals():
     import json
     import os
     out = [C.t_of(C.frame_of_date(p["first"])) for p in FOLK]
-    machines = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "stars", "machines.json")))
+    machines = json.load(open(os.path.join(ROOT, "stars", "machines.json")))
     out += [C.t_of(C.frame_of_date(m["times"][0])) for m in machines.values()]
     return sorted(out)
 
@@ -1055,7 +1058,6 @@ def stats():
     import os
     from datetime import datetime
 
-    here = os.path.dirname(os.path.abspath(__file__))
     year = lambda u: datetime.fromtimestamp(u).year
     between = lambda u, d0, d1: C.ts(d0) <= u < C.ts(d1)
     # the titles count people, not stars: two accounts of one person are one (stars/people.py's SAME)
@@ -1066,8 +1068,8 @@ def stats():
         q["times"] = sorted(q["times"] + p["times"])
     FOLK_ = sorted(one.values(), key=lambda p: p["first"])
     joined = lambda d0, d1: sum(1 for p in FOLK_ if between(p["first"], d0, d1))
-    machines = json.load(open(os.path.join(here, "stars", "machines.json")))
-    added = json.load(open(os.path.join(here, "stars", "languages.json")))["_added"]
+    machines = json.load(open(os.path.join(ROOT, "stars", "machines.json")))
+    added = json.load(open(os.path.join(ROOT, "stars", "languages.json")))["_added"]
     marked = {u for m in machines.values() for u in m["commits"] if year(u) == 2026}
     founder = FOLK_[0]
     since = [p for p in FOLK_ if between(p["first"], "2019-01-01", "2026-01-01")]
@@ -1086,7 +1088,7 @@ def stats():
         "still": sum(1 for p in since if any(year(u) == 2026 for u in p["times"])),
         "new_2026": busy[2026], "active_2026": sum(1 for p in FOLK_ if any(year(u) == 2026 for u in p["times"])),
         "machines": len(machines),
-        "asked": len(json.load(open(os.path.join(here, "stars", "reporters.json"), encoding="utf-8"))),
+        "asked": len(json.load(open(os.path.join(ROOT, "stars", "reporters.json"), encoding="utf-8"))),
         "machines_2026": sum(1 for m in machines.values() if year(m["times"][0]) == 2026),
         "machine_commits_2026": len(marked),
     })

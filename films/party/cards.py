@@ -10,14 +10,15 @@ import sys
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-LATO = os.path.join(HERE, "assets", "fonts")  # Lato 2.015, SIL OFL 1.1
+HERE = os.path.dirname(os.path.abspath(__file__))   # films/party: the film's own files
+ROOT = os.path.dirname(os.path.dirname(HERE))       # the repository: the shared assets
+LATO = os.path.join(ROOT, "assets", "fonts")  # Lato 2.015, SIL OFL 1.1
 BIG_FACE = f"{LATO}/Lato-Light.ttf"
 SMALL_FACE = f"{LATO}/Lato-Regular.ttf"
-LOGO = os.path.join(HERE, "assets", "qtpass-logo.png")
+LOGO = os.path.join(ROOT, "assets", "qtpass-logo.png")
 INK = (232, 240, 248, 255)
 
-sys.path.insert(0, HERE)
+sys.path[:0] = [HERE, ROOT]
 import shots  # noqa: E402
 
 # (start, end, layout, big line, small line, fade in, fade out), in film seconds (shots.cards())

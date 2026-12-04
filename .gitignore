@@ -13,3 +13,6 @@ stars/app/
 canyon/.venv
 canyon/data/kinds/*/*
 !canyon/data/kinds/*/cohorts.json
+# (renders/ and stars/app/ may be links to another worktree's)
+renders
+stars/app

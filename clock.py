@@ -34,29 +34,15 @@ def _last_sample():
 
 NOW = ts(datetime.fromtimestamp(_last_sample()).date().isoformat()) + 86400
 
-# The calendar: (second, date). The quiet years go by in a blink; the first
-# split and the first test, the CVE, and September 2026 get room.
-KEYS = [
-    (0, ts("2014-07-30")), (8, ts("2014-07-30")),      # the first commit
-    (26, ts("2015-12-31")),                             # MainWindow, the first layers
-    (33, ts("2016-11-12")),
-    (40, ts("2016-12-20")),                             # the first split, the first test
-    (44.5, ts("2017-12-19")),
-    (50, ts("2018-01-06")),                             # the CVE reported, v1.2.1 seals it
-    (51.5, ts("2018-01-25")),
-    (55, ts("2018-03-25")),                             # datahelpers in three
-    (58, ts("2018-09-15")),
-    (62, ts("2018-10-01")),                             # QtPass split off
-    (70, ts("2026-01-01")),                             # seven quiet years
-    (76, ts("2026-03-17")),
-    (84, ts("2026-03-27")),                             # 140 tests in a week
-    (90, ts("2026-05-12")),
-    (97, ts("2026-05-20")),                             # another 140 in four days
-    (101, ts("2026-09-12")),                            # a quiet summer
-    (121, ts("2026-09-25")),                            # September
-    (131, NOW),
-    (SECONDS, NOW),                                     # the present
-]
+# The calendar: (second, date), the film's own (films/<name>/days.py): how fast
+# the world's clock runs through which years. The film's folder is on the path
+# (build_scene.py --film, or the film's own scripts put it there).
+try:
+    import days
+except ImportError as e:
+    raise ImportError("clock.py: no film's calendar (days.py): run build_scene.py with --film or FILM, "
+                      "or put films/<name> on sys.path") from e
+KEYS = days.keys(ts, NOW, SECONDS)
 T_NOW = KEYS[-1][1]
 
 

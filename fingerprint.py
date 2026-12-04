@@ -26,7 +26,8 @@ import threading
 import bpy
 import numpy as np
 
-VERSION = "qtpass-fp-2"
+VERSION = "qtpass-fp-3"
+FILM = ""   # the film the frame is of (build_scene.py sets it): a frame of one film is never taken for the other's
 
 # never what a frame shows: book-keeping, UI, and state that depends on what the session did before the frame
 SKIP = frozenset((
@@ -778,7 +779,7 @@ class Print(str):
 
 def _combine(f, steps, digests):
     h = hashlib.blake2b(digest_size=16)
-    h.update(repr((VERSION, bpy.app.version_string, bpy.app.build_hash, bpy.app.build_commit_date, f)).encode())
+    h.update(repr((VERSION, FILM, bpy.app.version_string, bpy.app.build_hash, bpy.app.build_commit_date, f)).encode())
     for (off, shaded), d in zip(steps, digests):
         h.update(repr((off, shaded, d)).encode())
     return Print(f"{VERSION} {h.hexdigest()}", [(off, shaded, d) for (off, shaded), d in zip(steps, digests)])

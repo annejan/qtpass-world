@@ -15,7 +15,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-sys.path.insert(0, ROOT)
+sys.path[:0] = [os.path.join(ROOT, "films", "party"), ROOT]   # (shots: the party's)
 import shots  # noqa: E402
 from stars.people import people  # noqa: E402
 
