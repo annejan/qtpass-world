@@ -387,8 +387,14 @@ git-of-theseus is run with `--branch` at it (a branch, or a detached
 worktree): `python3 kinds.py ~/Projects/QtPass pin` in `canyon/`, with
 qtpass-strata's `.venv` linked in as `canyon/.venv`, then `python3 prep.py`.
 Only the releases tagged by then are in the rock (`TAGS` in
-`canyon/prep.py`). The party's people (`stars/`) are counted at `88b3714de`
-(29 November 2026) and are to be counted again at `32cfa6ccb`.
+`canyon/prep.py`). The party's people (`stars/`) are counted at `32cfa6ccb`
+too, from the canyon's commit log: `stars/fetch_bot_comments.sh` (cut at the
+pin's commit time), then `count_coauthors.py`, `count_languages.py`,
+`count_machines.py`, `count_reporters.py` and `count_first_contact.py` in
+`stars/` (each takes `[QTPASS_REPO] [REV]`), and `fetch_faces.py` and
+`fetch_more_faces.py` for anyone new; `films/party/audio.py` then writes
+`beats.json` again. 5,554 commits, 2,613 of them in 2026: 158 people (159
+stars), 206 who opened an issue, 34 machines and 64 locales.
 
 Needs Blender 5.1, Python 3 with numpy, scipy, Pillow and matplotlib, and
 ffmpeg. The Lato fonts come with it, in `assets/fonts/`.

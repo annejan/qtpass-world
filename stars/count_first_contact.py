@@ -25,7 +25,7 @@ sys.path.insert(0, os.path.dirname(HERE))
 from stars.people import people, BOTS  # noqa: E402
 
 REPO = sys.argv[1] if len(sys.argv) > 1 else os.path.expanduser("~/Projects/QtPass")
-REV = sys.argv[2] if len(sys.argv) > 2 else "88b3714de"
+REV = sys.argv[2] if len(sys.argv) > 2 else "32cfa6ccb"
 UNTIL = int(subprocess.check_output(["git", "-C", REPO, "log", "-1", "--format=%ct", REV], text=True))
 WHO = "createdAt author { __typename login }"
 PAGE = "pageInfo { hasNextPage endCursor } totalCount"
