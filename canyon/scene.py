@@ -53,7 +53,7 @@ TS = np.array(DATA["ts"])
 YM = np.array(DATA["ym"])  # (cohort, sample) metres
 BORN = np.array(DATA["born_x"])
 END = np.array(DATA["end_x"])
-STATIC_TOP = np.array([c["tops"][-1] for c in COLS])
+STATIC_TOP = np.array([c["top"] for c in COLS])
 PR = 28  # plateau rows, front to back (the present face uses the same)
 FJ = (np.arange(PR + 1) / PR) ** 1.7  # depth fraction of each row
 
@@ -226,11 +226,7 @@ class Plateau:
 
 
 def top_band(k):
-    tops = COLS[k]["tops"]
-    for c in range(len(BANDS) - 1, -1, -1):
-        if tops[c] - (tops[c - 1] if c else 0) > 1e-4:
-            return BANDS[c]
-    return BANDS[0]
+    return BANDS[COLS[k]["band"]]
 
 
 class Cap:
@@ -930,9 +926,8 @@ def beacon_material(name):
 
 
 def build_releases(river):
-    """A beacon, a flash of light and a name at the foot of the wall for
-    every release, lit as the front passes it."""
-    tag_mat = simple_material("Tag", (0.9, 0.8, 0.55), 0.4, (1.0, 0.78, 0.45), 2.5)
+    """A beacon and a flash of light for every release, lit as the front
+    passes it."""
     for t in TAGS:
         x, top = t["x"], t["top"]
         f0 = TL.frame_of_x(x)
@@ -962,16 +957,94 @@ def build_releases(river):
                      (f0 + 6 * FPS, 0)):
             ld.energy = v * LIGHT
             ld.keyframe_insert("energy", frame=f)
-        # on the wall face at half height, where the camera is looking; it
-        # leaves again before the wall wears down beneath it
-        size = min(max(top * 0.055, 0.13), 0.9)
-        z = max(top * 0.45, 0.1)
-        txt = add_text(t["name"], (x, -0.95 - size * 0.3, z), size, tag_mat)
-        RELEASES.append(txt)
-        for f, s in ((f0 - 1, 0.001), (f0 + 8, 1.0), (f0 + 5 * FPS, 1.0),
-                     (f0 + 6 * FPS, 0.001)):
-            txt.scale = (s, s, s)
-            txt.keyframe_insert("scale", frame=f)
+
+
+class Embossed:
+    """The release names, raised out of the rock where the front laid them
+    down: letters that follow the cliff's relief and wear down with it.
+    Each one glows as it is struck, then cools to stone."""
+    EXTRUDE = 0.05
+    LEVELS = (0.5, 0.28, 0.72, 0.16, 0.86)  # of the wall's height
+
+    def __init__(self, wall):
+        self.wall = wall
+        self.items = []
+        font = bpy.data.fonts.load(LATO.replace("Light", "Regular"),
+                                   check_existing=True)
+        dg = bpy.context.evaluated_depsgraph_get()
+        placed = []  # (x from, x to, level) of the names so far
+        for i, t in enumerate(TAGS):
+            cu = bpy.data.curves.new("emboss", "FONT")
+            cu.body, cu.size, cu.font = t["name"], 1.0, font
+            cu.extrude, cu.align_x = self.EXTRUDE, "RIGHT"
+            tmp = bpy.data.objects.new("emboss", cu)
+            bpy.context.scene.collection.objects.link(tmp)
+            dg.update()
+            me = bpy.data.meshes.new_from_object(tmp.evaluated_get(dg))
+            bpy.data.objects.remove(tmp)
+            bpy.data.curves.remove(cu)
+            me.name = "Emboss " + t["name"]
+            local = np.zeros(len(me.vertices) * 3, dtype=np.float32)
+            me.vertices.foreach_get("co", local)
+            local = local.reshape(-1, 3)
+            m = simple_material(me.name, (0.78, 0.7, 0.58), 0.8,
+                                (1.0, 0.72, 0.4), 0.0)
+            em = m.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"]
+            f0 = TL.frame_of_x(t["x"])
+            for f, v in ((f0, 14.0), (f0 + FPS, 5.0), (f0 + 5 * FPS, 0.5),
+                         (f0 + 9 * FPS, 0.12)):
+                em.default_value = v
+                em.keyframe_insert("default_value", frame=f)
+            me.materials.append(m)
+            ob = link(bpy.data.objects.new(me.name, me))
+            # off the molten front itself, onto rock that has set
+            x = min(t["x"], XK[-1] - 0.8)
+            # the first level clear of the names before it (at their widest,
+            # 0.8 m type); the CVE's words keep the one under them
+            span = (x - 0.25 * 0.8 + float(local[:, 0].min()) * 0.8 - 0.3, x)
+            taken = {lv for x0, x1, lv in placed if x0 < span[1] and span[0] < x1}
+            level = next((lv for lv in self.LEVELS if lv not in taken), self.LEVELS[i % 3])
+            if abs(t["x"] - TL.X(CVE_DAY)) < 2.5:
+                level = 0.2  # under the CVE's words on the wall
+            placed.append((span[0], span[1], level))
+            self.items.append((ob, local, x, f0, level))
+
+    def update(self, st, frame):
+        _, hi, _, kc, _ = st
+        top = hi[-1]
+        boxes = []  # (x from, x to, z from, z to) of the names placed so far
+        for ob, local, x, f0, level in self.items:
+            a = frame - f0
+            ob.hide_render = ob.hide_viewport = a < 0
+            if a < 0:
+                continue
+            k1 = min(int(np.searchsorted(XK, x)), kc)
+            size = float(np.clip(0.13 * top[k1], 0.04, 0.8))
+            wx = XK[k1] - 0.25 * size + local[:, 0] * size
+            k = np.clip(np.searchsorted(XK, wx), 0, k1)
+            span = top[k.min():k1 + 1]
+            z0 = max(float(span.min()) * level - 0.35 * size, 0.02)
+            # a name never lies over another: up past any it would touch
+            x0, x1 = float(wx.min()), float(wx.max())
+            h = float(local[:, 1].max()) * size
+            for _ in range(len(boxes)):
+                hit = [b for b in boxes if b[0] < x1 and x0 < b[1] and b[2] < z0 + h and z0 < b[3]]
+                if not hit:
+                    break
+                z0 = max(b[3] for b in hit) + 0.15 * size
+            boxes.append((x0, x1, z0 - 0.15 * size, z0 + h))
+            z = z0 + local[:, 1] * size
+            y = np.zeros(len(wx))
+            for kk in np.unique(k):
+                sel = k == kk
+                zs, ys = self.wall.front_profile(int(kk))
+                y[sel] = np.interp(z[sel], zs, ys)
+            rise = min(a / 10, 1.0) * 0.16 * size  # out of the rock, as struck
+            y += np.where(local[:, 2] > 0, -rise, 0.04)
+            # mesh x, y, z = wall x, into the rock, up
+            ob.data.vertices.foreach_set(
+                "co", np.stack([wx, y, z], axis=1).astype(np.float32).ravel())
+            ob.data.update()
 
 
 # ---------------------------------------------------------------- light
@@ -1262,6 +1335,7 @@ class Canyon:
         self.plume = Plume()
         self.light = FrontLight()
         self.crack = Crack(self.wall)
+        self.emboss = Embossed(self.wall)
         # what bpy.ops added went to the scene: bring it into the canyon
         for ob in set(bpy.context.scene.collection.objects) - before:
             bpy.context.scene.collection.objects.unlink(ob)
@@ -1279,6 +1353,7 @@ class Canyon:
             ob.hide_render = not releases
         st = wall_state(f)
         self.wall.update(st)
+        self.emboss.update(st, f)
         self.plateau.update(st)
         self.front.update(st)
         self.back.update(st)

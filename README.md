@@ -222,7 +222,11 @@ under the name.
   (the lock), `party.py` (the lock's beats and the fireworks, drawn in
   Geometry Nodes), `gn.py` (node trees written as arithmetic), `screen.py`
   (the app)
-- `canyon/`, `city/`, `planets/`: the world, from their own films (the city as
+- `canyon/`, `city/`, `planets/`: the world, from their own films (the canyon
+  as the strata film has it now: every month's layer split by kind of file,
+  the code in the sandstone of its year, the tests green malachite on top of
+  it, forms, build files and docs a tint in between, and every release's
+  name raised out of the face as it is struck; the city as
   the tests film has it now: a data-driven test is a sea-green window of
   small panes, one per row of data, and every fuzz target is a mast at the
   edge of town whose cells never settle on a colour)
@@ -268,11 +272,14 @@ NOBLUR=1 blender -b --factory-startup -P build_scene.py -- --pct 12 --samples 4 
 BAKED=1 FPS=6 CRF=26 ./finish.sh renders/frames_preview preview.mp4
 ```
 
-The data is regenerated as in each part's own repository; `canyon/prep.py`,
-`city/count_tests.py`, `planets/count_files.py` and the `stars/count_*.py`
-scripts do the counting. All of it is counted at QtPass `88b3714de`
-(29 November 2026); git-of-theseus is run with `--branch 88b3714de`
-(or a branch at it).
+The data is regenerated as in each part's own repository; `canyon/kinds.py`,
+`canyon/prep.py`, `city/count_tests.py`, `planets/count_files.py` and the
+`stars/count_*.py` scripts do the counting. All of it is counted at QtPass
+`88b3714de` (29 November 2026); git-of-theseus is run with `--branch
+88b3714de` (or a branch at it): `python3 kinds.py ~/Projects/QtPass pin` in
+`canyon/`, with a branch `pin` at it and qtpass-strata's `.venv` linked in,
+then `python3 prep.py`. Only the releases tagged by then are in the rock
+(`TAGS` in `canyon/prep.py`).
 
 3440 frames at 24 fps (2:23), 4320x2160 (18:9, 2:1) at 100 %, 2160x1080 at 50 %; `--res` renders another frame (3840x1608 is the scope of the earlier films).
 

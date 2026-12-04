@@ -9,3 +9,7 @@ shot*.jpg
 domains.json
 look-*.png
 stars/app/
+# canyon/kinds.py: git-of-theseus from qtpass-strata's venv; of every kind's run only the cohorts are used
+canyon/.venv
+canyon/data/kinds/*/*
+!canyon/data/kinds/*/cohorts.json
