@@ -46,6 +46,27 @@ def ci_at(t):
     return SAMPLES[max(i, 0)]["ci"] if i >= 0 else 0
 
 
+# Data rows per window, in the order the tests arrived (0: not data-driven).
+ROWS = json.load(open(os.path.join(HERE, "data", "rows.json")))
+DRIVEN = sum(1 for rs in ROWS.values() for r in rs if r)
+DATA_ROWS = sum(sum(rs) for rs in ROWS.values())
+
+
+def rows_of(suite, k):
+    rs = ROWS.get(suite, [])
+    return rs[k] if k < len(rs) else 0
+
+
+# The fuzz targets, and when the first of them landed.
+FUZZ = SAMPLES[-1].get("fuzz", [])
+FUZZ_BORN = next((o["t"] for o in SAMPLES if o.get("fuzz")), T_NOW)
+
+
+def fuzz_at(t):
+    i = bisect.bisect_right(_ST, t) - 1
+    return SAMPLES[i].get("fuzz", []) if i >= 0 else []
+
+
 def lit_events():
     """(frame, suite, window index) for every window as it first lights."""
     out = []
