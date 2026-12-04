@@ -222,7 +222,10 @@ under the name.
   (the lock), `party.py` (the lock's beats and the fireworks, drawn in
   Geometry Nodes), `gn.py` (node trees written as arithmetic), `screen.py`
   (the app)
-- `canyon/`, `city/`, `planets/`: the world, from their own films
+- `canyon/`, `city/`, `planets/`: the world, from their own films (the city as
+  the tests film has it now: a data-driven test is a sea-green window of
+  small panes, one per row of data, and every fuzz target is a mast at the
+  edge of town whose cells never settle on a colour)
 - `build_scene.py`: builds it all in Blender and renders it, with the look
   in Blender's compositor and motion blur (`NOBLUR=1`: without)
 - `render_shots.sh`: renders the film shot by shot, one Blender session a
