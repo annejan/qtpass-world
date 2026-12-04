@@ -4,7 +4,7 @@
 count_tests.py QTPASS_REPO [REV] [OUTDIR]
     -> OUTDIR/tests.json, rows.json, tags.json, commits.json
 
-REV defaults to main; the film uses 88b3714de (29 November 2026). OUTDIR
+REV defaults to main; the film uses 32cfa6ccb (4 December 2026). OUTDIR
 defaults to data. Sampled at every first-parent commit up to REV that
 touched tests/, and once a week besides, so the CI count (workflow files:
 the searchlights) follows too. A test function is a `void name();`

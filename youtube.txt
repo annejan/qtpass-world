@@ -1,0 +1,87 @@
+FILE
+qtpass-world-4k.mp4 (3840x1608, 3:12, H.264 + AAC, with sound)
+
+TITLE (pick one, all under 100 characters)
+QtPass, One World: twelve years of code as a canyon, a city and a solar system (4K)
+QtPass: One World (4K)
+Twelve years of QtPass in one world: canyon, city, planets (4K)
+One World: the history, tests and classes of QtPass in 3 minutes (4K)
+
+DESCRIPTION
+Twelve years of QtPass, the open-source GUI for pass, the standard Unix password manager, as one world on one clock.
+
+The history is a canyon wall: every month of code is a layer of rock, laid down by a glowing front and worn away as later work replaces it. The tests are a city on the plain in front of it: every test suite a tower, every test a window that lights up green the moment it lands. The classes are a solar system in the sky behind the mountains: every class a planet as big as its lines of code, and a class split off another buds out of it like a drop and drifts to its own orbit. A release flares in the rock, over the town and round the sun at once.
+
+Time in the film is not the calendar's. It opens on the finished world, runs twelve years backwards to the first commit on an empty plain at dusk, and plays forward from there. 22 September 2026, when 214 tests landed in 23 minutes, is seen three times, from the street, the rock and the sky, and then the clock all but stops while the camera moves through it. Near the end all twelve years build up once more in a single take.
+
+The story is in the data. The first commit on 30 July 2014. Pass, ImitatePass and RealPass split off MainWindow in November 2016, and the first test followed in December, committed as "LOL wut, also how do I link ..". A flaw in password generation was reported on 22 December 2017 and fixed in v1.2.1 on 4 January 2018 (CVE-2017-18021). Then seven quiet years with 3 tests and 28 classes. In 2026: 2,311 commits, 44% of all history, and 61% of the older code replaced.
+
+Today: 61 classes · 31,254 lines · 1,271 tests · 5,252 commits · 64 locales · twelve years.
+
+Watch in 4K with sound.
+
+QtPass 2.0.0-rc3 is out: https://github.com/IJHack/QtPass/releases/tag/v2.0.0-rc3
+Website: https://qtpass.org
+Source: https://github.com/IJHack/QtPass
+Translate QtPass: https://hosted.weblate.org/projects/qtpass/qtpass/
+
+The three films this one brings together:
+The history as a canyon: https://youtu.be/1SwmYHVMlYA
+The tests as a city at night: https://youtu.be/ubEiNRO2dns
+The same, with Ukrainian titles (місто тестів): https://youtu.be/_q3vvii42FE
+The classes as a solar system: https://youtu.be/g7piAI_qoxE
+How this film was made (MIT): https://github.com/annejan/qtpass-world
+
+Made from the real git history of QtPass at commit acce8abde: Blender (EEVEE) for the picture, a soundtrack generated from the same data (a ping for every commit, a blip for every test, a bell for every new class, a boom for every release), ffmpeg for the finish. Titles set in Lato.
+
+Thanks to everyone who wrote, tested, translated and reported bugs in QtPass over twelve years.
+
+CHAPTERS
+0:00 Today, and twelve years back
+0:16 2014: the first commit
+0:41 2016: the first split, the first test
+0:54 2017: a flaw reported, and fixed
+1:12 2019–2025: seven quiet years
+1:19 2026: the eruption
+1:51 September
+2:02 22 September, three times over
+2:21 The past, rewritten
+2:30 Twelve years in one take
+2:58 QtPass
+
+TAGS (YouTube "Tags" field, comma-separated, under 500 characters)
+QtPass, pass, password manager, passwordstore, git history, code visualization, data visualization, dataviz, software evolution, source code, unit tests, refactoring, software architecture, open source, FOSS, free software, Blender, Blender EEVEE, Qt, C++, Linux, 4K, procedural animation, generative music, solar system, canyon, city
+
+HASHTAGS (first three show above the title)
+#QtPass #OpenSource #DataVisualization
+
+SETTINGS
+Category: Science & Technology
+Language: English
+Made for kids: No
+Altered or synthetic content: No (rendered animation of real data, no realistic people or events)
+License: Standard YouTube License or Creative Commons (your call)
+End screen: the three earlier films as suggested videos
+
+PINNED COMMENT
+How to read it: the rock is the code, one layer per month, worn down where later work replaced it. The towers are test suites, one green window per test. The planets are classes, as big as their lines; a class split off another buds out of it. Fireworks, beacons and rings round the sun are releases. Get QtPass 2.0.0-rc3: https://github.com/IJHack/QtPass/releases/tag/v2.0.0-rc3
+
+SHORT POST (Mastodon and similar, under 500 characters)
+Twelve years of #QtPass in one world, in 4K: its history a canyon, its tests a city, its classes a solar system, all on one clock. It opens on today and runs time back to the first commit; 22 September 2026 (214 tests in 23 minutes) happens three times. Made from the real git history with #Blender. #FOSS #dataviz
+https://youtu.be/R2otmal-P-A
+
+SHORTER POST (Bluesky and similar, under 300 characters)
+Twelve years of QtPass in one world: its history a canyon, its tests a city, its classes a solar system. All from the real git history, in 4K with sound.
+https://youtu.be/R2otmal-P-A
+
+LINKEDIN OR LONGER POST
+I turned twelve years of QtPass, an open-source password manager GUI, into a three-minute film made entirely from its git history.
+
+The code is a canyon wall, one layer of rock per month, worn away where later work replaced it. The tests are a city: every suite a tower, every test a lit window. The classes are a solar system: planets as big as their lines of code, splitting off each other like drops.
+
+All three run on one clock, so you can watch a release, a security fix or one very busy night in September 2026 from the street, the rock and the sky.
+
+The code that makes the film is MIT licensed, so you can point it at your own project:
+https://github.com/annejan/qtpass-world
+
+https://youtu.be/R2otmal-P-A

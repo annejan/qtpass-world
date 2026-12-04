@@ -32,7 +32,7 @@ TAGS = [
     ("v1.3.0", "2019-08-20"), ("v1.4.0", "2023-09-17"),
     ("v1.5.0", "2026-03-21"), ("v1.8.0", "2026-09-13"),
     ("v2.0.0-rc1", "2026-09-24"), ("v2.0.0-rc2", "2026-10-05"),
-    ("v2.0.0-rc3", "2026-11-05"),
+    ("v2.0.0-rc3", "2026-11-05"), ("v2.0.0-rc4", "2026-11-30"),
 ]
 
 
@@ -127,7 +127,7 @@ def main():
     bands = []
     for c, (lab, kind) in enumerate(zip(labels, kinds)):
         y, m = map(int, lab.split("-"))
-        glow = 0.15 + 0.85 * max(m - 2, 0) / 9 if y == 2026 else 0.0  # November, the newest month, glows full
+        glow = 0.15 + 0.85 * max(m - 2, 0) / 10 if y == 2026 else 0.0
         bands.append({"label": lab, "kind": kind,
                       "rgb": list(colour(kind, y, m, rnd)), "glow": glow})
 
