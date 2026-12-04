@@ -18,6 +18,7 @@ from . import traffic
 
 COLLECTION = None  # everything in town, under ROOT
 ROOT = None
+BODY = None        # the masts' dark core
 LIGHT = 1.0        # lamp energy for the city's scale (inverse square)
 
 
@@ -154,13 +155,18 @@ class Tower:
         self.roof = new_mesh(f"Roof {suite}", rv, rf, mat=self.neon_mat)
 
         # every window it will ever have, floor by floor, round the facades
-        wv, wf, idx = [], [], []
+        wv, wf, idx, dd = [], [], [], []
         ww, wh = 0.42, 0.44
         for k in range(n):
             fl, p = divmod(k, self.wpf)
             side, s = divmod(p, self.side)
             u = -hw + 0.25 + 0.45 + s * 0.9
             z0 = fl * FH + 0.2
+            # a data-driven test: a wide bay of small panes, one per data row
+            rows = min(TL.rows_of(suite, k), 36)
+            ww, wh = (0.8, 0.62) if rows else (0.42, 0.44)
+            if rows:
+                z0 -= 0.1
             # side 0 faces -y (the camera), then round
             pts = []
             for du, dz in ((-ww / 2, 0), (ww / 2, 0), (ww / 2, wh), (-ww / 2, wh)):
@@ -173,12 +179,28 @@ class Tower:
                     pts.append((-uu, hw + 0.012, z0 + dz))
                 else:
                     pts.append((-hw - 0.012, -uu, z0 + dz))
-            base = len(wv)
-            wv += pts
-            wf.append((base, base + 1, base + 2, base + 3))
-            idx += [k] * 4
+            cols = math.ceil(math.sqrt(rows * 1.3)) if rows else 1
+            lines = math.ceil(rows / cols) if rows else 1
+            for j in range(max(rows, 1)):
+                r, c = divmod(j, cols)
+                gu, gz = 0.14, 0.14
+
+                def at(a, b):  # a, b: 0..1 across and up the window
+                    p0, p1, p3 = pts[0], pts[1], pts[3]
+                    return tuple(p0[q] + (p1[q] - p0[q]) * a + (p3[q] - p0[q]) * b
+                                 for q in range(3))
+                a0, a1 = (c + gu) / cols, (c + 1 - gu) / cols
+                b1, b0 = 1 - (r + gz) / lines, 1 - (r + 1 - gz) / lines
+                if not rows:
+                    a0, a1, b0, b1 = 0, 1, 0, 1
+                base = len(wv)
+                wv += [at(a0, b0), at(a1, b0), at(a1, b1), at(a0, b1)]
+                wf.append((base, base + 1, base + 2, base + 3))
+                idx += [k] * 4
+                dd += [1.0 if rows else 0.0] * 4
         self.win_mat, self.lit, self.height = window_material(suite)
-        self.windows = new_mesh(f"Windows {suite}", wv, wf, {"idx": idx}, self.win_mat)
+        self.windows = new_mesh(f"Windows {suite}", wv, wf, {"idx": idx, "dd": dd},
+                                self.win_mat)
         self.windows.location = (x, y, 0)
 
         sign_mat, self.sign_em = emission_material(f"Sign {suite}", self.rgb, 0.0)
@@ -283,14 +305,25 @@ def window_material(suite):
     flash = node(nt, "ShaderNodeMath", (-200, 0), operation="MULTIPLY")
     nt.links.new(fl.outputs[0], flash.inputs[0])
     nt.links.new(on.outputs[0], flash.inputs[1])
+    # data-driven windows: the same green, leaning to the sea
+    driven = node(nt, "ShaderNodeAttribute", (-400, 400), attribute_name="dd")
+    base = node(nt, "ShaderNodeMix", (-200, 300), data_type="RGBA")
+    base.inputs["A"].default_value = (0.08, 1.0, 0.22, 1)
+    base.inputs["B"].default_value = (0.02, 0.75, 1.0, 1)
+    nt.links.new(driven.outputs["Fac"], base.inputs["Factor"])
     col = node(nt, "ShaderNodeMix", (0, 100), data_type="RGBA")
-    col.inputs["A"].default_value = (0.08, 1.0, 0.22, 1)
+    nt.links.new(base.outputs["Result"], col.inputs["A"])
     col.inputs["B"].default_value = (0.9, 1.0, 0.9, 1)
     nt.links.new(flash.outputs[0], col.inputs["Factor"])
     strength = node(nt, "ShaderNodeMath", (0, -100), operation="MULTIPLY_ADD")
     strength.inputs[1].default_value = 8.0
-    strength.inputs[2].default_value = 0.55
     nt.links.new(flash.outputs[0], strength.inputs[0])
+    # the panes burn brighter than a plain window
+    rest = node(nt, "ShaderNodeMath", (-200, -200), operation="MULTIPLY_ADD")
+    rest.inputs[1].default_value = 2.0
+    rest.inputs[2].default_value = 0.55
+    nt.links.new(driven.outputs["Fac"], rest.inputs[0])
+    nt.links.new(rest.outputs[0], strength.inputs[2])
     em = node(nt, "ShaderNodeEmission", (250, 100))
     nt.links.new(col.outputs["Result"], em.inputs["Color"])
     nt.links.new(strength.outputs[0], em.inputs["Strength"])
@@ -518,6 +551,97 @@ class Searchlights:
             spin = ph + sense * s * speed
             # lean towards the city a little: aim at a point above it
             ob.rotation_euler = (tilt, 0, spin)
+
+
+class Fuzzers:
+    """One mast per fuzz target, on the next free blocks at the edge of town:
+    a column of cells that never settle, a new random colour in each every
+    other frame (of the film, so they keep flickering when the world's clock
+    stands still)."""
+    H, LEVEL, W = 14.0, 0.35, 0.5
+
+    def __init__(self, cells):
+        m = bpy.data.materials.new("Fuzz")
+        nt = m.node_tree
+        nt.nodes.clear()
+        out = node(nt, "ShaderNodeOutputMaterial", (700, 0))
+        cell = node(nt, "ShaderNodeAttribute", (-800, 0), attribute_name="cell")
+        self.tick = node(nt, "ShaderNodeValue", (-800, -200))
+        self.gain = node(nt, "ShaderNodeValue", (-800, -400))
+        vec = node(nt, "ShaderNodeCombineXYZ", (-600, 0))
+        nt.links.new(cell.outputs["Fac"], vec.inputs["X"])
+        nt.links.new(self.tick.outputs[0], vec.inputs["Y"])
+        noise = node(nt, "ShaderNodeTexWhiteNoise", (-400, 0), noise_dimensions="3D")
+        nt.links.new(vec.outputs[0], noise.inputs["Vector"])
+        sep = node(nt, "ShaderNodeSeparateColor", (-200, 0))
+        nt.links.new(noise.outputs["Color"], sep.inputs[0])
+        col = node(nt, "ShaderNodeCombineColor", (0, 100), mode="HSV")
+        nt.links.new(sep.outputs[0], col.inputs[0])
+        col.inputs[1].default_value = 0.85
+        col.inputs[2].default_value = 1.0
+        # most cells dim, a few blazing
+        pw = node(nt, "ShaderNodeMath", (0, -100), operation="POWER")
+        nt.links.new(sep.outputs[1], pw.inputs[0])
+        pw.inputs[1].default_value = 4.0
+        st = node(nt, "ShaderNodeMath", (200, -100), operation="MULTIPLY_ADD")
+        nt.links.new(pw.outputs[0], st.inputs[0])
+        nt.links.new(self.gain.outputs[0], st.inputs[1])
+        st.inputs[2].default_value = 0.3
+        em = node(nt, "ShaderNodeEmission", (400, 0))
+        nt.links.new(col.outputs[0], em.inputs["Color"])
+        nt.links.new(st.outputs[0], em.inputs["Strength"])
+        nt.links.new(em.outputs[0], out.inputs[0])
+        self.masts = []
+        hw = self.W / 2
+        for j, name in enumerate(TL.FUZZ):
+            rnd = random.Random(1000 + j)
+            cx, cy = cells[len(TL.SUITES) + j]
+            x = cx * SPACING + rnd.uniform(-1.5, 1.5)
+            y = cy * SPACING + rnd.uniform(-1.5, 1.5)
+            v, f, ids = [], [], []
+            n = 0
+            for lv in range(int(self.H / self.LEVEL)):
+                z0, z1 = lv * self.LEVEL + 0.04, (lv + 1) * self.LEVEL - 0.04
+                for (ax, ay), (bx, by) in (((-hw, -hw), (hw, -hw)), ((hw, -hw), (hw, hw)),
+                                           ((hw, hw), (-hw, hw)), ((-hw, hw), (-hw, -hw))):
+                    for a, b in ((0.06, 0.47), (0.53, 0.94)):
+                        base = len(v)
+                        p = [(ax + (bx - ax) * u, ay + (by - ay) * u) for u in (a, b)]
+                        v += [(*p[0], z0), (*p[1], z0), (*p[1], z1), (*p[0], z1)]
+                        f.append((base, base + 1, base + 2, base + 3))
+                        ids += [j * 1000 + n] * 4
+                        n += 1
+            ob = new_mesh(f"Fuzz {name}", v, f, {"cell": ids}, m)
+            ob.location = (x, y, 0)
+            ob.visible_shadow = False
+            core = new_mesh(f"Fuzz core {name}",
+                            [(-hw * .9, -hw * .9, 0), (hw * .9, -hw * .9, 0),
+                             (hw * .9, hw * .9, 0), (-hw * .9, hw * .9, 0),
+                             (-hw * .9, -hw * .9, self.H), (hw * .9, -hw * .9, self.H),
+                             (hw * .9, hw * .9, self.H), (-hw * .9, hw * .9, self.H)],
+                            [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7),
+                             (4, 5, 6, 7)],
+                            mat=BODY)
+            core.location = (x, y, 0)
+            sign_mat, _ = emission_material(f"Sign fuzz {name}", (0.9, 0.9, 1.0), 3.0)
+            sign = add_text("fuzz " + name, (x, y - hw - 0.05, self.H + 0.2), 0.42, sign_mat)
+            self.masts.append((name, ob, core, sign))
+
+    def update(self, frame, film=None):
+        """frame: the world's frame; film: the film's (the noise ticks on it)."""
+        live = TL.fuzz_at(TL.date_at(frame))
+        born = TL.frame_of_date(TL.FUZZ_BORN)
+        up = min(max((frame - born) / 36, 0.0), 1.0)
+        up = up * up * (3 - 2 * up)
+        tick = frame if film is None else film
+        self.tick.outputs[0].default_value = int(tick) // 2
+        self.gain.outputs[0].default_value = 14.0 * (1 + 2 * max(0, 1 - (frame - born) / 60))
+        for name, ob, core, sign in self.masts:
+            on = name in live and up > 0
+            for o in (ob, core, sign):
+                o.hide_render = not on
+            ob.scale = core.scale = (1, 1, max(up, 1e-3))
+            sign.location.z = self.H * up + 0.2
 
 
 class Fireworks:
@@ -748,9 +872,12 @@ class City:
         LIGHT = scale * scale
         before = set(bpy.context.scene.collection.objects)
         self.streets = build_ground()
-        cells = spiral(len(TL.SUITES))
+        global BODY
+        BODY = principled("Fuzz body", (0.02, 0.022, 0.03), 0.3, 0.4)
+        cells = spiral(len(TL.SUITES) + len(TL.FUZZ))
         self.towers = [Tower(i, s, cells[i]) for i, s in enumerate(TL.SUITES)]
         self.beams = Searchlights()
+        self.fuzzers = Fuzzers(cells)
         self.fireworks = Fireworks()
         self.traffic = Traffic()
         # what bpy.ops added went to the scene: bring it into town
@@ -758,11 +885,13 @@ class City:
             bpy.context.scene.collection.objects.unlink(ob)
             link(ob)
 
-    def update(self, f, calm=1.0, sweep=None):
+    def update(self, f, calm=1.0, sweep=None, film=None):
+        """f: the world's frame; film: the film's, for what flickers in real time."""
         t = TL.t_of(f)
         for tw in self.towers:
             tw.update(f)
         self.beams.update(f, sweep)
+        self.fuzzers.update(f, film)
         self.fireworks.update(f, calm)
         self.traffic.update(f)
         # the streets light up with the city

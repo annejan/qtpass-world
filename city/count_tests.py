@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Count Qt Test functions per suite over QtPass's history.
 
-count_tests.py QTPASS_REPO [REV] [OUTDIR]   -> OUTDIR/tests.json, tags.json, commits.json
+count_tests.py QTPASS_REPO [REV] [OUTDIR]
+    -> OUTDIR/tests.json, rows.json, tags.json, commits.json
 
-REV defaults to main; the film uses acce8abde (10 November 2026). OUTDIR
+REV defaults to main; the film uses 32cfa6ccb (4 December 2026). OUTDIR
 defaults to data. Sampled at every first-parent commit up to REV that
 touched tests/, and once a week besides, so the CI count (workflow files:
 the searchlights) follows too. A test function is a `void name();`
@@ -11,7 +12,15 @@ declared under `private slots:` (or `private Q_SLOTS:`) in a test source,
 minus the fixtures (init, cleanup, initTestCase, cleanupTestCase) and the
 `_data` providers.
 
-tests.json: [{"t": unix, "rev": sha, "suites": {name: n}, "ci": n}, ...]
+A data-driven test is one with a `_data` provider; its rows are the
+`QTest::newRow` and `QTest::addRow` calls in that provider's body, so rows
+made in a loop count once (a provider that only calls a helper gets the
+helper's rows). A fuzz target is a `tests/fuzz/fuzz_*.cpp`.
+
+tests.json: [{"t": unix, "rev": sha, "suites": {name: n}, "ci": n,
+              "fuzz": [target, ...]}, ...]
+rows.json: {suite: [rows, ...]}: for every test at REV, in the order the
+tests arrived, its data rows (0: not data-driven). The windows, in order.
 tags.json: [[tag, unix], ...] for every v* tag, oldest first.
 commits.json: [[unix, kind], ...] for every commit up to REV (the traffic),
 kind from the subject: l10n, ci, test, fix, docs, tidy, feat or other.
@@ -47,15 +56,53 @@ def tests_in(text):
     return names
 
 
-def suites_at(sha):
-    suites = {}
+PROVIDER = re.compile(r"^\s*void\s+(?:\w+::)?(\w+)_data\s*\(\s*\)\s*\{", re.M)
+ROW = re.compile(r"QTest::(?:newRow|addRow)\s*\(")
+
+
+def body_at(text, start):
+    depth, i = 1, start
+    while depth and i < len(text):
+        depth += {"{": 1, "}": -1}.get(text[i], 0)
+        i += 1
+    return text[start:i]
+
+
+def rows_in(text):
+    """{test: data rows} for every `_data` provider defined in a source. A
+    provider with no rows of its own gets those of the helpers it calls."""
+    rows = {}
+    for m in PROVIDER.finditer(text):
+        body = body_at(text, m.end())
+        n = len(ROW.findall(body))
+        for helper in ([] if n else re.findall(r"\b(\w+)\s*\(\s*\)\s*;", body)):
+            h = re.search(r"^\s*(?:static\s+)?void\s+(?:\w+::)?%s\s*\(\s*\)\s*\{" % helper,
+                          text, re.M)
+            n += len(ROW.findall(body_at(text, h.end()))) if h else 0
+        rows[m.group(1)] = max(n, 1)
+    return rows
+
+
+def sources_at(sha):
+    """(suite, text) for every test source at a commit."""
     for f in git("ls-tree", "-r", "--name-only", sha).split("\n"):
         if f.startswith("tests/") and re.search(r"tst_\w+\.(cpp|h)$", f):
-            names = tests_in(git("show", f"{sha}:{f}"))
-            if names:
-                s = re.search(r"tst_(\w+)\.", f).group(1)
-                suites[s] = suites.get(s, 0) + len(set(names))
-    return suites
+            yield re.search(r"tst_(\w+)\.", f).group(1), git("show", f"{sha}:{f}")
+
+
+def names_at(sha):
+    """{suite: [test, ...]} in the order they are declared."""
+    suites = {}
+    for s, text in sources_at(sha):
+        for n in tests_in(text):
+            if n not in suites.setdefault(s, []):
+                suites[s].append(n)
+    return {s: names for s, names in suites.items() if names}
+
+
+def fuzz_at(sha):
+    files = git("ls-tree", "--name-only", sha, "tests/fuzz/").split()
+    return sorted(m.group(1) for m in (re.search(r"fuzz_(\w+)\.cpp$", f) for f in files) if m)
 
 
 def ci_at(sha):
@@ -96,10 +143,24 @@ def main():
     picked[every[-1][0]] = every[-1][1]
     for sha, t in revs("tests"):
         picked[sha] = t
-    out = [{"t": t, "rev": sha[:9], "suites": suites_at(sha), "ci": ci_at(sha)}
-           for sha, t in sorted(picked.items(), key=lambda x: x[1])]
+    out, seen = [], {}
+    for sha, t in sorted(picked.items(), key=lambda x: x[1]):
+        names = names_at(sha)
+        for s, ns in names.items():
+            for n in ns:
+                seen.setdefault((s, n), len(seen))  # the order the tests arrived in
+        out.append({"t": t, "rev": sha[:9], "suites": {s: len(ns) for s, ns in names.items()},
+                    "ci": ci_at(sha), "fuzz": fuzz_at(sha)})
     os.makedirs(OUT, exist_ok=True)
     json.dump(out, open(os.path.join(OUT, "tests.json"), "w"))
+    last = every[-1][0]
+    rows = {}
+    for s, text in sources_at(last):
+        rows.setdefault(s, {}).update(rows_in(text))
+    json.dump({s: [rows.get(s, {}).get(n, 0) for n in sorted(ns, key=lambda n: seen[(s, n)])]
+               for s, ns in names_at(last).items()},
+              open(os.path.join(OUT, "rows.json"), "w"))
+    driven = [r for rs in rows.values() for r in rs.values()]
     end = out[-1]["t"]
     tags = git("for-each-ref", "--sort=creatordate",
                "--format=%(refname:short) %(creatordate:unix)", "refs/tags").split("\n")
@@ -111,7 +172,8 @@ def main():
                       if l.strip()))
     json.dump(commits, open(os.path.join(OUT, "commits.json"), "w"))
     print(len(out), "samples,", sum(out[-1]["suites"].values()), "tests in",
-          len(out[-1]["suites"]), "suites at", REV)
+          len(out[-1]["suites"]), "suites at", REV + ";", len(driven), "data-driven,",
+          sum(driven), "rows,", len(out[-1]["fuzz"]), "fuzz targets")
 
 
 if __name__ == "__main__":
