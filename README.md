@@ -229,7 +229,12 @@ under the name.
   name raised out of the face as it is struck; the city as
   the tests film has it now: a data-driven test is a sea-green window of
   small panes, one per row of data, and every fuzz target is a mast at the
-  edge of town whose cells never settle on a colour)
+  edge of town whose cells never settle on a colour; the planets as the
+  orbits film has them now: the sun dims through the quiet years, wakes
+  with 2026 and grows by every class it swallows, throwing off a corona of
+  orange fire, the tests are a belt of rocks round the system, one for
+  every 50 lines, in the colour of the year they were written, and
+  ConfigDialog wears its .ui as a ring)
 - `build_scene.py`: builds it all in Blender and renders it, with the look
   in Blender's compositor and motion blur (`NOBLUR=1`: without)
 - `render_shots.sh`: renders the film shot by shot, one Blender session a

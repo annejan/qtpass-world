@@ -100,3 +100,106 @@ def touched(k, frame):
 def releases():
     """(frame, name) for every tag, at the frame the calendar reaches it."""
     return [(frame_of_date(t), name) for name, t in S.TAGS if t <= NOW + 86400]
+
+
+# ---------------------------------------------------------------- quiet
+# The seven quiet years, from the data: how few commits land around each
+# frame of the world's clock, between 2019 and the day 2026 wakes up. The
+# sun dims by it (and the crickets in audio.py sing by it).
+
+def _quiet():
+    idx = [S.sample_at(date_at(f)) for f in range(FRAMES + 2)]
+    half = int(0.75 * FPS)
+    dens = [idx[min(f + half, FRAMES)] - idx[max(f - half, 1)] for f in range(FRAMES + 2)]
+    f0 = frame_of_date(ts("2019-01-01"))
+    wake = next(f for f in range(frame_of_date(ts("2025-01-01")), FRAMES) if dens[f] >= 30)
+    raw = [1 - min(dens[f] / 120.0, 1.0) if f0 <= f < wake else 0.0 for f in range(FRAMES + 2)]
+    w = int(0.5 * FPS)
+    q = [sum(raw[max(f - w, 0):f + w + 1]) / (2 * w + 1) if f < wake else 0.0
+         for f in range(FRAMES + 2)]
+    return q, wake
+
+
+QUIET, WAKE = _quiet()   # 0..1 per world frame, and the frame 2026 hits
+YEARS = [(frame_of_date(ts(f"{y}-01-01")), y) for y in range(2019, 2026)]
+
+
+def quiet(frame):
+    return QUIET[min(max(int(frame), 0), FRAMES + 1)]
+
+
+# ---------------------------------------------------------------- the sun
+# A dead class falls into the sun, and the sun eats it: a flare, a gulp,
+# and it is that many lines bigger.
+MEALS = sorted((int(f + FALL), S.SIZES[S.DIED[k] - 1][k], k) for k, f in DEATH.items())
+SUN_GROWTH = 0.0055   # volume per line swallowed
+
+
+def sun(frame):
+    """(radius, flare 0..1, light 0..1) of the sun at a world frame."""
+    eaten, flare, bulge = 0.0, 0.0, 0.0
+    for f, n, _ in MEALS:
+        age = (frame - f) / FPS
+        if age < 0:
+            continue
+        eaten += n * _ease(age / 0.6)
+        flare = max(flare, math.exp(-age * 2.5))
+        bulge += 0.15 * math.exp(-age * 3.5) * math.cos(age * 16)  # the gulp
+    wake = (frame - WAKE) / FPS
+    if wake >= 0:
+        flare = max(flare, math.exp(-wake * 1.5))
+    r = (1 + SUN_GROWTH * eaten) ** (1 / 3) * (1 + bulge)
+    return r, flare, 1 - 0.65 * quiet(frame)
+
+
+# ---------------------------------------------------------------- the belt
+# The tests are not classes of the app, so no planets: a belt of rocks
+# round the whole system, one for every ROCK_LINES lines under tests/.
+ROCK_LINES = 50
+BELT = S.ORBIT[S.ORDER[-1]] + 2.6   # radius, outside the youngest orbit
+
+
+def _rocks():
+    out, last = [0.0], 0.0
+    for f in range(1, FRAMES + 2):
+        last += (S.TESTS[S.sample_at(date_at(f))] / ROCK_LINES - last) * 0.12
+        out.append(last)
+    return out
+
+
+ROCKS = _rocks()   # how many rocks there are at every world frame (eased)
+
+
+def rocks(frame):
+    """Rocks at a world frame; frames may be fractional."""
+    f = min(max(frame, 1.0), FRAMES + 1.0)
+    i = min(int(f), FRAMES)
+    return ROCKS[i] + (ROCKS[i + 1] - ROCKS[i]) * (f - i)
+
+
+def rock_born(i):
+    """Sample at which the tests first reach rock i's lines."""
+    return next(j for j, n in enumerate(S.TESTS) if n >= (i + 1) * ROCK_LINES)
+
+
+# ---------------------------------------------------------------- the log
+def log():
+    """(world frame, head, message) for a corner of the screen while the
+    planets are on it: what the commit behind every split and every death
+    said (a merge's pull request title), and the quiet years going by."""
+    rows = []
+    for i in sorted(set(S.BORN[k] for k in S.DONOR) | set(S.DIED.values())):
+        f, msg = frame_of_date(S.TIMES[i]), "“" + S.subject(i) + "”"
+        donors = {}
+        for k in S.ORDER:
+            if S.BORN[k] == i and k in S.DONOR:
+                donors.setdefault(S.DONOR[k], []).append(S.DISPLAY[k])
+        for d, moons in donors.items():
+            rows.append((f, ", ".join(moons) + " ← " + S.DISPLAY[d], msg))
+            msg = ""
+        for k, j in S.DIED.items():
+            if j == i:
+                rows.append((f, "† " + S.DISPLAY[k], msg))
+                msg = ""
+    rows += [(f, str(y), ". .") for f, y in YEARS]
+    return sorted(rows, key=lambda r: r[0])
