@@ -622,7 +622,8 @@ class World:
         self.timeline.set(w)   # keyed lamps and fades, at the world's frame (the scene's is the film's)
         self.canyon.update(w, v.get("releases", True))
         self.city.update(w, v["calm"], v["sweep"], film=f)
-        self.planets.update(w, v["cam"], v.get("labels", 1.0), v["calm"], v["card"])
+        # a meal of the sun's, and its waking, play out on the film's clock: the world's races past them here and there
+        self.planets.update(w, v["cam"], v.get("labels", 1.0), v["calm"], v["card"], since=lambda wf: shots.since(wf, f))
         st = self.canyon.wall_front(w)
         tc = v["credits"]   # seconds into the credits, or -1
         pt = C.t_of(f) - shots.start("party")   # seconds into the party; before it, negative (the releases: party.py)
