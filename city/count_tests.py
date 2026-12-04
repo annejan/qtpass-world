@@ -161,11 +161,12 @@ def main():
                for s, ns in names_at(last).items()},
               open(os.path.join(OUT, "rows.json"), "w"))
     driven = [r for rs in rows.values() for r in rs.values()]
-    end = out[-1]["t"]
+    # only the releases tagged by REV's own commit time: a tag made after the pin is not in the film
+    end = int(git("log", "-1", "--format=%ct", REV).strip())
     tags = git("for-each-ref", "--sort=creatordate",
                "--format=%(refname:short) %(creatordate:unix)", "refs/tags").split("\n")
     json.dump([[n, int(t)] for n, t in (l.split() for l in tags if l.startswith("v"))
-               if int(t) <= end + 2 * 86400],
+               if int(t) <= end],
               open(os.path.join(OUT, "tags.json"), "w"))
     commits = sorted([int(t), kind_of(subject)] for t, subject in
                      (l.split("\t", 1) for l in git("log", "--format=%ct%x09%s", REV).split("\n")

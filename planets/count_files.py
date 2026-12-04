@@ -113,11 +113,12 @@ def main():
         if body.strip():
             titles[sha[:9]] = body.strip().split("\n")[0].strip()
     json.dump(titles, open(os.path.join(OUT, "titles.json"), "w"), ensure_ascii=False)
-    end = samples[-1]["t"]
+    # only the releases tagged by REV's own commit time: a tag made after the pin is not in the film
+    end = int(git("log", "-1", "--format=%ct", REV).strip())
     tags = git("for-each-ref", "--sort=creatordate",
                "--format=%(refname:short) %(creatordate:unix)", "refs/tags").split("\n")
     json.dump([[n, int(t)] for n, t in (l.split() for l in tags if l.startswith("v"))
-               if int(t) <= end + 2 * 86400],
+               if int(t) <= end],
               open(os.path.join(OUT, "tags.json"), "w"))
     last = samples[-1]["files"]
     print(len(samples), "samples,", len(paths), "paths,", len(last), "files and",
