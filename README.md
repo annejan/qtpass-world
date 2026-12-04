@@ -375,7 +375,8 @@ BAKED=1 FPS=6 CRF=26 FILM=party ./finish.sh renders/party/frames_preview preview
 ```
 
 Stills go to `renders/<film>/still_NNNN.png`, frames to
-`renders/<film>/<out>/f_NNNN.png`, the logs of `render_shots.sh` beside them.
+`renders/<film>/<out>/f_NNNN.png`, the logs of `render_shots.sh` beside them
+(`shot_<name>.log`, one set per `<out>`).
 
 ## Data
 

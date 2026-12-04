@@ -7,6 +7,19 @@ root=$(cd "$here/../.." && pwd)
 frames=${1:-$root/renders/world/frames}
 out=${2:-qtpass-world.mp4}
 crf=${CRF:-18}
+# the cards and the commit log are timed from the film's first frame: the frames must start there
+[ -f "$frames/f_0001.png" ] || { echo "$frames/f_0001.png is missing: the world's finish takes the film from its first frame" >&2; exit 1; }
+# every frame whole (a PNG ends on its IEND chunk): one cut off mid-write would pass into the film unseen
+python3 -c '
+import glob, os, sys
+def whole(p):
+    with open(p, "rb") as f:
+        f.seek(max(os.path.getsize(p) - 8, 0))
+        return f.read() == bytes.fromhex("49454e44ae426082")
+bad = [p for p in sorted(glob.glob(sys.argv[1] + "/f_*.png")) if not whole(p)]
+if bad:
+    sys.exit("broken frames, render them again: " + " ".join(bad[:20]) + (" ..." if len(bad) > 20 else ""))
+' "$frames"
 read -r width height < <(ffprobe -v error -select_streams v:0 \
   -show_entries stream=width,height -of csv=s=x:p=0 "$frames/f_0001.png" | tr x ' ')
 sigma=$((width / 90))
@@ -42,6 +55,8 @@ maps=(-map "[v]")
 if [ -f "$audio" ]; then
   inputs+=(-i "$audio")
   maps+=(-map "$((n + 1)):a" -c:a aac -b:a 192k -shortest)
+else
+  echo "no sound: $audio is missing (python3 $here/audio.py makes it; AUDIO=another.wav): the film is silent" >&2
 fi
 
 ffmpeg -hide_banner -loglevel error -y "${inputs[@]}" \

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Render frames START..END in chunks; on a crash (GPU reset), a hang or a
 # Python error, resume after the last frame saved.
-#   ./render_chunks.sh 1 4622 [pct] [samples] [outdir]
+#   ./render_chunks.sh 1 3440 [pct] [samples] [outdir]      (the party: 3440 frames; FILM=world: 1 4620)
 # FILM=world|party (the party if not set): the frames go to renders/$FILM/<outdir>, the log to renders/$FILM/chunk.log.
 # BLENDER=/path/to/blender: another one.
 set -u

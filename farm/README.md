@@ -3,6 +3,11 @@
 De film rendert shot voor shot. Elke shot kan op een andere machine. Op één
 machine duurt de hele film zo'n 16 uur. Met drie machines duurt hij 5 à 6 uur.
 
+Dit gaat over het feest (QtPass 2.0, `FILM=party`, de standaard). Voor de
+wereld-film (`FILM=world`) werkt het net zo, met zijn eigen shots (`s01` tot
+en met `s23`) en zonder `stars/app/`; kies dan zelf `PCT` en `SAMPLES` (50 %
+is daar 1920x804) en geef iedere helper dezelfde `FILM`, `PCT` en `SAMPLES`.
+
 ## Wat een machine nodig heeft
 
 - Linux op x86-64.
@@ -54,10 +59,10 @@ machine duurt de hele film zo'n 16 uur. Met drie machines duurt hij 5 à 6 uur.
    crash, een reboot), start dan hetzelfde commando opnieuw: het gaat verder
    na het laatste frame dat klaar is.
 4. Stuur het bestand terug dat het script aan het eind noemt, bijvoorbeeld
-   `renders/frames-jouwpc-party.tar`.
+   `renders/frames-party-jouwpc-party.tar`.
 
-Elke shot heeft een log: `renders/party/shot_<naam>.log`. Stuur die mee als er iets
-fout gaat.
+Elke shot heeft een log: `renders/party/frames/shot_<naam>.log`. Stuur die mee
+als er iets fout gaat.
 
 ## De shots
 
@@ -78,13 +83,14 @@ Een verdeling over drie machines, ongeveer even lang:
 
 ## Voor de maker: de film maken
 
-1. Pak alle tar-bestanden uit in `renders/party/`. Ze bevatten
-   `frames/f_NNNN.png`:
+1. Pak alle tar-bestanden uit in `renders/`. Ze bevatten
+   `party/frames/f_NNNN.png` (de film staat in de naam en in het pad, dus
+   frames van de wereld-film komen nooit tussen die van het feest):
 
    ```sh
-   mkdir -p renders/party
-   for t in frames-*.tar; do tar -xf "$t" -C renders/party; done
-   ls renders/party/frames | wc -l      # 3440
+   mkdir -p renders
+   for t in frames-party-*.tar; do tar -xf "$t" -C renders; done
+   ls renders/party/frames/f_*.png | wc -l      # 3440
    ```
 
 2. Maak de film. `BAKED=1` is nodig: de glow en het vignet zitten al in de

@@ -93,7 +93,10 @@ def translated(cards):
     if not lang:
         return cards
     import json
-    words = json.load(open(os.path.join(HERE, "cards", f"{lang}.json")))["cards"]
+    path = os.path.join(HERE, "cards", f"{lang}.json")
+    if not os.path.exists(path):   # (no translation is in the repository yet: one is written per showing)
+        sys.exit(f"CARDS_LANG={lang}: no {path}; unset CARDS_LANG for the English cards")
+    words = json.load(open(path))["cards"]
     if len(words) != len(cards):
         sys.exit(f"cards/{lang}.json has {len(words)} cards, the film {len(cards)}")
     # thousands with a no-break space, as most of Europe writes them

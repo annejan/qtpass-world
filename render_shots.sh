@@ -3,7 +3,8 @@
 # and ends on a cut, and one shot can be rendered again on its own. On a crash (GPU reset), a hang or a Python
 # error, go on after the last frame saved (or passed over); give up on a shot after four tries without progress.
 #   ./render_shots.sh [pct] [samples] [outdir] [shot ...]      e.g. ./render_shots.sh 50 48 frames party
-# FILM=world|party (the party if not set): the film; its frames go to renders/$FILM/<outdir>, its logs beside them.
+# FILM=world|party (the party if not set): the film; its frames go to renders/$FILM/<outdir>, with each shot's
+# log (shot_<name>.log), so that two runs into two outdirs never read each other's.
 # A shot is named in the film's shots.py (the party's), or by its place in the film (the world's: s01, s02, ...).
 # A shot with samples of its own in shots.SAMPLES renders with those when they are fewer than [samples].
 # Run again, it renders only the frames that are not there or not as the code makes them now: build_scene.py
@@ -12,7 +13,8 @@
 # REVERSE=1 walks the film from its last frame back to its first. Run it beside a forward run into the same
 # outdir (another terminal): one renders on the GPU while the other does its CPU part of a frame, and they meet
 # in the middle, each passing over the frames the other has made.
-# DRY=1: render nothing, list per shot the frames that would render (renders/$FILM/shot_<name>_dry.log has each).
+# DRY=1: render nothing, list per shot the frames that would render (renders/$FILM/<outdir>/shot_<name>_dry.log
+# has each).
 # ADOPT=1: render nothing, write the fingerprints of the frames already whole, as they are (frames made by this
 # same code before there were fingerprints). TRUST=1: as before fingerprints, pass over any frame already whole.
 set -u
@@ -30,23 +32,28 @@ mkdir -p "$logs/$out"
 # a frame is there when it is whole: a PNG ends on its IEND chunk (a frame cut off mid-write does not)
 ok() { [ -s "$1" ] && [ "$(tail -c 8 "$1" | od -An -tx1 | tr -d ' \n')" = 49454e44ae426082 ]; }
 have() { ok "$logs/$out/$(printf 'f_%04d.png' "$1")"; }
-python3 -c '
+list=$(python3 -c '
 import sys
 sys.path[:0] = ["films/" + sys.argv[1], "."]
 import shots
 back, want = sys.argv[2] == "1", set(sys.argv[3:])
 order = [(sh.get("name") or "s%02d" % (k + 1), sh, t) for k, (sh, t) in enumerate(zip(shots.SHOTS, shots.STARTS))]
+unknown = want - {name for name, _, _ in order}
+if unknown:   # (a shot of the other film, or a typo: nothing would render, and it would look like success)
+    sys.exit("no shot %s in the %s film; its shots: %s" % (", ".join(sorted(unknown)), sys.argv[1],
+                                                           " ".join(name for name, _, _ in order)))
 for name, sh, t in (order[::-1] if back else order):
     if not want or name in want:
         print(name, round(t * shots.FPS) + 1, round((t + sh["dur"]) * shots.FPS), sh.get("samples") or 0)
-' "$film" "$back" "$@" | while read -r name start end cap; do
+' "$film" "$back" "$@") || exit 1
+while read -r name start end cap; do
   tries=0
   # the shot's own samples (shots.SAMPLES), when it has them and they are fewer than the command line's
   n=$samples
   [ "$cap" -gt 0 ] && [ "$cap" -lt "$samples" ] && n=$cap
-  log="$logs/shot_$name$([ "$back" = 1 ] && echo _r).log"
+  log="$logs/$out/shot_$name$([ "$back" = 1 ] && echo _r).log"
   if [ "$dry" = 1 ] || [ "$adopt" = 1 ]; then   # one pass over the shot, on the CPU: no GPU, nothing to retry
-    log="$logs/shot_${name}_$([ "$dry" = 1 ] && echo dry || echo adopt)$([ "$back" = 1 ] && echo _r).log"
+    log="$logs/$out/shot_${name}_$([ "$dry" = 1 ] && echo dry || echo adopt)$([ "$back" = 1 ] && echo _r).log"
     "$cpu" -b --factory-startup --python-exit-code 1 -P build_scene.py -- --film "$film" \
         --pct "$pct" --samples "$n" --anim --start "$start" --end "$end" --out "$out" \
         $([ "$back" = 1 ] && echo --step -1) $([ "$dry" = 1 ] && echo --dry-run || echo --fingerprint-only) \
@@ -84,4 +91,4 @@ for name, sh, t in (order[::-1] if back else order):
     grep -E "Traceback|Error" "$log" | tail -3 >&2
     [ "$tries" -ge 4 ] && exit 1
   done
-done
+done <<< "$list"
