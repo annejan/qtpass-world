@@ -2,7 +2,9 @@
 lines, circling the sun in order of age (from qtpass-orbits).
 
 Planets(...) builds it under one empty; update(frame, camera) sets every
-planet, orbit, label and release shockwave from timeline.py.
+planet, orbit, label and release shockwave, the sun (which dims through the
+quiet years and grows by the classes it swallows) and the belt of tests
+from timeline.py.
 """
 import math
 import os
@@ -152,6 +154,34 @@ def sun_material():
     return m, level.outputs[0]
 
 
+def corona_material():
+    """A shell that glows at its edge and is clear in the middle: a corona
+    round the sun, blended over what is behind it."""
+    m = bpy.data.materials.new("Corona")
+    nt = m.node_tree
+    nt.nodes.clear()
+    out = node(nt, "ShaderNodeOutputMaterial", (600, 0))
+    lw = node(nt, "ShaderNodeLayerWeight", (-400, -100))
+    lw.inputs["Blend"].default_value = 0.5
+    edge = node(nt, "ShaderNodeMath", (-200, -100), operation="POWER")
+    edge.inputs[1].default_value = 2.5
+    nt.links.new(lw.outputs["Facing"], edge.inputs[0])
+    level = node(nt, "ShaderNodeValue", (-200, -300))
+    mul = node(nt, "ShaderNodeMath", (0, -150), operation="MULTIPLY")
+    nt.links.new(edge.outputs[0], mul.inputs[0])
+    nt.links.new(level.outputs[0], mul.inputs[1])
+    em = node(nt, "ShaderNodeEmission", (200, 100))
+    em.inputs["Color"].default_value = (1.0, 0.45, 0.12, 1)
+    nt.links.new(mul.outputs[0], em.inputs["Strength"])
+    tr = node(nt, "ShaderNodeBsdfTransparent", (200, -100))
+    add = node(nt, "ShaderNodeAddShader", (400, 0))
+    nt.links.new(em.outputs[0], add.inputs[0])
+    nt.links.new(tr.outputs[0], add.inputs[1])
+    nt.links.new(add.outputs[0], out.inputs[0])
+    m.surface_render_method = "BLENDED"
+    return m, level.outputs[0]
+
+
 class Sun:
     def __init__(self):
         m, self.core = sun_material()
@@ -166,8 +196,25 @@ class Sun:
         self.lamp = lamp
         link(bpy.data.objects.new("Sunlight", lamp))
 
-    def update(self, frame, flare):
-        self.core.default_value = 7.0 + 14.0 * flare
+        self.energy = lamp.energy  # Planets scales it by the system's size
+        # the sun is white already, so a flare alone would not show: a meal
+        # (and 2026 waking) throws off a corona of orange fire, for a moment
+        m, self.gulp_glow = corona_material()
+        self.gulp = sphere("Gulp", 1.0, m, 48)
+        self.gulp.visible_shadow = False
+
+    def update(self, frame, flare, calm=1.0):
+        """Dim through the quiet years; a flare, a gulp and a little more
+        sun for every class it swallows."""
+        r, meal, light = TL.sun(frame)
+        meal *= calm
+        self.ob.scale = [r] * 3
+        self.core.default_value = (7.0 + 14.0 * max(flare, meal)) * light ** 3.5
+        self.lamp.energy = self.energy * (0.35 + 0.65 * light) * (1 + 0.6 * meal)
+        self.gulp.scale = [r * (1.05 + 0.9 * (1 - meal) ** 0.6)] * 3
+        self.gulp_glow.default_value = 9.0 * meal ** 1.5
+        self.gulp.hide_render = meal < 0.02
+        return r
 
 
 # ---------------------------------------------------------------- planets
@@ -282,11 +329,64 @@ def planet_material(k):
     return m, glow.outputs[0]
 
 
+RING = (1.4, 2.3)   # the ring, in radii of its planet
+RING_TILT = 0.47    # and how far it leans, as Saturn's does
+
+
+def planet_ring(k):
+    """A ring banded by the class's .ui: bright where its lines are long,
+    gaps where they are short."""
+    v = np.array(S.RING_BANDS, dtype=np.float32)
+    lo, hi = np.percentile(v, 10), np.percentile(v, 90)
+    v = np.clip((v - lo) / max(hi - lo, 1e-6), 0.0, 1.0) ** 1.5
+    img = bpy.data.images.new("Ring " + k, len(v), 1, float_buffer=True)
+    rgba = np.ones((len(v), 4), dtype=np.float32)
+    rgba[:, 0] = rgba[:, 1] = rgba[:, 2] = v
+    img.colorspace_settings.name = "Non-Color"
+    img.pixels.foreach_set(rgba.ravel())
+    img.update()
+    img.pack()
+    rgb = era(k)
+    m = bpy.data.materials.new("Ring " + k)
+    nt = m.node_tree
+    b = nt.nodes["Principled BSDF"]
+    tex = node(nt, "ShaderNodeTexImage", (-600, 0))
+    tex.image = img
+    tex.extension = "EXTEND"
+    tex.interpolation = "Closest"
+    nt.links.new(tex.outputs["Color"], b.inputs["Alpha"])
+    b.inputs["Base Color"].default_value = (*[min(c * 0.7 + 0.3, 1) for c in rgb], 1)
+    b.inputs["Roughness"].default_value = 0.8
+    b.inputs["Emission Color"].default_value = (*rgb, 1)
+    b.inputs["Emission Strength"].default_value = 0.6
+    m.surface_render_method = "BLENDED"
+    n = 192
+    verts, faces, uvs = [], [], []
+    for i in range(n):
+        a = 2 * math.pi * i / n
+        verts += [(r * math.cos(a), r * math.sin(a), 0.0) for r in RING]
+    for i in range(n):
+        j = (i + 1) % n
+        faces.append((2 * i, 2 * i + 1, 2 * j + 1, 2 * j))
+        uvs += [(0.0, 0.5), (1.0, 0.5), (1.0, 0.5), (0.0, 0.5)]
+    me = bpy.data.meshes.new("Ring " + k)
+    me.from_pydata(verts, [], faces)
+    uv = me.uv_layers.new(name="UVMap")
+    uv.data.foreach_set("uv", [c for p in uvs for c in p])
+    me.materials.append(m)
+    ob = link(bpy.data.objects.new("Ring " + k, me))
+    ob.visible_shadow = False
+    ob.rotation_euler = (RING_TILT, 0.0, 0.0)
+    return ob
+
+
 class Planet:
     def __init__(self, k, cam):
         self.k = k
         mat, self.glow = planet_material(k)
         self.ob = sphere("Planet " + k, 1.0, mat)
+        # the class with the largest .ui wears it as a ring
+        self.ring = planet_ring(k) if k == S.RINGED else None
         om, self.orbit_glow = glow_material("Orbit " + k, era(k), 0.0)
         self.orbit = ring_mesh("Orbit " + k, k, 0.022 / S.ORBIT[k], om)
         self.orbit.scale = [S.ORBIT[k]] * 3
@@ -314,8 +414,12 @@ class Planet:
         self.ob.scale = [max(r, 0.001)] * 3
         # each planet spins on its own tilted axis
         n = S.ORDER.index(k)
-        self.ob.rotation_euler = (0.25 * math.sin(n * 2.1), 0.0,
+        self.ob.rotation_euler = (RING_TILT if self.ring else 0.25 * math.sin(n * 2.1), 0.0,
                                   TL.t_of(frame) * (0.25 + 0.1 * math.sin(n)))
+        if self.ring:
+            self.ring.location = (x, y, z)
+            self.ring.scale = [max(r, 0.001)] * 3
+            self.ring.hide_render = hidden
         self.glow.default_value = 6.0 * TL.touched(k, frame)
         # the orbit appears once the planet has reached it
         drift = 1.0
@@ -338,7 +442,11 @@ class Planet:
         # outline as the camera sees it, so it never runs across its planet
         d = math.dist(cam_loc, (x, y, z))
         up = cam_rot @ Vector((0.0, 1.0, 0.0))
-        gap = r * 1.16 + 0.1 + 0.02 * d
+        top = 1.16
+        if self.ring:  # clear of the ring as well: its reach along screen-up
+            normal = Vector((0.0, -math.sin(RING_TILT), math.cos(RING_TILT)))
+            top = max(top, RING[1] * math.sqrt(max(1 - up.dot(normal) ** 2, 0.0)) + 0.06)
+        gap = r * top + 0.1 + 0.02 * d
         self.label.rotation_quaternion = cam_rot
         self.label.location = (x + up.x * gap, y + up.y * gap, z + up.z * gap)
         self.label.scale = [0.06 * d + 0.24] * 3
@@ -361,7 +469,7 @@ class Shockwaves:
             ob = ring_mesh(f"Wave {i}", None, 0.006, m)
             self.rings.append((ob, s))
 
-    def update(self, frame, calm=1.0):
+    def update(self, frame, calm=1.0, sun=1.0):
         live = [(frame - f0, name) for f0, name in self.rel if 0 <= frame - f0 < self.LIFE]
         live = live[-self.POOL:] if calm > 0 else []  # the newest, if more than the pool
         flare = 0.0
@@ -370,13 +478,78 @@ class Shockwaves:
                 age, name = live[i]
                 u = age / self.LIFE
                 big = "rc" not in name and "beta" not in name
-                ob.scale = [1.2 + 26 * u ** 0.7] * 3
+                ob.scale = [1.2 * sun + 26 * u ** 0.7] * 3
                 s.default_value = (4.0 if big else 2.0) * (1 - u) ** 2 * calm
                 ob.hide_render = False
                 flare = max(flare, (1 - u) ** 4 * (1.0 if big else 0.5))
             else:
                 ob.hide_render = True
         return flare * calm
+
+
+# ---------------------------------------------------------------- tests
+
+class Belt:
+    """The tests: a belt of rocks round the whole system, one for every
+    ROCK_LINES lines under tests/, in the colour of the year it was written.
+    One mesh; a rock that is not there yet is a point."""
+
+    def __init__(self):
+        import bmesh
+        from datetime import datetime
+        rng = np.random.default_rng(43547)
+        n = int(max(TL.ROCKS)) + 1
+        bm = bmesh.new()
+        bmesh.ops.create_icosphere(bm, subdivisions=1, radius=1.0)
+        base = np.array([v.co[:] for v in bm.verts], dtype=np.float32)
+        tris = np.array([[v.index for v in f.verts] for f in bm.faces])
+        bm.free()
+        nv = len(base)
+        size = 0.035 + 0.11 * rng.random(n) ** 3
+        a = rng.uniform(0, 2 * math.pi, n)
+        rad = TL.BELT + np.clip(rng.normal(0, 0.55, n), -1.4, 1.4)
+        self.centre = np.stack([rad * np.cos(a), rad * np.sin(a),
+                                rng.normal(0, 0.22, n)], axis=1).astype(np.float32)
+        # every rock its own lump: the vertices pushed in and out, squashed
+        lump = base[None] * rng.uniform(0.6, 1.25, (n, nv, 1)) * rng.uniform(0.6, 1.2, (n, 1, 3))
+        self.local = (lump * size[:, None, None]).astype(np.float32)
+        faces = (tris[None] + (np.arange(n) * nv)[:, None, None]).reshape(-1, 3)
+        me = bpy.data.meshes.new("Belt")
+        me.from_pydata((self.centre[:, None] + self.local).reshape(-1, 3).tolist(), [],
+                       faces.tolist())
+        col = me.color_attributes.new("Era", "FLOAT_COLOR", "POINT")
+        rgba = []
+        for i in range(n):
+            y = datetime.fromtimestamp(S.TIMES[TL.rock_born(min(i, n - 2))]).year
+            c = [c for y0, c in ERA if y >= y0][-1]
+            rgba += [(*[v * 0.55 + 0.3 for v in c], 1.0)] * nv
+        col.data.foreach_set("color", np.array(rgba, dtype=np.float32).ravel())
+        m = bpy.data.materials.new("Belt")
+        nt = m.node_tree
+        b = nt.nodes["Principled BSDF"]
+        b.inputs["Roughness"].default_value = 0.9
+        vc = node(nt, "ShaderNodeVertexColor", (-300, 0), layer_name="Era")
+        nt.links.new(vc.outputs["Color"], b.inputs["Base Color"])
+        nt.links.new(vc.outputs["Color"], b.inputs["Emission Color"])
+        self.glow = b.inputs["Emission Strength"]
+        me.materials.append(m)
+        self.me = me
+        self.ob = link(bpy.data.objects.new("Belt", me))
+        self.ob.visible_shadow = False
+        self.n = n
+
+    def update(self, frame):
+        have = TL.rocks(frame)
+        s = np.clip(have - np.arange(self.n), 0.0, 1.0).astype(np.float32)
+        co = self.centre[:, None] + self.local * s[:, None, None]
+        self.me.vertices.foreach_set("co", co.ravel())
+        self.me.update()
+        self.ob.rotation_euler = (0.0, 0.0, TL.t_of(frame) * TL.SPEED
+                                  * (S.ORBIT[S.ORDER[0]] / TL.BELT) ** 1.5)
+        # it glints while tests are being written
+        new = have - TL.rocks(frame - 6)
+        self.glow.default_value = 0.25 + 1.5 * min(new / 6.0, 1.0)
+        self.ob.hide_render = have < 0.01
 
 
 # ---------------------------------------------------------------- the system
@@ -401,11 +574,16 @@ class Planets:
         self.planets = sorted((Planet(k, cam) for k in S.ORDER),
                               key=lambda p: (p.k != "mainwindow", -final[p.k]))
         self.waves = Shockwaves()
+        self.belt = Belt()
         self.liquid = Liquid(self.planets)
         self.bodies = bpy.data.collections.new("Planet bodies")
         for p in self.planets:
             self.bodies.objects.link(p.ob)
+            if p.ring:
+                self.bodies.objects.link(p.ring)
+        self.bodies.objects.link(self.belt.ob)
         self.sun.lamp.energy *= scale * scale
+        self.sun.energy = self.sun.lamp.energy
         self.sun.lamp.shadow_soft_size *= scale
         lamp_ob = bpy.data.objects["Sunlight"]
         lamp_ob.light_linking.receiver_collection = self.bodies
@@ -458,8 +636,9 @@ class Planets:
         # the camera's turn (with its tracking and roll), in the system's frame
         seen = self.cam.evaluated_get(bpy.context.evaluated_depsgraph_get()).matrix_world
         rot = self.root.matrix_world.to_quaternion().inverted() @ seen.to_quaternion()
-        flare = self.waves.update(f, calm)
-        self.sun.update(f, flare)
+        flare = self.waves.update(f, calm, TL.sun(f)[0])
+        self.sun.update(f, flare, calm)
+        self.belt.update(f)
         for p in self.planets:
             p.update(f, cam, rot, labels)
         self.declutter(seen, card)
