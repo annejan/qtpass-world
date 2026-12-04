@@ -572,8 +572,10 @@ class Searchlights:
 
 
 class Fuzzers:
-    """One mast per fuzz target, on the next free blocks: a column of cells
-    that never settle, a new random colour in each every other frame."""
+    """One mast per fuzz target, on the next free blocks at the edge of town:
+    a column of cells that never settle, a new random colour in each every
+    other frame (of the film, so they keep flickering when the world's clock
+    stands still)."""
     H, LEVEL, W = 14.0, 0.35, 0.5
 
     def __init__(self, cells):
@@ -643,12 +645,14 @@ class Fuzzers:
             sign = add_text("fuzz " + name, (x, y - hw - 0.05, self.H + 0.2), 0.42, sign_mat)
             self.masts.append((name, ob, core, sign))
 
-    def update(self, frame):
+    def update(self, frame, film=None):
+        """frame: the world's frame; film: the film's (the noise ticks on it)."""
         live = TL.fuzz_at(TL.date_at(frame))
         born = TL.frame_of_date(TL.FUZZ_BORN)
         up = min(max((frame - born) / 36, 0.0), 1.0)
         up = up * up * (3 - 2 * up)
-        self.tick.outputs[0].default_value = frame // 2
+        tick = frame if film is None else film
+        self.tick.outputs[0].default_value = int(tick) // 2
         self.gain.outputs[0].default_value = 14.0 * (1 + 2 * max(0, 1 - (frame - born) / 60))
         for name, ob, core, sign in self.masts:
             on = name in live and up > 0
@@ -897,12 +901,13 @@ class City:
             bpy.context.scene.collection.objects.unlink(ob)
             link(ob)
 
-    def update(self, f, calm=1.0, sweep=None):
+    def update(self, f, calm=1.0, sweep=None, film=None):
+        """f: the world's frame; film: the film's, for what flickers in real time."""
         t = TL.t_of(f)
         for tw in self.towers:
             tw.update(f)
         self.beams.update(f, sweep)
-        self.fuzzers.update(f)
+        self.fuzzers.update(f, film)
         self.fireworks.update(f, calm)
         self.traffic.update(f)
         # the streets light up with the city

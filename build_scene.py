@@ -621,7 +621,7 @@ class World:
         s = bpy.context.scene
         self.timeline.set(w)   # keyed lamps and fades, at the world's frame (the scene's is the film's)
         self.canyon.update(w, v.get("releases", True))
-        self.city.update(w, v["calm"], v["sweep"])
+        self.city.update(w, v["calm"], v["sweep"], film=f)
         self.planets.update(w, v["cam"], v.get("labels", 1.0), v["calm"], v["card"])
         st = self.canyon.wall_front(w)
         tc = v["credits"]   # seconds into the credits, or -1
