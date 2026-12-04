@@ -73,14 +73,25 @@ def glow_material(name, rgb, strength, blended=True):
 
 
 def sphere(name, radius, mat, segments=48):
-    me = bpy.data.meshes.new(name)
     import bmesh
     bm = bmesh.new()
-    bm.loops.layers.uv.new("UVMap")
+    uvl = bm.loops.layers.uv.new("UVMap")
     bmesh.ops.create_uvsphere(bm, u_segments=segments, v_segments=segments // 2,
                               radius=radius, calc_uvs=True)
-    bm.to_mesh(me)
+    # the same mesh in every session: create_uvsphere's points come in one order, but its faces in another each
+    # time, and its edges either way round; a blended sphere (the gulp's corona) is drawn, and fingerprinted, in
+    # that order, so the faces are sorted (each by its three lowest points, which no two share) and the mesh made
+    # from them, its edges worked out from the faces
+    bm.verts.index_update()
+    n = len(bm.verts)
+    bm.faces.sort(key=lambda f: (lambda i: (i[0] * n + i[1]) * n + i[2])(sorted(v.index for v in f.verts)))
+    verts = [v.co[:] for v in bm.verts]
+    faces = [[v.index for v in f.verts] for f in bm.faces]
+    uvs = [c for f in bm.faces for lp in f.loops for c in lp[uvl].uv]
     bm.free()
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(verts, [], faces)
+    me.uv_layers.new(name="UVMap").data.foreach_set("uv", uvs)
     for p in me.polygons:
         p.use_smooth = True
     me.materials.append(mat)
