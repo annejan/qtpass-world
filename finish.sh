@@ -31,6 +31,11 @@ while read -r png t0 dur out_at; do
   f+="fade=t=out:st=$out_at:d=0.9:alpha=1,setpts=PTS+$t0/TB[c$n];"
   f+="[v$((n - 1))][c$n]overlay=eof_action=pass:format=gbrp[v$n];"
 done < "$cards/cards.txt"
+# the commit log, lower left, while the planets are on screen: one strip per frame
+read -r log lx ly < "$cards/log.txt"
+n=$((n + 1))
+inputs+=(-framerate 24 -start_number 1 -i "$log")
+f+="[v$((n - 1))][$n:v]overlay=x=$lx:y=$ly:eof_action=pass:format=gbrp[v$n];"
 f+="[v$n]format=yuv420p[v]"
 maps=(-map "[v]")
 if [ -f "$audio" ]; then

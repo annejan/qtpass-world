@@ -54,6 +54,8 @@ KEYS = [
     (97, ts("2026-05-20")),                             # another 140 in four days
     (101, ts("2026-09-12")),                            # a quiet summer
     (121, ts("2026-09-25")),                            # September
+    (124.5, ts("2026-11-08")),                          # fuzzers, rc2, rc3
+    (129.5, ts("2026-11-30")),                          # November: 369 tests, rc4
     (131, NOW),
     (SECONDS, NOW),                                     # the present
 ]

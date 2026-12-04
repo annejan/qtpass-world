@@ -964,7 +964,7 @@ class Embossed:
     down: letters that follow the cliff's relief and wear down with it.
     Each one glows as it is struck, then cools to stone."""
     EXTRUDE = 0.05
-    LEVELS = (0.5, 0.28, 0.72)  # of the wall's height; neighbours alternate
+    LEVELS = (0.5, 0.28, 0.72, 0.16, 0.86)  # of the wall's height
 
     def __init__(self, wall):
         self.wall = wall
@@ -972,6 +972,7 @@ class Embossed:
         font = bpy.data.fonts.load(LATO.replace("Light", "Regular"),
                                    check_existing=True)
         dg = bpy.context.evaluated_depsgraph_get()
+        placed = []  # (x from, x to, level) of the names so far
         for i, t in enumerate(TAGS):
             cu = bpy.data.curves.new("emboss", "FONT")
             cu.body, cu.size, cu.font = t["name"], 1.0, font
@@ -996,14 +997,22 @@ class Embossed:
                 em.keyframe_insert("default_value", frame=f)
             me.materials.append(m)
             ob = link(bpy.data.objects.new(me.name, me))
-            level = self.LEVELS[i % 3]
+            # off the molten front itself, onto rock that has set
+            x = min(t["x"], XK[-1] - 0.8)
+            # the first level clear of the names before it (at their widest,
+            # 0.8 m type); the CVE's words keep the one under them
+            span = (x - 0.25 * 0.8 + float(local[:, 0].min()) * 0.8 - 0.3, x)
+            taken = {lv for x0, x1, lv in placed if x0 < span[1] and span[0] < x1}
+            level = next((lv for lv in self.LEVELS if lv not in taken), self.LEVELS[i % 3])
             if abs(t["x"] - TL.X(CVE_DAY)) < 2.5:
                 level = 0.2  # under the CVE's words on the wall
-            self.items.append((ob, local, t["x"], f0, level))
+            placed.append((span[0], span[1], level))
+            self.items.append((ob, local, x, f0, level))
 
     def update(self, st, frame):
         _, hi, _, kc, _ = st
         top = hi[-1]
+        boxes = []  # (x from, x to, z from, z to) of the names placed so far
         for ob, local, x, f0, level in self.items:
             a = frame - f0
             ob.hide_render = ob.hide_viewport = a < 0
@@ -1014,7 +1023,17 @@ class Embossed:
             wx = XK[k1] - 0.25 * size + local[:, 0] * size
             k = np.clip(np.searchsorted(XK, wx), 0, k1)
             span = top[k.min():k1 + 1]
-            z = max(float(span.min()) * level - 0.35 * size, 0.02) + local[:, 1] * size
+            z0 = max(float(span.min()) * level - 0.35 * size, 0.02)
+            # a name never lies over another: up past any it would touch
+            x0, x1 = float(wx.min()), float(wx.max())
+            h = float(local[:, 1].max()) * size
+            for _ in range(len(boxes)):
+                hit = [b for b in boxes if b[0] < x1 and x0 < b[1] and b[2] < z0 + h and z0 < b[3]]
+                if not hit:
+                    break
+                z0 = max(b[3] for b in hit) + 0.15 * size
+            boxes.append((x0, x1, z0 - 0.15 * size, z0 + h))
+            z = z0 + local[:, 1] * size
             y = np.zeros(len(wx))
             for kk in np.unique(k):
                 sel = k == kk

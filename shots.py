@@ -192,10 +192,22 @@ SHOTS = [
      {"exposure": 0.5}),
     # the past, rewritten: looking back west from beyond the front, the
     # high-water line hanging over the worn ridge
-    linear(121.5, 131.0, "canyon", [
+    linear(121.5, 124.5, "canyon", [
         (121.5, ("c+16", -20.0, 9.0), ("c-33", 0, 2.0), 28, 0),
-        (131.0, ("c+19", -17.0, 11.0), ("c-33", 0, 2.0), 28, 0)],
+        (124.5, ("c+17", -19.0, 9.6), ("c-33", 0, 2.0), 28, 0)],
      {"exposure": -0.2}),
+    # October and November: the fuzzers' masts at the edge of town flicker
+    # with noise, and 360 more tests come in
+    linear(124.5, 128.0, "city", [
+        (124.5, (-10.0, -20.0, 2.0), (-30.0, 25.0, 8.0), 24, 0),
+        (128.0, (-13.0, -18.5, 2.8), (-30.0, 25.0, 10.0), 24, 0)],
+     {"hand": 0.02}),
+    # 30 November: v2.0.0-rc4 is struck into the face, over the green of
+    # the tests that hold the newest rock
+    linear(128.0, 131.0, "canyon", [
+        (128.0, ("c+2.5", -19.0, 5.5), ("c-2.5", 0, 5.0), 32, 0),
+        (131.0, ("c+1.5", -17.0, 6.0), ("c-2.5", 0, 5.2), 32, 0)],
+     {"exposure": -0.2, "hand": 0.01}),
     # today: the opening ran time back; now all twelve years build up once
     # more in one take, the camera arcing round the world, and land on today
     timed(12.0, [(0.0, 0.0), (1.0, 1.5), (8.0, 128.0), (9.2, 131.6), (12.0, 134.0)], "world", [
@@ -397,6 +409,7 @@ def camera(frame):
         "world": wf,
         "calm": calm(frame),
         "card": card_at(t),
+        "log": log_at(t),
         "sweep": _SWEEP[min(max(int(frame), 1), FILM_FRAMES + 1)],
     }
 
@@ -445,7 +458,14 @@ def stats():
         "split": NUMBER.get(len(split), len(split)),
         "september": tests_at("2026-09-22T21:00") - tests_at("2026-09-13T21:00"),
         "burst": burst[0], "burst_minutes": math.ceil(burst[1] / 60),
+        "fuzz": len(TESTS.FUZZ), "driven": TESTS.DRIVEN, "rows": TESTS.DATA_ROWS,
+        "november": tests_at("2026-11-30T23:59") - tests_at("2026-10-31T23:59"),
     })
+    kinds = {k["kind"]: k for k in CANYON.DATA.get("legend", [])}
+    st["test_lines"] = kinds["tests"]["lines"]
+    st["source_lines"] = kinds["source"]["lines"]
+    st["legend"] = [(tuple(int(255 * v) for v in k["rgb"]), k["name"])
+                    for k in kinds.values()]
     return st
 
 
@@ -465,7 +485,7 @@ def cards():
          "the first test, committed as “LOL wut, also how do I link ..”"),
         (44.5, 51.6, "22 December 2017",
          "predictable passwords reported; v1.2.1 fixes it on 4 January 2018"),
-        (53.2, 57.0, "March 2018", "datahelpers splits in two; FileContent is born"),
+        (53.2, 57.0, "March 2018", "datahelpers splits in three, and the sun eats what is left"),
         (57.3, 62.3, "September 2018",
          "QtPass splits off MainWindow: “It compiles, ship it . .”"),
         (62.8, 69.0, "2019 – 2025",
@@ -478,8 +498,11 @@ def cards():
         (96.2, 101.3, "May", "another 140 tests in four days"),
         (101.8, 107.2, "September", f"{s['september']:,} tests in nine days"),
         (107.7, 112.3, "16 – 17 September", f"{s['split']} classes split off in two days"),
-        (121.8, 130.6, "the past, rewritten",
-         f"{s['replaced_pct']}% of the code from before 2026, replaced this year"),
+        (121.8, 124.3, "the past, rewritten",
+         f"{s['replaced_pct']}% of what was written before 2026, replaced this year"),
+        (124.8, 127.8, "October – November",
+         f"{s['fuzz']} fuzzers throw noise at the parsers · {s['november']} new tests"),
+        (128.3, 130.8, "held by tests", s["legend"]),
     ]
     out = [(0.4, 6.9, "centre", "QtPass",
             "twelve years of a password manager: history as rock, tests as a city, "
@@ -510,7 +533,44 @@ def card_at(t):
     global _CARDS
     if _CARDS is None:
         # widths as cards.py sets them: Lato at 7.5 % and 4.2 % of a 2.39:1 frame
-        _CARDS = [(c[0], c[1], 2 * (0.06 + max(0.019 * len(c[3]), 0.0102 * len(c[4]))) - 1)
+        def small(x):  # a legend: its names, chips and gaps
+            return len(x) if isinstance(x, str) else sum(len(n) + 3 for _, n in x)
+        _CARDS = [(c[0], c[1], 2 * (0.06 + max(0.019 * len(c[3]), 0.0102 * small(c[4]))) - 1)
                   for c in cards() if c[2] == "lower"]
     return max([(min(max(min(t - a, b - t) / 0.9, 0.0), 1.0), x) for a, b, x in _CARDS],
                default=(0.0, -1.0))
+
+
+# ---------------------------------------------------------------- the log
+# What the commit behind every split and every death said, scrolling in the
+# lower left corner (cards.py draws it): only while the planets are on
+# screen, and only in shots that play the world at its own pace.
+
+LOG_ROWS = 4      # lines on screen at once
+LOG_LIFE = 5.5    # seconds a line stays
+_LOG = None
+
+
+def log_rows():
+    """(film second, shot index, head, message) of every line of the log."""
+    global _LOG
+    if _LOG is None:
+        from planets import timeline as PL
+
+        def sky(t):
+            sh = SHOTS[shot_index(t)]
+            return (sh["space"] == "planets" or ":" in sh["space"]) and not sh["opts"].get("quiet")
+
+        _LOG = sorted((tf, shot_index(tf), head, msg) for f, head, msg in PL.log()
+                      for tf in film_times(C.t_of(f)) if sky(tf))
+    return _LOG
+
+
+def log_at(t):
+    """0..1: how much of the log is on screen at film second t; the planets'
+    names keep out of its corner."""
+    here = shot_index(t)
+    end = STARTS[here] + SHOTS[here]["dur"]
+    return max([min(max(min(t - tf, LOG_LIFE - (t - tf), end - t) / 0.35, 0.0), 1.0)
+                for tf, s, _, _ in log_rows() if s == here and 0 <= t - tf < LOG_LIFE],
+               default=0.0)

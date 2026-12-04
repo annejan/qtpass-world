@@ -5,13 +5,19 @@ Watch the film (4K, 3:12): <https://youtu.be/R2otmal-P-A>
 Three films about [QtPass](https://qtpass.org) as one place, on one clock.
 The history is a canyon wall
 ([qtpass-strata](https://github.com/annejan/qtpass-strata)): every month of
-code is a layer of rock, laid down by a glowing front and worn away as later
-work replaces it. The tests are a city on the plain in front of it
+what was written is a layer of rock, laid down by a glowing front and worn
+away as later work replaces it: code in the sandstone of its year, tests as
+green malachite on top, forms, build files and docs a tint in between, and
+every release raised out of the face as it is struck. The tests are a city on the plain in front of it
 ([qtpass-city](https://github.com/annejan/qtpass-city)): every suite a tower,
-every test a window that lights up as it lands. The classes are a solar
+every test a window that lights up as it lands, a data-driven test a bay of
+small panes (one per row of data), and every fuzz target a mast at the edge
+of town that flickers with noise. The classes are a solar
 system in the sky above ([qtpass-orbits](https://github.com/annejan/qtpass-orbits)):
 every class a planet, split-off classes born as moons of the class they came
-from.
+from, deleted classes swallowed by the sun, and the tests a belt of rocks
+round the system. A log in the corner says what the commit behind every split
+and every deletion said.
 
 All three read the date from the same clock, so a release flares in the rock,
 over the town and round the sun at once, and September 2026 hits all three in
@@ -48,9 +54,9 @@ blender -b --factory-startup -P build_scene.py -- --stills 73,2809 --pct 25
 ```
 
 The data of each part is regenerated as in its own repository (see the
-pipelines there); `canyon/prep.py`, `city/count_tests.py` and
-`planets/count_files.py` are the counting scripts. All three are counted at
-QtPass `acce8abde` (10 November 2026).
+pipelines there); `canyon/kinds.py`, `canyon/prep.py`,
+`city/count_tests.py` and `planets/count_files.py` are the counting scripts.
+All three are counted at QtPass `32cfa6ccb` (4 December 2026).
 
 4620 frames at 24 fps (3:12), 3840x1608 (2.39:1) at 100 %.
 

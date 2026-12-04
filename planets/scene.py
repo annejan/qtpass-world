@@ -592,10 +592,11 @@ class Planets:
                 ob.parent = self.root
         self.labels = 1.0
 
-    def declutter(self, seen, card):
+    def declutter(self, seen, card, log=0.0):
         """Names give way on screen: to the frame's edge, to the chapter
         card's corner while one is up (card: how much of it, and how far
-        right it reaches), and to the names of bigger classes. Every step
+        right it reaches), to the commit log's corner (log: how much of
+        it), and to the names of bigger classes. Every step
         is gradual, so nothing pops."""
         cd = self.cam.data
         k0 = cd.lens / (cd.sensor_width / 2)
@@ -619,6 +620,9 @@ class Planets:
             # middle, y down to a quarter of the height
             inside = min(right + 0.03 - (x - hw), (y + hh) - (top - 0.27 * 2 * top))
             f *= 1 - strength * min(max(inside / 0.04, 0.0), 1.0)
+            # the log stands bottom left: x to 0.52, y up to 0.3 of the height
+            inside = min(0.55 - (x - hw), (-top + 0.3 * 2 * top) - (y - hh))
+            f *= 1 - log * min(max(inside / 0.04, 0.0), 1.0)
             for x2, y2, hw2, hh2, f2 in boxes:
                 over = min(hw + hw2 - abs(x - x2), hh + hh2 - abs(y - y2))
                 f *= 1 - f2 * min(max(over / hh, 0.0), 1.0)
@@ -630,7 +634,7 @@ class Planets:
         """A world point in the system's own coordinates."""
         return tuple(self.root.matrix_world.inverted() @ Vector(p))
 
-    def update(self, f, cam_world, labels=1.0, calm=1.0, card=(0.0, -1.0)):
+    def update(self, f, cam_world, labels=1.0, calm=1.0, card=(0.0, -1.0), log=0.0):
         bpy.context.view_layer.update()
         cam = self.local(cam_world)
         # the camera's turn (with its tracking and roll), in the system's frame
@@ -641,6 +645,6 @@ class Planets:
         self.belt.update(f)
         for p in self.planets:
             p.update(f, cam, rot, labels)
-        self.declutter(seen, card)
+        self.declutter(seen, card, log)
         if os.environ.get("LIQUID", "1") != "0":
             self.liquid.update()  # planets that touch run together

@@ -278,6 +278,15 @@ for ch in range(2):
     hum = lowpass(rng.standard_normal(N), 160, 3) * 3 + 0.25 * np.sin(2 * np.pi * (55 + ch * 0.3) * T)
     STEMS["city"][:, ch] += hum * (0.01 + 0.07 * size) * TAIL
 
+# the fuzzers' masts: a soft digital chatter while they stand, a new
+# grain of noise every other frame, as their cells change colour
+FUZZ_SEC = C.sec_of_date(CITY.FUZZ_BORN)
+masts = per_world_second(lambda w: min(max((w - FUZZ_SEC) / 1.5, 0.0), 1.0))
+hold = np.repeat(rng.uniform(-1, 1, N // (SR // 12) + 2), SR // 12)[:N]
+for ch in range(2):
+    grain = bandpass(rng.standard_normal(N), 2500, 7000) * (0.5 + 0.5 * np.roll(hold, ch * 997))
+    STEMS["city"][:, ch] += grain * masts * 0.006 * TAIL
+
 PENTA_T = [62, 64, 66, 69, 71, 74, 76, 78, 81, 83, 86]
 events = CITY.lit_events()
 per_sec = np.zeros(C.SECONDS + 1)
@@ -339,6 +348,48 @@ for k, f in PLANETS.DEATH.items():
     fr = 330 * np.exp(-tf * 1.2)
     g = np.sin(2 * np.pi * np.cumsum(fr) / SR) * np.exp(-tf * 1.0) * (1 - np.exp(-tf * 40))
     add("planets", C.t_of(f), g, 0.5 + 0.35 * np.sin(S.PHASE[k]), 0.06)
+
+# The quiet years: a clock that tocks once for every New Year that goes by.
+# (The town's night crickets already sing through them, so no second set
+# here; and no boom when 2026 wakes, the film's one boom is the peak: a
+# chord of bells instead.)
+tk = np.arange(int(0.25 * SR)) / SR
+for n, (f, year) in enumerate(PLANETS.YEARS):
+    f0 = 620 if n % 2 else 830
+    tock = (np.sin(2 * np.pi * f0 * tk) + 0.5 * np.sin(2 * np.pi * f0 * 2.7 * tk)) * np.exp(-tk * 45)
+    add("planets", C.t_of(f), tock * (1 - np.exp(-tk * 2000)), 0.42 + 0.16 * (n % 2), 0.12)
+WAKE = C.t_of(PLANETS.WAKE)
+for note, pan in ((62, 0.4), (69, 0.6), (74, 0.5), (78, 0.45)):
+    bell("planets", WAKE + rnd.uniform(0, 0.03), hz(note), 0.05, pan, decay=4)
+
+# A gulp when the sun swallows a fallen class, and a burp after the biggest meal.
+BIGGEST = max(n for _, n, _ in PLANETS.MEALS)
+for f, n, k in PLANETS.MEALS:
+    t = C.t_of(f)
+    Lg = int(0.3 * SR)
+    tg_ = np.arange(Lg) / SR
+    # the pitch drops down the throat, then pops back up
+    fr = np.where(tg_ < 0.17, 190 * np.exp(-tg_ * 6), 70 + 2600 * np.clip(tg_ - 0.17, 0, None) ** 1.2)
+    ph = 2 * np.pi * np.cumsum(fr) / SR
+    env = (np.sin(np.pi * np.clip(tg_ / 0.17, 0, 1)) ** 0.7
+           + (tg_ > 0.17) * np.sin(np.pi * np.clip((tg_ - 0.17) / 0.13, 0, 1)))
+    add("planets", t, (np.sin(ph) + 0.35 * np.sin(2 * ph)) * env, 0.5, 0.28 + 0.12 * n / BIGGEST)
+    if n == BIGGEST:
+        Lu = int(0.55 * SR)
+        tu = np.arange(Lu) / SR
+        f0 = 58 - 14 * tu / 0.55 + 3 * np.sin(2 * np.pi * 9 * tu)
+        saw = signal.sawtooth(2 * np.pi * np.cumsum(f0) / SR)
+        add("planets", t + 0.9, bandpass(saw, 350, 1100) * np.sin(np.pi * tu / 0.55) ** 0.6, 0.5, 0.16)
+
+# A pebble for every rock of tests as it joins the belt.
+rocks = [f for f in range(2, C.FRAMES + 1)
+         for _ in range(int(PLANETS.ROCKS[f]) - int(PLANETS.ROCKS[f - 1]))]
+rock_sec = np.bincount([int(C.t_of(f)) for f in rocks], minlength=C.SECONDS + 2)
+tpb = np.arange(int(0.05 * SR)) / SR
+for f in rocks:
+    t = C.t_of(f) + rnd.uniform(0, 1 / C.FPS)
+    g = np.sin(2 * np.pi * rnd.uniform(900, 2200) * tpb) * np.exp(-tpb * 160) * (1 - np.exp(-tpb * 4000))
+    add("planets", t, g, rnd.uniform(0.1, 0.9), 0.06 / np.sqrt(max(rock_sec[int(t)], 1)))
 
 # a faint high shimmer: space
 space = bandpass(rng.standard_normal(N), 5000, 11000)

@@ -50,7 +50,7 @@ def card(w, h, layout, big, small):
     sf = ImageFont.truetype(SMALL_FACE, ssize)
     btrack = bsize * (0.03 if centre else 0.02)
     strack = ssize * 0.1
-    lines = small.split("\n")
+    lines = small.split("\n") if isinstance(small, str) else []
     if centre:
         lh = int(h * (0.13 if low else 0.2))
         top = int(h * (0.49 if low else 0.15))
@@ -66,6 +66,13 @@ def card(w, h, layout, big, small):
     for i, line in enumerate(lines):
         sx = (w - width_of(d, line, sf, strack)) / 2 if centre else bx + int(bsize * 0.04)
         tracked(d, (sx, sy + i * int(ssize * 1.6)), line, sf, strack)
+    if not isinstance(small, str):  # a legend: a chip of each rock and its name
+        sx = bx + int(bsize * 0.04)
+        for rgb, name in small:
+            box = (sx, sy + ssize * 0.22, sx + ssize * 0.9, sy + ssize * 1.12)
+            d.rounded_rectangle(box, ssize * 0.15, fill=rgb + (255,), outline=INK)
+            sx += ssize * 1.3
+            sx += tracked(d, (sx, sy), name, sf, strack) + ssize * 1.4
     # under the type: a wide soft shade, so it reads over bright picture
     # too, and a tight shadow for the edge
     alpha = img.getchannel("A")
@@ -91,12 +98,80 @@ def translated(cards):
     # thousands with a no-break space, as most of Europe writes them
     fill = {k: f"{v:,}".replace(",", "\u00a0") if isinstance(v, int) else v
             for k, v in shots.stats().items()}
-    return [(t0, t1, layout, big.format(**fill), small.format(**fill))
+    return [(t0, t1, layout, big.format(**fill),
+             small.format(**fill) if isinstance(small, str) else small)
             for (t0, t1, layout, _, _), (big, small) in zip(cards, words)]
+
+# ---------------------------------------------------------------- the log
+# shots.log_rows() says what scrolls in the lower left corner, and when.
+LOG_ROWS, LOG_LIFE = shots.LOG_ROWS, shots.LOG_LIFE
+
+
+def log_row(w, lh, size, head, msg):
+    """One line of the log: who split off whom, and what the commit said."""
+    img = Image.new("RGBA", (w, lh), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    hf = ImageFont.truetype(SMALL_FACE, size)
+    mf = ImageFont.truetype(BIG_FACE, size)
+    y = (lh - size) // 2 - int(size * 0.12)
+    d.text((0, y), head, font=hf, fill=INK)
+    x = d.textlength(head, font=hf) + size * 0.8
+    if msg:
+        if x + d.textlength(msg, font=mf) > w:
+            while msg and x + d.textlength(msg + "…”", font=mf) > w:
+                msg = msg[:-1]
+            msg = msg.rstrip() + "…”"
+        d.text((x, y), msg, font=mf, fill=(*INK[:3], 190))
+    alpha = img.getchannel("A").filter(ImageFilter.GaussianBlur(size * 0.18))
+    shadow = Image.new("RGBA", (w, lh), (0, 0, 0, 0))
+    shadow.putalpha(alpha.point(lambda v: int(v * 0.6)))
+    return Image.alpha_composite(shadow, img)
+
+
+def log_strips(w, h, out):
+    """One strip per film frame; a new line comes in at the bottom and
+    pushes the older ones up and out. A cut away from the planets takes the
+    log with it."""
+    import clock as C
+
+    fps = C.FPS
+    lh, size = int(h * 0.044), int(h * 0.027)
+    sw, sh_ = int(w * 0.7), lh * (LOG_ROWS + 1)
+    rows = [(tf, s, log_row(sw, lh, size, head, msg)) for tf, s, head, msg in shots.log_rows()]
+
+    def ease(u):
+        u = min(max(u, 0.0), 1.0)
+        return u * u * (3 - 2 * u)
+
+    blank = Image.new("RGBA", (sw, sh_), (0, 0, 0, 0))
+    for frame in range(1, shots.FILM_FRAMES + 1):
+        t = C.t_of(frame)
+        here = shots.shot_index(t)
+        live = [(n, tf, img) for n, (tf, s, img) in enumerate(rows)
+                if s == here and 0 <= t - tf < LOG_LIFE]
+        if not live:
+            blank.save(f"{out}/log_{frame:04d}.png", compress_level=1)
+            continue
+        strip = blank.copy()
+        end = shots.STARTS[here] + shots.SHOTS[here]["dur"]
+        for n, tf, img in live:
+            later = [g for g, s, _ in rows[n + 1:] if s == here and g <= t]
+            up = sum(ease((t - g) / 0.3) for g in later)
+            a = (ease((t - tf) / 0.35) * ease(LOG_LIFE - (t - tf)) * ease(LOG_ROWS - up)
+                 * (1 - 0.15 * min(up, 3)) * ease((end - t) / 0.3))
+            if a <= 0.01:
+                continue
+            row = img.copy()
+            row.putalpha(img.getchannel("A").point(lambda v, a=a: int(v * a)))
+            strip.alpha_composite(row, (0, int(sh_ - lh * (1 + up))))
+        strip.save(f"{out}/log_{frame:04d}.png", compress_level=1)
+    open(f"{out}/log.txt", "w").write(
+        f"{out}/log_%04d.png {int(w * 0.06)} {h - int(h * 0.075) - sh_}\n")
 
 
 def main():
     w, h, out = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3]
+    log_strips(w, h, out)
     lines = []
     for i, (t0, t1, layout, big, small) in enumerate(translated(CARDS)):
         path = f"{out}/card_{i:02d}.png"
