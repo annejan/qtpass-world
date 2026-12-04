@@ -1,4 +1,64 @@
-# QtPass 2.0, the party
+# QtPass world
+
+Films about [QtPass](https://qtpass.org), counted from its git history and
+made in one world: the canyon of its history, the city of its tests in front
+of it and the solar system of its classes in the sky above, all on one clock.
+Two films render from here now, on the same parts and the same engine:
+
+- **QtPass, one world** (`films/world/`, 3:12, 3840x1608): the three as one
+  place. Watch it (4K): <https://youtu.be/R2otmal-P-A>
+- **QtPass 2.0, the party** (`films/party/`, 2:23, 4320x2160): everyone who
+  made QtPass, as the stars over that world, for its 2.0 release
+
+## The films
+
+Films about [QtPass](https://qtpass.org), each counted from its git history:
+
+- [QtPass strata](https://github.com/annejan/qtpass-strata): the history as a
+  canyon wall. Film: <https://youtu.be/1SwmYHVMlYA>
+- [QtPass city](https://github.com/annejan/qtpass-city): the tests as a city
+  at night. Film: <https://youtu.be/ubEiNRO2dns> (with Ukrainian titles:
+  <https://youtu.be/_q3vvii42FE>)
+- [QtPass orbits](https://github.com/annejan/qtpass-orbits): the classes as a
+  solar system. Film: <https://youtu.be/g7piAI_qoxE>
+- [QtPass, one world](https://github.com/annejan/qtpass-world): the three as
+  one place, on one clock. Film: <https://youtu.be/R2otmal-P-A>
+- QtPass 2.0, the party: everyone who made QtPass, as stars over that world.
+  It is coming with QtPass 2.0, made here.
+
+qtpass-world is becoming the home of all of them. The one-world film and the
+party render from this repository, on shared parts: each film is a folder of
+its own under `films/` (`films/world/`, `films/party/`) on one engine. After
+QtPass 2.0 the three single films move in too (`films/strata/`,
+`films/city/`, `films/orbits/`), made again on the same engine.
+
+## QtPass, one world
+
+Three films about [QtPass](https://qtpass.org) as one place, on one clock.
+The history is a canyon wall
+([qtpass-strata](https://github.com/annejan/qtpass-strata)): every month of
+what was written is a layer of rock, laid down by a glowing front and worn
+away as later work replaces it: code in the sandstone of its year, tests as
+green malachite on top, forms, build files and docs a tint in between, and
+every release raised out of the face as it is struck. The tests are a city on the plain in front of it
+([qtpass-city](https://github.com/annejan/qtpass-city)): every suite a tower,
+every test a window that lights up as it lands, a data-driven test a bay of
+small panes (one per row of data), and every fuzz target a mast at the edge
+of town that flickers with noise. The classes are a solar
+system in the sky above ([qtpass-orbits](https://github.com/annejan/qtpass-orbits)):
+every class a planet, split-off classes born as moons of the class they came
+from, deleted classes swallowed by the sun, and the tests a belt of rocks
+round the system. A log in the corner says what the commit behind every split
+and every deletion said.
+
+All three read the date from the same clock, so a release flares in the rock,
+over the town and round the sun at once, and September 2026 hits all three in
+the same frames. The film cuts between them and to wide shots of the whole
+world, and keeps its own time: it opens on the finished world and runs
+twelve years back to the first commit, sees 22 September three times over,
+and all but stops the clock on the peak while the camera moves on.
+
+## QtPass 2.0, the party
 
 A film about who made [QtPass](https://qtpass.org), for its 2.0 release: all
 158 people who wrote, fixed or translated it, the 206 more who opened an issue,
@@ -108,7 +168,7 @@ picture has gone. Each chapter's card stays as long as it takes to read (and
 a bar past a release's burst, so "v1.0.0" stands while "1.0" hangs), and
 leaves at the shot's first cut.
 
-The song (`audio.py`) is happy 90s rave at 144 beats a minute, somewhere
+The song (`films/party/audio.py`) is happy 90s rave at 144 beats a minute, somewhere
 between Giorgio Moroder and Armin van Buuren with the Party Animals, the
 Chemical Brothers, Daft Punk, Orbital, Basement Jaxx and Underworld at the
 party, and the film is cut on its bars: an I Feel Love sequencer under the
@@ -180,7 +240,7 @@ its point is a round cluster, so "1.4" never reads "1-4". The numbers face
 the camera that sees them burst, so they stand level in the frame
 (`party.releases()`).
 Everyone who arrives rings a bell of the chord on their eighth note.
-`AUDIO_STEMS=1 python3 audio.py` prints how loud every part is in every
+`AUDIO_STEMS=1 python3 films/party/audio.py` prints how loud every part is in every
 chapter, for mixing.
 
 All of the picture is made in Blender (EEVEE): the look (fog glow, anamorphic
@@ -207,105 +267,147 @@ under the name.
 
 ## Files
 
-- `clock.py`: the world's clock (which date it is at every frame), the sky
-  (dusk, night, dawn) and the 2026 eruption
-- `shots.py`: the song's grid, the people's clock, the shots and the cards
-- `stars/`: the people and the machines: `people.py` (who, from the commit
-  log), `count_coauthors.py`, `count_machines.py` and `count_languages.py`
-  (counted from QtPass), `fetch_faces.py` (each name's GitHub account and
-  picture) and `fetch_more_faces.py` (pictures from Gravatar and Libravatar
-  for who has none on GitHub), `initials.py` (the initials of who has no
-  picture at all, in `initials/`), `name_images.py` (names Lato cannot draw), `count_reporters.py` (who opened an issue and
-  has no commit), `donors.json` (who sponsor it, since when), `distros.json` and `logos/`
-  (where it can be installed from, since when), `sky.py` (the
-  stars and satellites), `padlock.py`
-  (the lock), `party.py` (the lock's beats and the fireworks, drawn in
-  Geometry Nodes), `gn.py` (node trees written as arithmetic), `screen.py`
-  (the app)
-- `canyon/`, `city/`, `planets/`: the world, from their own films (the canyon
-  as the strata film has it now: every month's layer split by kind of file,
-  the code in the sandstone of its year, the tests green malachite on top of
-  it, forms, build files and docs a tint in between, and every release's
-  name raised out of the face as it is struck; the city as
-  the tests film has it now: a data-driven test is a sea-green window of
-  small panes, one per row of data, and every fuzz target is a mast at the
-  edge of town whose cells never settle on a colour; the planets as the
-  orbits film has them now: the sun dims through the quiet years, wakes
-  with 2026 and grows by every class it swallows, throwing off a corona of
-  orange fire, the tests are a belt of rocks round the system, one for
-  every 50 lines, in the colour of the year they were written, and
+Shared by the films, at the top:
+
+- `canyon/`, `city/`, `planets/`: the world's three parts, from their own
+  films, each built under one empty so it can be placed and scaled, with their
+  data and the scripts that count it (the canyon as the strata film has it
+  now: every month's layer split by kind of file, the code in the sandstone of
+  its year, the tests green malachite on top of it, forms, build files and
+  docs a tint in between, and every release's name raised out of the face as
+  it is struck; the city as the tests film has it now: a data-driven test is a
+  sea-green window of small panes, one per row of data, and every fuzz target
+  is a mast at the edge of town whose cells never settle on a colour; the
+  planets as the orbits film has them now: the sun dims through the quiet
+  years, wakes with 2026 and grows by every class it swallows, throwing off a
+  corona of orange fire, the tests are a belt of rocks round the system, one
+  for every 50 lines, in the colour of the year they were written, and
   ConfigDialog wears its .ui as a ring)
-- `build_scene.py`: builds it all in Blender and renders it, with the look
-  in Blender's compositor and motion blur (`NOBLUR=1`: without)
-- `render_shots.sh`: renders the film shot by shot, one Blender session a
-  shot, or only the shots named; on a crash (a GPU reset) it goes on after
-  the last frame saved (a frame is written under a hidden name and takes its
-  own once whole, so a killed session leaves no half frame; finish.sh checks);
-  run again, it renders only the frames that are missing or that a change has
-  reached (`DRY=1`: only lists them; `ADOPT=1`: takes the frames there as
-  they are)
+- `stars/`: the people and the machines (the party's): `people.py` (who,
+  from the commit log), `count_coauthors.py`, `count_machines.py` and
+  `count_languages.py` (counted from QtPass), `fetch_faces.py` (each name's
+  GitHub account and picture) and `fetch_more_faces.py` (pictures from
+  Gravatar and Libravatar for who has none on GitHub), `initials.py` (the
+  initials of who has no picture at all, in `initials/`), `name_images.py`
+  (names Lato cannot draw), `count_reporters.py` (who opened an issue and has
+  no commit), `donors.json` (who sponsor it, since when), `distros.json` and
+  `logos/` (where it can be installed from, since when), `sky.py` (the stars
+  and satellites), `padlock.py` (the lock), `party.py` (the lock's beats and
+  the fireworks, drawn in Geometry Nodes), `gn.py` (node trees written as
+  arithmetic), `screen.py` (the app)
+- `clock.py`: the world's clock (which date it is at every frame, by the
+  film's own calendar, `films/<name>/days.py`), the sky (dusk, night, dawn)
+  and the 2026 eruption
+- `build_scene.py`: builds a film in Blender and renders it: `--film
+  world|party` (or `FILM=`; the party if neither)
+- `engine.py`: what every film's world is made of: the moon, the mist, the
+  camera, the render settings, the timeline that plays the world's keys at
+  the world's frame, and the three parts where the film's shots stand them
+- `render_shots.sh`: renders a film shot by shot, one Blender session a
+  shot, or only the shots named (the party's by name, the world's as `s01`,
+  `s02`, ...); on a crash (a GPU reset) it goes on after the last frame saved
+  (a frame is written under a hidden name and takes its own once whole, so a
+  killed session leaves no half frame; finish.sh checks); run again, it
+  renders only the frames that are missing or that a change has reached
+  (`DRY=1`: only lists them; `ADOPT=1`: takes the frames there as they are)
 - `fingerprint.py`: a frame's fingerprint, a hash of everything it shows (the
-  camera, every object, its geometry and materials, the lights, the world,
-  the images, the render and compositor settings, at each step of the motion
-  blur), kept as `f_NNNN.fp` beside the frame with the digest of the PNG it
-  was taken for (a sidecar beside another picture counts as none); a frame
-  whose fingerprint is the same as now is not rendered again
+  film, the camera, every object, its geometry and materials, the lights, the
+  world, the images, the render and compositor settings, at each step of the
+  motion blur), kept as `f_NNNN.fp` beside the frame with the digest of the
+  PNG it was taken for (a sidecar beside another picture counts as none); a
+  frame whose fingerprint is the same as now is not rendered again, and a
+  frame of one film is never taken for the other's
 - `render_chunks.sh`: the same in chunks of 300 frames, from any frame to any
 - `look.sh`: test views of one frame from fixed cameras
-- `cards.py`: Lato chapter and title cards, as transparent PNGs (their
-  words and times: `shots.cards()`)
-- `audio.py`: the song
-- `finish.sh`: grain, fades, cards and song into an MP4 in BT.709, tagged so
-  (`BAKED=1`: the frames have Blender's look already, and it only lifts the
-  shadows; without it, it adds bloom and a vignette of its own, as for the
-  earlier films)
-- `lift.py`: the shadow lift, a 3D LUT for `finish.sh`: the near-black skies
-  up so the chapters' colours show, the hue kept, nothing brighter moved
+- `finish.sh`: hands over to the film's own `films/<name>/finish.sh`
+- `lift.py`: the shadow lift, a 3D LUT for the party's `finish.sh`: the
+  near-black skies up so the chapters' colours show, the hue kept, nothing
+  brighter moved
+- `pngland.py`, `profile_render.py`, `farm/`: frames packed and named once
+  whole, where a frame's time goes, and rendering shots on other machines
+
+Each film's own, in `films/<name>/`:
+
+- `shots.py`: where the parts stand, the shots and their cuts, which stretch
+  of the world's clock each shot shows and how fast, and the titles (the
+  party's also the song's grid and the people's clock)
+- `film.py`: its sky, its look, its frame size, and its World: the parts and
+  what it adds to them
+- `days.py`: its calendar for the world's clock
+- `cards.py`: Lato title and chapter cards with the QtPass logo, as
+  transparent PNGs (the world's also the commit log in the corner)
+- `audio.py`: its sound: the world's drone with a voice per part (commit
+  pings and the eruption in the canyon, test blips and fireworks in town,
+  bells and swells round the sun), loudest for the part on screen; the
+  party's song (and `beats.json`, the beats the picture dances to)
+- `finish.sh`: the frames, cards and sound into an MP4 (the world: bloom,
+  vignette, grain, fades, titles and the log; the party: in BT.709, tagged so;
+  `BAKED=1`: the frames have Blender's look already, and it only lifts the
+  shadows)
+- `youtube.txt`: its title, description, chapters and tags
 
 ## Pipeline
 
-```sh
-python3 audio.py audio.wav
-blender -b --factory-startup -P build_scene.py -- --stills 101,2941 --pct 25
-./render_shots.sh 50 48 frames                   # 2160x1080, every shot; resumes after a crash
-./render_shots.sh 50 48 frames party             # or one shot again
-DRY=1 ./render_shots.sh 50 48 frames             # which frames a change reaches (none rendered)
-BAKED=1 ./finish.sh renders/frames qtpass-2.0.mp4
+QtPass, one world (4620 frames at 24 fps, 3:12, 3840x1608, 2.39:1, at
+100 %):
 
-# a quick look: every fourth frame, small, at 6 fps, without motion blur
-NOBLUR=1 blender -b --factory-startup -P build_scene.py -- --pct 12 --samples 4 --anim --step 4 --out frames_preview
-BAKED=1 FPS=6 CRF=26 ./finish.sh renders/frames_preview preview.mp4
+```sh
+python3 films/world/audio.py                     # films/world/audio.wav
+blender -b --factory-startup -P build_scene.py -- --film world --stills 73,2809 --pct 25
+FILM=world ./render_shots.sh 25 8 frames         # low-res, shot by shot, into renders/world/frames; resumes after a crash
+FILM=world ./finish.sh renders/world/frames qtpass-world.mp4
 ```
 
-The data is regenerated as in each part's own repository; `canyon/kinds.py`,
+QtPass 2.0, the party (3440 frames at 24 fps, 2:23, 4320x2160, 18:9, 2:1, at
+100 %, 2160x1080 at 50 %; `--res` renders another frame):
+
+```sh
+python3 films/party/audio.py                     # films/party/audio.wav and beats.json
+blender -b --factory-startup -P build_scene.py -- --film party --stills 101,2941 --pct 25
+FILM=party ./render_shots.sh 50 48 frames        # renders/party/frames, every shot; resumes after a crash
+FILM=party ./render_shots.sh 50 48 frames party  # or one shot again
+DRY=1 FILM=party ./render_shots.sh 50 48 frames  # which frames a change reaches (none rendered)
+BAKED=1 FILM=party ./finish.sh renders/party/frames qtpass-2.0.mp4
+
+# a quick look: every fourth frame, small, at 6 fps, without motion blur
+NOBLUR=1 blender -b --factory-startup -P build_scene.py -- --film party --pct 12 --samples 4 --anim --step 4 --out frames_preview
+BAKED=1 FPS=6 CRF=26 FILM=party ./finish.sh renders/party/frames_preview preview.mp4
+```
+
+Stills go to `renders/<film>/still_NNNN.png`, frames to
+`renders/<film>/<out>/f_NNNN.png`, the logs of `render_shots.sh` beside them.
+
+## Data
+
+Every part's data is regenerated as in its own repository: `canyon/kinds.py`,
 `canyon/prep.py`, `city/count_tests.py`, `planets/count_files.py` and the
-`stars/count_*.py` scripts do the counting. All of it is counted at QtPass
-`88b3714de` (29 November 2026); git-of-theseus is run with `--branch
-88b3714de` (or a branch at it): `python3 kinds.py ~/Projects/QtPass pin` in
-`canyon/`, with a branch `pin` at it and qtpass-strata's `.venv` linked in,
-then `python3 prep.py`. Only the releases tagged by then are in the rock
-(`TAGS` in `canyon/prep.py`).
+`stars/count_*.py` scripts do the counting. The world's three parts are
+counted at QtPass `32cfa6ccb` (4 December 2026), for both films:
+git-of-theseus is run with `--branch` at it (a branch, or a detached
+worktree): `python3 kinds.py ~/Projects/QtPass pin` in `canyon/`, with
+qtpass-strata's `.venv` linked in as `canyon/.venv`, then `python3 prep.py`.
+Only the releases tagged by then are in the rock (`TAGS` in
+`canyon/prep.py`). The party's people (`stars/`) are counted at `88b3714de`
+(29 November 2026) and are to be counted again at `32cfa6ccb`.
 
-3440 frames at 24 fps (2:23), 4320x2160 (18:9, 2:1) at 100 %, 2160x1080 at 50 %; `--res` renders another frame (3840x1608 is the scope of the earlier films).
-
-Needs Blender 5.1, Python 3 with numpy, scipy, Pillow and matplotlib, and ffmpeg.
-The Lato fonts come with it, in `assets/fonts/`.
+Needs Blender 5.1, Python 3 with numpy, scipy, Pillow and matplotlib, and
+ffmpeg. The Lato fonts come with it, in `assets/fonts/`.
 
 ## License
 
 [REUSE](https://reuse.software) compliant; `REUSE.toml` says which file is
 under which terms, the texts are in `LICENSES/`:
 
-- the code and everything else of this film: MIT (see also `LICENSE`), so
+- the code and everything else of these films: MIT (see also `LICENSE`), so
   take it and make your own
-- the film and the song it renders (the MP4 and the WAV): CC BY 4.0; the
+- the party's film and song as rendered (the MP4 and the WAV): CC BY 4.0; the
   contributors' faces in it are their own pictures, and stay theirs
 - the Lato fonts in `assets/fonts/`: SIL Open Font License 1.1, by Łukasz
   Dziedzic
 - the contributors' pictures (`stars/avatars*/`) and the platforms' logos
   (`stars/logos/`, but for the command key and the window, drawn for the
-  film): their owners', and not licensed by this film (`LicenseRef-Theirs`);
-  they are in it to show who and which they are
+  film): their owners', and not licensed by these films
+  (`LicenseRef-Theirs`); they are in it to show who and which they are
 - the QtPass logo: CC0, after
   [Heart-padlock by AnonMoos](https://commons.wikimedia.org/wiki/File:Heart-padlock.svg),
   as in QtPass
