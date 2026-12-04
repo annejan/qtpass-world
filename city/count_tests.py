@@ -21,7 +21,8 @@ tests.json: [{"t": unix, "rev": sha, "suites": {name: n}, "ci": n,
               "fuzz": [target, ...]}, ...]
 rows.json: {suite: [rows, ...]}: for every test at REV, in the order the
 tests arrived, its data rows (0: not data-driven). The windows, in order.
-tags.json: [[tag, unix], ...] for every v* tag, oldest first.
+tags.json: [[tag, unix], ...] for every v* tag made by the time REV was
+committed, oldest first.
 commits.json: [[unix, kind], ...] for every commit up to REV (the traffic),
 kind from the subject: l10n, ci, test, fix, docs, tidy, feat or other.
 """
@@ -161,11 +162,15 @@ def main():
                for s, ns in names_at(last).items()},
               open(os.path.join(OUT, "rows.json"), "w"))
     driven = [r for rs in rows.values() for r in rs.values()]
-    end = out[-1]["t"]
+    # the tags made by the time REV was committed: the film is pinned there, and
+    # a tag made later (v1.8.5 and v2.0.0-rc4 on 30 November, the day after the
+    # film's 88b3714de) was not yet in the world (the sibling films, counted at
+    # their own last commit, kept the two days after it)
+    end = int(git("log", "-1", "--format=%ct", REV))
     tags = git("for-each-ref", "--sort=creatordate",
                "--format=%(refname:short) %(creatordate:unix)", "refs/tags").split("\n")
     json.dump([[n, int(t)] for n, t in (l.split() for l in tags if l.startswith("v"))
-               if int(t) <= end + 2 * 86400],
+               if int(t) <= end],
               open(os.path.join(OUT, "tags.json"), "w"))
     commits = sorted([int(t), kind_of(subject)] for t, subject in
                      (l.split("\t", 1) for l in git("log", "--format=%ct%x09%s", REV).split("\n")

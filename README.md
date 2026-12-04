@@ -225,14 +225,16 @@ under the name.
 - `canyon/`, `city/`, `planets/`: the world, from their own films (the canyon
   as the strata film has it now: every month's layer split by kind of file,
   the code in the sandstone of its year, the tests green malachite on top of
-  it, forms, build files and docs a tint in between, and every release's
-  name raised out of the face as it is struck; the city as
+  it, forms, build files and docs a tint in between, and the names of its
+  milestone releases (`TAGS` in `canyon/prep.py`) raised out of the face as
+  it is struck; the city as
   the tests film has it now: a data-driven test is a sea-green window of
   small panes, one per row of data, and every fuzz target is a mast at the
   edge of town whose cells never settle on a colour; the planets as the
   orbits film has them now: the sun dims through the quiet years, wakes
-  with 2026 and grows by every class it swallows, throwing off a corona of
-  orange fire, the tests are a belt of rocks round the system, one for
+  when the commits come back in March 2026 and grows by every class it
+  swallows, throwing off a corona of orange fire (a meal and the waking
+  play out on the film's clock, however fast the world's runs), the tests are a belt of rocks round the system, one for
   every 50 lines, in the colour of the year they were written, and
   ConfigDialog wears its .ui as a ring)
 - `build_scene.py`: builds it all in Blender and renders it, with the look
@@ -283,8 +285,13 @@ The data is regenerated as in each part's own repository; `canyon/kinds.py`,
 `88b3714de` (29 November 2026); git-of-theseus is run with `--branch
 88b3714de` (or a branch at it): `python3 kinds.py ~/Projects/QtPass pin` in
 `canyon/`, with a branch `pin` at it and qtpass-strata's `.venv` linked in,
-then `python3 prep.py`. Only the releases tagged by then are in the rock
-(`TAGS` in `canyon/prep.py`).
+then `python3 prep.py`; `canyon/count_locales.py ~/Projects/QtPass 88b3714de`
+writes `canyon/data/locales.json` (the `.ts` files in the tree of the last
+commit made by the end of every month's first day). Only the milestone releases
+tagged by then are in the rock (`TAGS` in `canyon/prep.py`), and
+`city/count_tests.py` and `planets/count_files.py` keep only the tags made
+by the time of the commit they count at (v1.8.5 and v2.0.0-rc4 were tagged
+the day after `88b3714de`, and are not in the film).
 
 3440 frames at 24 fps (2:23), 4320x2160 (18:9, 2:1) at 100 %, 2160x1080 at 50 %; `--res` renders another frame (3840x1608 is the scope of the earlier films).
 

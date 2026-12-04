@@ -10,7 +10,8 @@ Blobs repeat between commits, so each is counted once.
 files.json: {"paths": [path, ...], "classes": {basename: ClassName},
              "samples": [{"t": unix, "rev": sha, "subject": s,
                           "files": {path_index: lines}}, ...]}
-tags.json: [[tag, unix], ...] for every v* tag up to REV, oldest first.
+tags.json: [[tag, unix], ...] for every v* tag made by the time REV was
+committed, oldest first.
 tests.json: [lines of .cpp and .h under tests/ at every sample], the belt.
 titles.json: {rev: pull request title} for the merge commits, whose own
              subject only says "Merge pull request #224 from ...".
@@ -113,11 +114,15 @@ def main():
         if body.strip():
             titles[sha[:9]] = body.strip().split("\n")[0].strip()
     json.dump(titles, open(os.path.join(OUT, "titles.json"), "w"), ensure_ascii=False)
-    end = samples[-1]["t"]
+    # the tags made by the time REV was committed: the film is pinned there, and
+    # a tag made later (v1.8.5 and v2.0.0-rc4 on 30 November, the day after the
+    # film's 88b3714de) was not yet in the world (the sibling films, counted at
+    # their own last commit, kept the two days after it)
+    end = int(git("log", "-1", "--format=%ct", REV))
     tags = git("for-each-ref", "--sort=creatordate",
                "--format=%(refname:short) %(creatordate:unix)", "refs/tags").split("\n")
     json.dump([[n, int(t)] for n, t in (l.split() for l in tags if l.startswith("v"))
-               if int(t) <= end + 2 * 86400],
+               if int(t) <= end],
               open(os.path.join(OUT, "tags.json"), "w"))
     last = samples[-1]["files"]
     print(len(samples), "samples,", len(paths), "paths,", len(last), "files and",
