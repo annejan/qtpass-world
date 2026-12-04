@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The soundtrack of the world, generated from the same clock as the picture.
 
-audio.py [OUT.wav]   (default audio.wav; 48 kHz stereo, SECONDS long)
+audio.py [OUT.wav]   (default films/world/audio.wav; 48 kHz stereo, SECONDS long)
 
 One drone in D that changes chord with the chapters, wind over the canyon
 and crickets and hum in town, and a voice for each part, from their own
@@ -11,6 +11,7 @@ planets ring a bell for every new class and swell when one is torn off
 another. Every release booms once for all three. The parts the camera is
 on are loudest; a wide shot hears them all.
 """
+import os
 import random
 import sys
 import wave
@@ -19,12 +20,15 @@ from datetime import datetime
 import numpy as np
 from scipy import signal
 
-import clock as C
-import shots
-from canyon import timeline as CANYON
-from city import timeline as CITY
-from planets import system as S
-from planets import timeline as PLANETS
+HERE = os.path.dirname(os.path.abspath(__file__))   # films/world: the film's own files
+ROOT = os.path.dirname(os.path.dirname(HERE))       # the repository: the world's parts
+sys.path[:0] = [HERE, ROOT]
+import clock as C  # noqa: E402
+import shots  # noqa: E402
+from canyon import timeline as CANYON  # noqa: E402
+from city import timeline as CITY  # noqa: E402
+from planets import system as S  # noqa: E402
+from planets import timeline as PLANETS  # noqa: E402
 
 SR = 48000
 SECONDS = shots.FILM_SECONDS
@@ -452,7 +456,7 @@ mix = out * 0.8 + wet * 0.16
 mix *= (np.minimum(T / 0.5, 1) * np.clip((SECONDS - T) / 6.0, 0, 1))[:, None]
 mix = np.tanh(mix / np.max(np.abs(mix)) * 1.4) / np.tanh(1.4) * 0.9
 
-path = sys.argv[1] if len(sys.argv) > 1 else "audio.wav"
+path = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "audio.wav")
 with wave.open(path, "wb") as w:
     w.setnchannels(2)
     w.setsampwidth(2)

@@ -20,10 +20,16 @@ lie as they did in their own film.
 """
 import bisect
 import math
+import os
+import sys
 
-import clock as C
-from canyon import timeline as CANYON
-from planets import timeline as PLANETS
+HERE = os.path.dirname(os.path.abspath(__file__))   # films/world: the film's own files
+ROOT = os.path.dirname(os.path.dirname(HERE))       # the repository: the world's parts
+if ROOT not in sys.path:
+    sys.path.append(ROOT)
+import clock as C  # noqa: E402
+from canyon import timeline as CANYON  # noqa: E402
+from planets import timeline as PLANETS  # noqa: E402
 
 # ---------------------------------------------------------------- the set
 # The canyon is three times the size of its own film: the wall runs along x
