@@ -214,17 +214,23 @@ class Sun:
         self.gulp = sphere("Gulp", 1.0, m, 48)
         self.gulp.visible_shadow = False
 
-    def update(self, frame, flare, calm=1.0):
+    def update(self, frame, flare, calm=1.0, since=None):
         """Dim through the quiet years; a flare, a gulp and a little more
-        sun for every class it swallows."""
-        r, meal, light = TL.sun(frame)
-        meal *= calm
+        sun for every class it swallows. With since (the party's: see
+        TL.sun), a meal plays out on the film's clock and calm leaves it be
+        (the shockwaves' flare comes in already calmed); without it (the
+        world film's), on the world's clock, calmed as the shockwaves are."""
+        r, meal, light = TL.sun(frame, since)
+        if since is None:
+            meal *= calm
+        else:
+            meal = max(meal - 0.02, 0.0) / 0.98   # out, not a long tail of nothing (each step of it a new fingerprint)
         self.ob.scale = [r] * 3
         self.core.default_value = (7.0 + 14.0 * max(flare, meal)) * light ** 3.5
         self.lamp.energy = self.energy * (0.35 + 0.65 * light) * (1 + 0.6 * meal)
         self.gulp.scale = [r * (1.05 + 0.9 * (1 - meal) ** 0.6)] * 3
         self.gulp_glow.default_value = 9.0 * meal ** 1.5
-        self.gulp.hide_render = meal < 0.02
+        self.gulp.hide_render = meal < 0.02 if since is None else meal <= 0.0
         return r
 
 
@@ -646,15 +652,15 @@ class Planets:
         """A world point in the system's own coordinates."""
         return tuple(self.root.matrix_world.inverted() @ Vector(p))
 
-    def update(self, f, cam_world, labels=1.0, calm=1.0, card=(0.0, -1.0), log=0.0):
+    def update(self, f, cam_world, labels=1.0, calm=1.0, card=(0.0, -1.0), log=0.0, since=None):
         bpy.context.view_layer.update()
         cam = self.local(cam_world)
         # the camera's turn (with its tracking and roll), in the system's frame
         seen = self.cam.evaluated_get(bpy.context.evaluated_depsgraph_get()).matrix_world
         self.seen = seen.copy()   # (the camera as evaluated now: the sky takes it from here, see World.update)
         rot = self.root.matrix_world.to_quaternion().inverted() @ seen.to_quaternion()
-        flare = self.waves.update(f, calm, TL.sun(f)[0])
-        self.sun.update(f, flare, calm)
+        flare = self.waves.update(f, calm, TL.sun(f, since)[0])
+        self.sun.update(f, flare, calm, since)
         self.belt.update(f)
         for p in self.planets:
             p.update(f, cam, rot, labels)

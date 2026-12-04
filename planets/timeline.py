@@ -135,19 +135,25 @@ MEALS = sorted((int(f + FALL), S.SIZES[S.DIED[k] - 1][k], k) for k, f in DEATH.i
 SUN_GROWTH = 0.0055   # volume per line swallowed
 
 
-def sun(frame):
-    """(radius, flare 0..1, light 0..1) of the sun at a world frame."""
+def sun(frame, since=None):
+    """(radius, flare 0..1, light 0..1) of the sun at a world frame.
+
+    since(f): seconds since the clock passed world frame f, on a clock of the
+    caller's (the film's: a meal and the wake then play out whole however
+    fast the world's clock runs); by default the world's own."""
     eaten, flare, bulge = 0.0, 0.0, 0.0
     for f, n, _ in MEALS:
-        age = (frame - f) / FPS
-        if age < 0:
+        if frame < f:
             continue
+        age = (frame - f) / FPS if since is None else since(f)
+        age = 1e9 if age is None else age   # passed before the clock was watched: long eaten
         eaten += n * _ease(age / 0.6)
         flare = max(flare, math.exp(-age * 2.5))
-        bulge += 0.15 * math.exp(-age * 3.5) * math.cos(age * 16)  # the gulp
-    wake = (frame - WAKE) / FPS
-    if wake >= 0:
-        flare = max(flare, math.exp(-wake * 1.5))
+        if since is None or age < 4.0:   # (past it, under a float's step; the world film keeps its whole tail)
+            bulge += 0.15 * math.exp(-age * 3.5) * math.cos(age * 16)  # the gulp
+    if frame >= WAKE:
+        wake = (frame - WAKE) / FPS if since is None else since(WAKE)
+        flare = max(flare, math.exp(-(1e9 if wake is None else wake) * 1.5))
     r = (1 + SUN_GROWTH * eaten) ** (1 / 3) * (1 + bulge)
     return r, flare, 1 - 0.65 * quiet(frame)
 

@@ -622,6 +622,23 @@ def film(w):
     return times[0] if times else FILM_SECONDS
 
 
+_PASSED = {}
+
+
+def since(wf, frame):
+    """Film seconds since the world's clock last passed world frame wf going
+    forwards, at film frame frame (fractional: the shutter); None if it has
+    not passed it yet. A moment of the world (the sun eating a class) plays
+    out from there on the film's clock, so it is seen whole however fast the
+    world's clock runs, and never strobes."""
+    if wf not in _PASSED:
+        _PASSED[wf] = film_times((wf - 1.0) / FPS)
+    t = C.t_of(frame)
+    # (the passes are found between whole frames: a step of the shutter just before one may see the world past wf)
+    past = [x for x in _PASSED[wf] if x <= t + 1 / FPS]
+    return max(t - past[-1], 0.0) if past else None
+
+
 _LATER = {}
 _TAKEN = set()
 

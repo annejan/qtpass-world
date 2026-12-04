@@ -274,15 +274,18 @@ Shared by the films, at the top:
   data and the scripts that count it (the canyon as the strata film has it
   now: every month's layer split by kind of file, the code in the sandstone of
   its year, the tests green malachite on top of it, forms, build files and
-  docs a tint in between, and every release's name raised out of the face as
-  it is struck; the city as the tests film has it now: a data-driven test is a
-  sea-green window of small panes, one per row of data, and every fuzz target
-  is a mast at the edge of town whose cells never settle on a colour; the
-  planets as the orbits film has them now: the sun dims through the quiet
-  years, wakes with 2026 and grows by every class it swallows, throwing off a
-  corona of orange fire, the tests are a belt of rocks round the system, one
-  for every 50 lines, in the colour of the year they were written, and
-  ConfigDialog wears its .ui as a ring)
+  docs a tint in between, and the names of its milestone releases (`TAGS` in
+  `canyon/prep.py`) raised out of the face as it is struck; the city as the
+  tests film has it now: a data-driven test is a sea-green window of small
+  panes, one per row of data, and every fuzz target is a mast at the edge of
+  town whose cells never settle on a colour; the planets as the orbits film
+  has them now: the sun dims through the quiet years, wakes when the commits
+  come back in March 2026 and grows by every class it swallows, throwing off
+  a corona of orange fire (in the party a meal and the waking play out on the
+  film's clock, however fast the world's runs; in the world film on the
+  world's, calmed as the shockwaves are), the tests are a belt of rocks round
+  the system, one for every 50 lines, in the colour of the year they were
+  written, and ConfigDialog wears its .ui as a ring)
 - `stars/`: the people and the machines (the party's): `people.py` (who,
   from the commit log), `count_coauthors.py`, `count_machines.py` and
   `count_languages.py` (counted from QtPass), `fetch_faces.py` (each name's
@@ -383,12 +386,25 @@ Stills go to `renders/<film>/still_NNNN.png`, frames to
 Every part's data is regenerated as in its own repository: `canyon/kinds.py`,
 `canyon/prep.py`, `city/count_tests.py`, `planets/count_files.py` and the
 `stars/count_*.py` scripts do the counting. The world's three parts are
-counted at QtPass `32cfa6ccb` (4 December 2026), for both films:
-git-of-theseus is run with `--branch` at it (a branch, or a detached
-worktree): `python3 kinds.py ~/Projects/QtPass pin` in `canyon/`, with
-qtpass-strata's `.venv` linked in as `canyon/.venv`, then `python3 prep.py`.
-Only the releases tagged by then are in the rock (`TAGS` in
-`canyon/prep.py`). The party's people (`stars/`) are counted at `32cfa6ccb`
+counted at QtPass `32cfa6ccb` (4 December 2026), for both films.
+git-of-theseus takes its weekly samples back from the repository's HEAD, so
+`canyon/kinds.py` runs in a clone with a branch `pin` at `32cfa6ccb` checked
+out (it stops if HEAD is not the branch), with qtpass-strata's `.venv`
+linked in as `canyon/.venv`:
+
+```sh
+git clone --no-checkout ~/Projects/QtPass /tmp/qtpin
+git -C /tmp/qtpin checkout -b pin 32cfa6ccb
+cd canyon && python3 kinds.py /tmp/qtpin pin && python3 prep.py
+python3 count_locales.py ~/Projects/QtPass 32cfa6ccb   # data/locales.json
+```
+
+`count_locales.py` counts the `.ts` files in the tree of the last commit
+made by the end of every month's first day. `city/count_tests.py` and
+`planets/count_files.py` take `~/Projects/QtPass 32cfa6ccb` and keep only
+the tags made by the pin's own commit time; only the milestone releases
+tagged by then are in the rock (`TAGS` in `canyon/prep.py`). The party's
+people (`stars/`) are counted at `32cfa6ccb`
 too, from the canyon's commit log: `stars/fetch_bot_comments.sh` (cut at the
 pin's commit time), then `count_coauthors.py`, `count_languages.py`,
 `count_machines.py`, `count_reporters.py` and `count_first_contact.py` in
