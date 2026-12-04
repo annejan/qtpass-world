@@ -760,11 +760,22 @@ def shutter_steps(scene):
         return None
     n = max(1, getattr(scene.eevee, "motion_blur_steps", 1))
     centre = {"START": 0.0, "CENTER": .5, "END": 1.0}[r.motion_blur_position]
-    times = [(i / (2 * n) - centre) * r.motion_blur_shutter for i in range(2 * n + 1)]
+    # EEVEE inverts the shutter curve's table (Sampling::cdf_invert), its ends held 1e-5 inside the shutter, and
+    # works in floats: the first and last steps fall at f -/+ 0.249995 (half a shutter of 0.5), not 0.25
+    f32 = np.float32
+    times = [float((f32(min(max(i / (2 * n), 1e-5), 1 - 1e-5)) - f32(centre)) * f32(r.motion_blur_shutter))
+             for i in range(2 * n + 1)]
     order = [0, 2, 1]
     for k in range(1, n):
         order += [2 * k + 2, 2 * k + 1]
     return [(times[i], i % 2 == 1) for i in order]
+
+
+def step_time(f, off):
+    """The scene time of a step as the render sets it: frame and offset added in floats (EEVEE's frame_time_ +
+    time), so that a frame evaluated here is at the very time the render evaluates it, below frame 128 too (where
+    a float still holds the shutter's 5e-6 short of a quarter)."""
+    return float(np.float32(f) + np.float32(off))
 
 
 class Print(str):
@@ -812,7 +823,7 @@ def frame(scene, f, old=None):
     scene.frame_set(f)
     digests = []
     for k, (off, shaded) in enumerate(steps):
-        t = f + off
+        t = step_time(f, off)
         fr = math.floor(t)
         scene.frame_set(fr, subframe=t - fr)
         digests.append(_step(scene, shaded))
@@ -852,7 +863,9 @@ class Recorder:
         t = scene.frame_current + scene.frame_subframe
         self.seen.append(t)
         k = len(self.got)
-        if k < len(self.steps) and abs(t - (self.f + self.steps[k][0])) < 1e-6:
+        # (the time is told apart from the other steps here, an eighth of a frame apart at least; whether the state
+        # is the one frame() hashes is the digest's to say, and step_time() puts frame() at the render's own time)
+        if k < len(self.steps) and abs(t - step_time(self.f, self.steps[k][0])) < 1e-4:
             try:
                 if self.behind and k == len(self.steps) - 1:
                     self.got.append(None)
@@ -868,7 +881,7 @@ class Recorder:
                 self.error = repr(e)
         elif k < len(self.steps):
             self.got = []            # (the render's first setting of the frame, before the shutter's steps)
-        elif abs(t - self.f) > 1e-6:
+        elif abs(t - self.f) > 1e-4:
             self.error = "a step after the shutter's last"
 
     def _behind(self, dg, scene, shaded, got, k):
