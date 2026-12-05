@@ -406,8 +406,8 @@ made by the end of every month's first day. `city/count_tests.py` and
 the tags made by the pin's own commit time; only the milestone releases
 tagged by then are in the rock (`TAGS` in `canyon/prep.py`). The party's
 people (`stars/`) are counted at `42e8db8b3`
-too, from the canyon's commit log: `stars/fetch_bot_comments.sh` (cut at the
-pin's commit time), then `count_coauthors.py`, `count_languages.py`,
+too, from the canyon's commit log: `stars/fetch_bot_comments.sh` (fetched
+whole; `count_machines.py` keeps what came by the pin's commit time), then `count_coauthors.py`, `count_languages.py`,
 `count_machines.py`, `count_reporters.py` and `count_first_contact.py` in
 `stars/` (each takes `[QTPASS_REPO] [REV]`), and `fetch_faces.py` and
 `fetch_more_faces.py` for anyone new; `films/party/audio.py` then writes

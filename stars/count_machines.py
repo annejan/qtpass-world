@@ -76,11 +76,13 @@ for name, paths in SERVICES:
     still = subprocess.run(["git", "-C", REPO, "ls-tree", "-r", "--name-only", REV, "--"] + paths, capture_output=True, text=True).stdout.strip()
     until = every[-1] if still else max(gone)
     out[name] = {"kind": "bot", "times": [u for u in every if min(added) <= u <= until], "commits": []}
+PIN_TIME = int(subprocess.run(["git", "-C", REPO, "log", "-1", "--format=%ct", REV], capture_output=True, text=True, check=True).stdout)
 comments = os.path.join(HERE, "bot_comments.tsv")
 if os.path.exists(comments):
     for line in open(comments, encoding="utf-8"):
         t, login = line.rstrip("\n").split("\t")
-        note(login, t, False)
+        if int(t) <= PIN_TIME:   # the tsv is fetched later than the pin: keep what came by its commit time
+            note(login, t, False)
 for v in out.values():
     v["times"].sort()
     v["commits"].sort()
