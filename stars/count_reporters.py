@@ -22,7 +22,7 @@ from stars.fetch_more_faces import generated  # noqa: E402
 from stars.people import people, BOTS  # noqa: E402
 
 REPO = sys.argv[1] if len(sys.argv) > 1 else os.path.expanduser("~/Projects/QtPass")
-REV = sys.argv[2] if len(sys.argv) > 2 else "32cfa6ccb"
+REV = sys.argv[2] if len(sys.argv) > 2 else "42e8db8b3"
 UNTIL = int(subprocess.check_output(["git", "-C", REPO, "log", "-1", "--format=%ct", REV], text=True))
 Q = '''query($cursor: String) { repository(owner: "IJHack", name: "QtPass") { %s(first: 100, after: $cursor) {
   pageInfo { hasNextPage endCursor } nodes { createdAt %s author { __typename login avatarUrl(size: 160)

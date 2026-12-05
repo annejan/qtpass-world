@@ -6,7 +6,7 @@ count_locales.py QTPASS_REPO [REV] [OUT]   -> OUT (data/locales.json)
 For the first day of every month from the first commit's month to REV's:
 the number of translations (the .ts files) in the tree of the last commit
 made by the end of that day (by commit time, local time), of every commit
-up to REV. The films use 32cfa6ccb (4 December 2026).
+up to REV. The films use 42e8db8b3 (5 December 2026).
 
 locales.json: [["YYYY-MM-01", n], ...]
 """

@@ -387,31 +387,31 @@ Stills go to `renders/<film>/still_NNNN.png`, frames to
 Every part's data is regenerated as in its own repository: `canyon/kinds.py`,
 `canyon/prep.py`, `city/count_tests.py`, `planets/count_files.py` and the
 `stars/count_*.py` scripts do the counting. The world's three parts are
-counted at QtPass `32cfa6ccb` (4 December 2026), for both films.
+counted at QtPass `42e8db8b3` (5 December 2026), for both films.
 git-of-theseus takes its weekly samples back from the repository's HEAD, so
-`canyon/kinds.py` runs in a clone with a branch `pin` at `32cfa6ccb` checked
+`canyon/kinds.py` runs in a clone with a branch `pin` at `42e8db8b3` checked
 out (it stops if HEAD is not the branch), with qtpass-strata's `.venv`
 linked in as `canyon/.venv`:
 
 ```sh
 git clone --no-checkout ~/Projects/QtPass /tmp/qtpin
-git -C /tmp/qtpin checkout -b pin 32cfa6ccb
+git -C /tmp/qtpin checkout -b pin 42e8db8b3
 cd canyon && python3 kinds.py /tmp/qtpin pin && python3 prep.py
-python3 count_locales.py ~/Projects/QtPass 32cfa6ccb   # data/locales.json
+python3 count_locales.py ~/Projects/QtPass 42e8db8b3   # data/locales.json
 ```
 
 `count_locales.py` counts the `.ts` files in the tree of the last commit
 made by the end of every month's first day. `city/count_tests.py` and
-`planets/count_files.py` take `~/Projects/QtPass 32cfa6ccb` and keep only
+`planets/count_files.py` take `~/Projects/QtPass 42e8db8b3` and keep only
 the tags made by the pin's own commit time; only the milestone releases
 tagged by then are in the rock (`TAGS` in `canyon/prep.py`). The party's
-people (`stars/`) are counted at `32cfa6ccb`
+people (`stars/`) are counted at `42e8db8b3`
 too, from the canyon's commit log: `stars/fetch_bot_comments.sh` (cut at the
 pin's commit time), then `count_coauthors.py`, `count_languages.py`,
 `count_machines.py`, `count_reporters.py` and `count_first_contact.py` in
 `stars/` (each takes `[QTPASS_REPO] [REV]`), and `fetch_faces.py` and
 `fetch_more_faces.py` for anyone new; `films/party/audio.py` then writes
-`beats.json` again. 5,554 commits, 2,613 of them in 2026: 158 people (159
+`beats.json` again. 5,564 commits, 2,623 of them in 2026: 158 people (159
 stars), 206 who opened an issue, 34 machines and 64 locales.
 
 Needs Blender 5.1, Python 3 with numpy, scipy, Pillow and matplotlib, and

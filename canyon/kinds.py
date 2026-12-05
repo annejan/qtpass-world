@@ -10,7 +10,7 @@ files and forms still survives at every moment.
 BRANCH must be checked out in REPO (git-of-theseus samples back from HEAD):
 for the pin, a clone with a branch at it, e.g.
     git clone --no-checkout ~/Projects/QtPass /tmp/qtpin
-    git -C /tmp/qtpin checkout -b pin 32cfa6ccb
+    git -C /tmp/qtpin checkout -b pin 42e8db8b3
     python3 kinds.py /tmp/qtpin pin
 
 Translations (localization/*.ts) are not rock: they are the river.

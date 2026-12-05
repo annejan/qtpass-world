@@ -21,7 +21,7 @@ The film runs on the people's clock, not the calendar's. The years go as fast as
 
 At the end comes the party. Everyone's face is in the sky with their name. The machines try the lock and it turns them away. Every person sends a line of light into the keyhole, the lock opens on the drop, and the sky goes up in fireworks, high over the faces and never on them. Every face dances to the kick. The night warms to a rose dawn, the lock snaps shut on one hit of everything at once, and the heart beats on under the name.
 
-All the faces, names and numbers are real, counted from the git history and GitHub of QtPass at commit 32cfa6ccb. Nothing is made up: 5,554 commits, 2,613 of them in 2026, and 64 locales.
+All the faces, names and numbers are real, counted from the git history and GitHub of QtPass at commit 42e8db8b3. Nothing is made up: 5,564 commits, 2,623 of them in 2026, and 64 locales.
 
 The song is original and generated in code, to match the film: 90s rave at 144 beats a minute. Everyone who arrives rings a bell of the chord on their own eighth note, and every firework is heard.
 

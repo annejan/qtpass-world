@@ -31,7 +31,7 @@
   }
  },
  "Anne Jan Brouwer": {
-  "translations": 921,
+  "translations": 922,
   "languages": {
    "Lithuanian": 94,
    "Sinhala": 85,
@@ -58,11 +58,11 @@
    "French (Luxembourg)": 9,
    "French (Belgium)": 9,
    "Arabic (Morocco)": 9,
+   "Afrikaans": 8,
    "Czech": 8,
    "Luxembourgish": 8,
    "Polish": 7,
    "Catalan": 7,
-   "Afrikaans": 7,
    "Finnish": 6,
    "Portuguese (Portugal)": 6,
    "Serbian": 5,
@@ -267,8 +267,8 @@
  "Maciej S. Szmigiero": {
   "translations": 1,
   "languages": {
-   "German (Luxembourg)": 1,
-   "German": 1
+   "German": 1,
+   "German (Luxembourg)": 1
   }
  },
  "Maksym Dilanian": {

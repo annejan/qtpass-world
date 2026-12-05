@@ -1,5 +1,5 @@
 NOTE
-The numbers below are the film's as it renders now, counted at QtPass 32cfa6ccb (its cards: films/world/cards.py).
+The numbers below are the film's as it renders now, counted at QtPass 42e8db8b3 (its cards: films/world/cards.py).
 The video already at https://youtu.be/R2otmal-P-A was made at acce8abde, with the numbers of then
 (2,311 commits in 2026, 44%, 61% replaced; 61 classes, 31,254 lines, 1,271 tests, 5,252 commits; rc3).
 
@@ -19,9 +19,9 @@ The history is a canyon wall: every month of code is a layer of rock, laid down 
 
 Time in the film is not the calendar's. It opens on the finished world, runs twelve years backwards to the first commit on an empty plain at dusk, and plays forward from there. 22 September 2026, when 214 tests landed in 23 minutes, is seen three times, from the street, the rock and the sky, and then the clock all but stops while the camera moves through it. Near the end all twelve years build up once more in a single take.
 
-The story is in the data. The first commit on 30 July 2014. Pass, ImitatePass and RealPass split off MainWindow in November 2016, and the first test followed in December, committed as "LOL wut, also how do I link ..". A flaw in password generation was reported on 22 December 2017 and fixed in v1.2.1 on 4 January 2018 (CVE-2017-18021). Then seven quiet years with 3 tests and 28 classes. In 2026: 2,613 commits, 47% of all history, and 56% of the older code replaced.
+The story is in the data. The first commit on 30 July 2014. Pass, ImitatePass and RealPass split off MainWindow in November 2016, and the first test followed in December, committed as "LOL wut, also how do I link ..". A flaw in password generation was reported on 22 December 2017 and fixed in v1.2.1 on 4 January 2018 (CVE-2017-18021). Then seven quiet years with 3 tests and 28 classes. In 2026: 2,623 commits, 47% of all history, and 56% of the older code replaced.
 
-Today: 62 classes · 44,958 lines · 1,645 tests · 5,554 commits · 64 locales · twelve years.
+Today: 62 classes · 45,177 lines · 1,652 tests · 5,564 commits · 64 locales · twelve years.
 
 Watch in 4K with sound.
 
@@ -37,7 +37,7 @@ The same, with Ukrainian titles (місто тестів): https://youtu.be/_q3v
 The classes as a solar system: https://youtu.be/g7piAI_qoxE
 How this film was made (MIT): https://github.com/annejan/qtpass-world
 
-Made from the real git history of QtPass at commit 32cfa6ccb (4 December 2026): Blender (EEVEE) for the picture, a soundtrack generated from the same data (a ping for every commit, a blip for every test, a bell for every new class, a boom for every release), ffmpeg for the finish. Titles set in Lato.
+Made from the real git history of QtPass at commit 42e8db8b3 (5 December 2026): Blender (EEVEE) for the picture, a soundtrack generated from the same data (a ping for every commit, a blip for every test, a bell for every new class, a boom for every release), ffmpeg for the finish. Titles set in Lato.
 
 Thanks to everyone who wrote, tested, translated and reported bugs in QtPass over twelve years.
 
