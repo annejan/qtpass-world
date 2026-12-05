@@ -358,6 +358,7 @@ QtPass, one world (4620 frames at 24 fps, 3:12, 3840x1608, 2.39:1, at
 python3 films/world/audio.py                     # films/world/audio.wav
 blender -b --factory-startup -P build_scene.py -- --film world --stills 73,2809 --pct 25
 FILM=world ./render_shots.sh 25 8 frames         # low-res, shot by shot, into renders/world/frames; resumes after a crash
+FILM=world ./render_shots.sh 100 16 frames_4k    # the real one: 16 samples, as the 4K of 12 November (~9 s a frame)
 FILM=world ./finish.sh renders/world/frames qtpass-world.mp4
 ```
 
